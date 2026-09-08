@@ -1,0 +1,74 @@
+import { useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { RutaProtegida, RutaPublica } from "./componentes/RutaProtegida";
+import { Shell } from "./componentes/Shell";
+import { useSesion } from "./estado/sesion";
+import { Login } from "./vistas/acceso/Login";
+import { Recuperar } from "./vistas/acceso/Recuperar";
+import { Registro } from "./vistas/acceso/Registro";
+import { Restablecer } from "./vistas/acceso/Restablecer";
+import { AccesoIA } from "./vistas/comunes/AccesoIA";
+import { Perfil } from "./vistas/comunes/Perfil";
+import { Diagramador } from "./vistas/Diagramador";
+import { CuentasDocente } from "./vistas/docente/Cuentas";
+import { EjerciciosDocente } from "./vistas/docente/Ejercicios";
+import { GruposDocente } from "./vistas/docente/Grupos";
+import { InicioDocente } from "./vistas/docente/Inicio";
+import { GruposEstudiante } from "./vistas/estudiante/Grupos";
+import { InicioEstudiante } from "./vistas/estudiante/Inicio";
+import { PracticaLibre } from "./vistas/estudiante/PracticaLibre";
+
+/** Adónde va cada rol después de entrar (HU-02: dirige a la vista de su rol). */
+export function inicioDe(rol: "estudiante" | "docente"): string {
+  return rol === "docente" ? "/docente" : "/estudiante";
+}
+
+export function App() {
+  const restaurar = useSesion((s) => s.restaurar);
+  const cargando = useSesion((s) => s.cargando);
+  useEffect(() => {
+    void restaurar();
+  }, [restaurar]);
+
+  if (cargando) {
+    return <div className="grid h-full place-items-center text-tinta-3">Cargando…</div>;
+  }
+
+  return (
+    <Routes>
+      <Route element={<RutaPublica />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/registro" element={<Registro />} />
+        <Route path="/recuperar" element={<Recuperar />} />
+        <Route path="/restablecer" element={<Restablecer />} />
+      </Route>
+
+      <Route element={<RutaProtegida roles={["estudiante"]} />}>
+        <Route element={<Shell />}>
+          <Route path="/estudiante" element={<InicioEstudiante />} />
+          <Route path="/estudiante/grupos" element={<GruposEstudiante />} />
+          <Route path="/estudiante/practica" element={<PracticaLibre />} />
+          <Route path="/estudiante/practica/nuevo" element={<Diagramador />} />
+        </Route>
+      </Route>
+
+      <Route element={<RutaProtegida roles={["docente"]} />}>
+        <Route element={<Shell />}>
+          <Route path="/docente" element={<InicioDocente />} />
+          <Route path="/docente/ejercicios" element={<EjerciciosDocente />} />
+          <Route path="/docente/grupos" element={<GruposDocente />} />
+          <Route path="/docente/cuentas" element={<CuentasDocente />} />
+        </Route>
+      </Route>
+
+      <Route element={<RutaProtegida roles={["estudiante", "docente"]} />}>
+        <Route element={<Shell />}>
+          <Route path="/perfil" element={<Perfil />} />
+          <Route path="/acceso-ia" element={<AccesoIA />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+  );
+}

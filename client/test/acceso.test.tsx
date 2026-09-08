@@ -1,0 +1,84 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { guardarToken } from "../src/api/cliente";
+import { useSesion } from "../src/estado/sesion";
+
+function respuesta(estado: number, cuerpo: unknown) {
+  return Promise.resolve(new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } }));
+}
+
+beforeEach(() => {
+  guardarToken(null);
+  useSesion.setState({ usuario: null, cargando: true });
+});
+afterEach(() => vi.restoreAllMocks());
+
+function montar(ruta: string) {
+  return render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Routes>
+        <Route path="/*" element={<App />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("HU-01 registro (cliente)", () => {
+  it("no ofrece elegir el rol y valida antes de llamar a la API", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    montar("/registro");
+    await screen.findByRole("heading", { name: "Crear cuenta" });
+    expect(screen.queryByLabelText(/rol/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(await screen.findByText(/al menos 8 caracteres/)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("HU-02 sesión (cliente)", () => {
+  it("sin sesión, una ruta protegida redirige al acceso", async () => {
+    montar("/docente");
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+  });
+
+  it("al entrar, dirige a la vista del rol y la barra lateral muestra su menú", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
+      const url = String(entrada);
+      if (url.endsWith("/auth/login")) {
+        return respuesta(200, { token: "t", usuario: { id: 1, nombre: "Renzo Angles", correo: "r@u.cl", rol: "docente", estado: "activa" } });
+      }
+      return respuesta(404, { error: "no" });
+    });
+    montar("/login");
+    fireEvent.change(await screen.findByLabelText("Correo electrónico"), { target: { value: "r@u.cl" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "Docente123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByRole("heading", { name: /Buenas, Renzo/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cuentas de estudiante" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Práctica libre" })).toBeNull();
+  });
+
+  it("un estudiante no puede entrar a una ruta de docente", async () => {
+    guardarToken("t");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      respuesta(200, { usuario: { id: 2, nombre: "Camila Rojas", correo: "c@u.cl", rol: "estudiante", estado: "activa" } }),
+    );
+    montar("/docente/cuentas");
+    expect(await screen.findByRole("heading", { name: /Hola, Camila/ })).toBeInTheDocument();
+  });
+
+  it("cerrar sesión descarta el token y vuelve al acceso", async () => {
+    guardarToken("t");
+    vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
+      if (String(entrada).endsWith("/auth/logout")) return Promise.resolve(new Response(null, { status: 204 }));
+      void init;
+      return respuesta(200, { usuario: { id: 2, nombre: "Camila Rojas", correo: "c@u.cl", rol: "estudiante", estado: "activa" } });
+    });
+    montar("/estudiante");
+    fireEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument());
+    expect(localStorage.getItem("der.token")).toBeNull();
+  });
+});
