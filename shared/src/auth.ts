@@ -38,6 +38,37 @@ export const LoginEntrada = z.object({
 });
 export type LoginEntrada = z.infer<typeof LoginEntrada>;
 
+/** HU-03. Solicitud del enlace de recuperación. */
+export const RecuperarEntrada = z.object({
+  correo: Correo,
+});
+export type RecuperarEntrada = z.infer<typeof RecuperarEntrada>;
+
+/** HU-03. Nueva contraseña definida desde el enlace. */
+export const RestablecerEntrada = z.object({
+  token: z.string().min(1, "Falta el código del enlace."),
+  contrasena: Contrasena,
+});
+export type RestablecerEntrada = z.infer<typeof RestablecerEntrada>;
+
+/**
+ * HU-04. No incluye el rol: no se puede cambiar. La contraseña actual solo se
+ * exige cuando cambia el correo, que es la credencial de acceso.
+ */
+export const PerfilEntrada = z.object({
+  nombre: Nombre,
+  correo: Correo,
+  contrasenaActual: z.string().optional(),
+});
+export type PerfilEntrada = z.infer<typeof PerfilEntrada>;
+
+/** HU-04. */
+export const CambioContrasenaEntrada = z.object({
+  actual: z.string().min(1, "Ingresa tu contraseña actual."),
+  nueva: Contrasena,
+});
+export type CambioContrasenaEntrada = z.infer<typeof CambioContrasenaEntrada>;
+
 export const SesionRespuesta = z.object({
   token: z.string(),
   usuario: UsuarioPublico,

@@ -22,6 +22,8 @@ cp server/.env.example server/.env   # y ajustar los valores
 npm run dev
 ```
 
+Los tres comandos se ejecutan **en la raíz del proyecto**, no dentro de `client/` ni de `server/`. Ahí `npm run dev` levanta solo esa mitad: si se ejecuta dentro de `client/` arranca Vite sin la API, y cualquier petición falla con un error de conexión.
+
 El servidor queda en `http://localhost:3000` y el cliente en `http://localhost:5173`. En el primer arranque el servidor crea la base de datos en `server/data/plataforma.db`, aplica las migraciones y crea la cuenta única de docente con los datos del archivo `.env`.
 
 ## Comandos
@@ -40,3 +42,9 @@ Dos roles: estudiante y docente. Existe una sola cuenta de docente, creada en la
 ## Estado del desarrollo
 
 Iteración 1 (7 al 11 de septiembre de 2026): registro (HU-01), sesión (HU-02) y shell de la aplicación por rol. El resto de las vistas existe como marcador de posición, siguiendo el flujo de navegación definido en la memoria.
+
+Iteración 2 (14 al 25 de septiembre de 2026), en curso:
+
+- Recuperación de contraseña (HU-03). El enlace es de un solo uso y vence a los `RECUPERACION_MINUTOS` (60 por defecto). Por ahora el correo no se envía: el mensaje con el enlace se imprime en la consola del servidor. El envío real se incorpora en el despliegue, reemplazando `server/src/correo.ts`.
+- Perfil (HU-04): editar nombre, correo y contraseña. Cambiar el correo o la contraseña exige la contraseña actual; el rol no se puede cambiar.
+- Cuentas de estudiante (HU-05): listado con búsqueda y filtro por estado, grupos de cada cuenta, desactivar, reactivar y eliminar. La eliminación borra en cascada diagramas, retroalimentaciones y pertenencias, y deja una constancia en la tabla `cuenta_eliminada` (migración `002`).

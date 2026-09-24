@@ -2,7 +2,9 @@ import cors from "cors";
 import express from "express";
 import { rutasAuth } from "./auth/rutas.js";
 import { config } from "./config.js";
+import { rutasCuentas } from "./cuentas/rutas.js";
 import { manejadorErrores } from "./errores.js";
+import { rutasPerfil } from "./perfil/rutas.js";
 
 /** Construye la aplicación Express sin levantarla. Las pruebas la usan directamente. */
 export function crearApp() {
@@ -15,6 +17,8 @@ export function crearApp() {
     res.json({ ok: true });
   });
   app.use("/api/auth", rutasAuth);
+  app.use("/api/perfil", rutasPerfil);
+  app.use("/api/cuentas", rutasCuentas);
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada." });

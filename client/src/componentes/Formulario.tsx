@@ -37,13 +37,16 @@ export function Boton({
   variante = "primario",
   className = "",
   ...resto
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "primario" | "normal" | "silencioso" }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "primario" | "normal" | "silencioso" | "peligro" | "peligroSilencioso" }) {
   const base =
     "inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-[13.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
   const estilos = {
     primario: "border border-acento bg-acento text-white hover:bg-acento-hover hover:border-acento-hover",
     normal: "border border-linea-2 bg-superficie text-tinta hover:bg-superficie-2",
     silencioso: "border border-transparent bg-transparent text-tinta-2 hover:bg-superficie-2 hover:text-tinta",
+    // Acciones irreversibles, como eliminar una cuenta (HU-05).
+    peligro: "border border-error bg-error text-white hover:opacity-90",
+    peligroSilencioso: "border border-transparent bg-transparent text-error hover:bg-error-suave",
   }[variante];
   return <button className={`${base} ${estilos} ${className}`} {...resto} />;
 }

@@ -25,6 +25,7 @@ export const config = {
       : path.resolve(raiz, "..", process.env.DB_RUTA ?? "./data/plataforma.db"),
   jwtSecreto: requerido("JWT_SECRETO", esPrueba ? undefined : secretoDev),
   jwtHoras: Number(process.env.JWT_HORAS ?? 8),
+  recuperacionMinutos: Number(process.env.RECUPERACION_MINUTOS ?? 60),
   docente: {
     nombre: requerido("DOCENTE_NOMBRE", "Docente"),
     correo: requerido("DOCENTE_CORREO", "docente@localhost").toLowerCase(),

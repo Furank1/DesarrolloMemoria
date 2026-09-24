@@ -158,13 +158,3 @@ export function Pagina({ titulo, bajada, acciones, children, ancho = "normal" }:
     </div>
   );
 }
-
-/** Marcador de una vista que todavía no se ha construido. Indica la iteración en que llega. */
-export function Pendiente({ iteracion, historias }: { iteracion: number; historias: string }) {
-  return (
-    <div className="rounded-lg border border-dashed border-linea-2 bg-superficie px-5 py-8 text-center text-tinta-2">
-      <p className="font-medium text-tinta">Esta vista se construye en la iteración {iteracion}.</p>
-      <p className="mt-1 text-[13px]">Historias: {historias}</p>
-    </div>
-  );
-}

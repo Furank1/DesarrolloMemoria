@@ -39,7 +39,6 @@ export function Login() {
   return (
     <TarjetaAcceso
       titulo="Iniciar sesión"
-      bajada="Entra con tu correo institucional."
       pie={
         <>
           ¿No tienes cuenta? <Link to="/registro" className="text-acento hover:underline">Regístrate</Link>

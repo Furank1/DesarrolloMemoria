@@ -6,12 +6,12 @@ export function InicioDocente() {
   const usuario = useSesion((s) => s.usuario)!;
   const nombre = usuario.nombre.split(" ")[0];
   const accesos = [
-    { a: "/docente/ejercicios", t: "Ejercicios", d: "Crear, publicar y despublicar. Iteración 3." },
-    { a: "/docente/grupos", t: "Grupos", d: "Integrantes y ruta de aprendizaje. Iteraciones 3 y 4." },
-    { a: "/docente/cuentas", t: "Cuentas de estudiante", d: "Desactivar, reactivar y eliminar. Iteración 2." },
+    { a: "/docente/ejercicios", t: "Ejercicios", d: "Crear, publicar y despublicar el material del curso." },
+    { a: "/docente/grupos", t: "Grupos", d: "Integrantes y ruta de aprendizaje de cada grupo." },
+    { a: "/docente/cuentas", t: "Cuentas de estudiante", d: "Desactivar, reactivar y eliminar cuentas." },
   ];
   return (
-    <Pagina titulo={`Buenas, ${nombre}`} bajada="Tu punto de partida. Desde aquí administras ejercicios, grupos y cuentas.">
+    <Pagina titulo={`Buenas, ${nombre}`}>
       <div className="grid grid-cols-3 gap-4">
         {accesos.map((x) => (
           <Link key={x.a} to={x.a} className="rounded-lg border border-linea bg-superficie p-5 transition hover:border-acento-linea">

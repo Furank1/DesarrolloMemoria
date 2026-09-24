@@ -1,9 +1,9 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { LoginEntrada, RegistroEntrada } from "@der/shared";
+import { LoginEntrada, RecuperarEntrada, RegistroEntrada, RestablecerEntrada } from "@der/shared";
 import { config } from "../config.js";
 import { requiereSesion } from "./middleware.js";
-import { iniciarSesion, registrar } from "./servicio.js";
+import { iniciarSesion, registrar, restablecerContrasena, solicitarRecuperacion } from "./servicio.js";
 
 export const rutasAuth = Router();
 
@@ -27,6 +27,20 @@ rutasAuth.post("/registro", limiteAcceso, (req, res) => {
 rutasAuth.post("/login", limiteAcceso, (req, res) => {
   const datos = LoginEntrada.parse(req.body);
   res.json(iniciarSesion(datos));
+});
+
+/** HU-03. Responde lo mismo exista o no la cuenta. */
+rutasAuth.post("/recuperar", limiteAcceso, (req, res) => {
+  const { correo } = RecuperarEntrada.parse(req.body);
+  solicitarRecuperacion(correo);
+  res.json({ mensaje: "Si el correo está registrado, te enviamos un enlace para definir una contraseña nueva." });
+});
+
+/** HU-03 */
+rutasAuth.post("/restablecer", limiteAcceso, (req, res) => {
+  const datos = RestablecerEntrada.parse(req.body);
+  restablecerContrasena(datos);
+  res.status(204).end();
 });
 
 /** Devuelve el usuario de la sesión actual. El cliente lo usa al recargar la página. */

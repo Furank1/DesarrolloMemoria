@@ -1,6 +1,7 @@
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app.js";
+import { correo } from "../src/correo.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
 
@@ -96,5 +97,86 @@ describe("HU-02 sesión", () => {
     expect(conToken.status).toBe(403);
     const otroLogin = await request(app).post("/api/auth/login").send({ correo: estudiante.correo, contrasena: estudiante.contrasena });
     expect(otroLogin.status).toBe(403);
+  });
+});
+
+describe("HU-03 recuperación de contraseña", () => {
+  /** Pide el enlace y devuelve el token que se habría enviado por correo, si se envió. */
+  async function pedirToken(correoUsuario: string): Promise<string | null> {
+    const espia = vi.spyOn(correo, "enviar");
+    const r = await request(app).post("/api/auth/recuperar").send({ correo: correoUsuario });
+    expect(r.status).toBe(200);
+    const llamada = espia.mock.calls.at(-1);
+    espia.mockRestore();
+    if (!llamada) return null;
+    return new URL(llamada[0].texto.match(/https?:\/\/\S+/)![0]).searchParams.get("token");
+  }
+
+  const nueva = "OtraClave456";
+
+  beforeEach(async () => {
+    await request(app).post("/api/auth/registro").send(estudiante);
+  });
+
+  it("responde lo mismo exista o no la cuenta, y solo envía correo si existe", async () => {
+    const espia = vi.spyOn(correo, "enviar");
+    const a = await request(app).post("/api/auth/recuperar").send({ correo: "nadie@prueba.cl" });
+    expect(espia).not.toHaveBeenCalled();
+    const b = await request(app).post("/api/auth/recuperar").send({ correo: estudiante.correo });
+    expect(espia).toHaveBeenCalledOnce();
+    expect(espia.mock.calls[0][0].para).toBe(estudiante.correo);
+    expect(a.body).toEqual(b.body);
+    espia.mockRestore();
+  });
+
+  it("guarda solo el hash del token", async () => {
+    const token = await pedirToken(estudiante.correo);
+    const fila = db().prepare("SELECT token_hash FROM token_recuperacion").get() as { token_hash: string };
+    expect(fila.token_hash).not.toBe(token);
+  });
+
+  it("el enlace define la contraseña nueva y la antigua deja de servir", async () => {
+    const token = await pedirToken(estudiante.correo);
+    const r = await request(app).post("/api/auth/restablecer").send({ token, contrasena: nueva });
+    expect(r.status).toBe(204);
+    const conNueva = await request(app).post("/api/auth/login").send({ correo: estudiante.correo, contrasena: nueva });
+    expect(conNueva.status).toBe(200);
+    const conAntigua = await request(app).post("/api/auth/login").send({ correo: estudiante.correo, contrasena: estudiante.contrasena });
+    expect(conAntigua.status).toBe(401);
+  });
+
+  it("no acepta un enlace ya usado", async () => {
+    const token = await pedirToken(estudiante.correo);
+    await request(app).post("/api/auth/restablecer").send({ token, contrasena: nueva });
+    const r = await request(app).post("/api/auth/restablecer").send({ token, contrasena: "Tercera789" });
+    expect(r.status).toBe(400);
+  });
+
+  it("no acepta un enlace vencido", async () => {
+    const token = await pedirToken(estudiante.correo);
+    db().prepare("UPDATE token_recuperacion SET expira_en = datetime('now', '-1 minute')").run();
+    const r = await request(app).post("/api/auth/restablecer").send({ token, contrasena: nueva });
+    expect(r.status).toBe(400);
+  });
+
+  it("pedir un enlace nuevo invalida el anterior", async () => {
+    const primero = await pedirToken(estudiante.correo);
+    const segundo = await pedirToken(estudiante.correo);
+    const r1 = await request(app).post("/api/auth/restablecer").send({ token: primero, contrasena: nueva });
+    expect(r1.status).toBe(400);
+    const r2 = await request(app).post("/api/auth/restablecer").send({ token: segundo, contrasena: nueva });
+    expect(r2.status).toBe(204);
+  });
+
+  it("exige que la contraseña nueva cumpla los requisitos mínimos", async () => {
+    const token = await pedirToken(estudiante.correo);
+    const r = await request(app).post("/api/auth/restablecer").send({ token, contrasena: "corta" });
+    expect(r.status).toBe(400);
+    expect(r.body.campos.contrasena).toBeDefined();
+  });
+
+  it("una cuenta desactivada no recibe enlace", async () => {
+    db().prepare("UPDATE usuario SET estado = 'desactivada' WHERE correo = ?").run(estudiante.correo);
+    expect(await pedirToken(estudiante.correo)).toBeNull();
   });
 });

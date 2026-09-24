@@ -37,7 +37,6 @@ export function Registro() {
   return (
     <TarjetaAcceso
       titulo="Crear cuenta"
-      bajada="Las cuentas creadas aquí son de estudiante. Si eres docente, tu cuenta ya existe."
       pie={
         <>
           ¿Ya tienes cuenta? <Link to="/login" className="text-acento hover:underline">Inicia sesión</Link>

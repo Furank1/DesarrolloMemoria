@@ -37,6 +37,82 @@ describe("HU-01 registro (cliente)", () => {
   });
 });
 
+describe("HU-03 recuperación (cliente)", () => {
+  it("tras solicitar el enlace muestra la confirmación en lugar del formulario", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => respuesta(200, { mensaje: "Si el correo está registrado, te enviamos un enlace." }));
+    montar("/recuperar");
+    fireEvent.change(await screen.findByLabelText("Correo electrónico"), { target: { value: "c@u.cl" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
+    expect(await screen.findByText(/te enviamos un enlace/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enviar enlace" })).toBeNull();
+  });
+
+  it("sin token en el enlace no muestra el formulario", async () => {
+    montar("/restablecer");
+    expect(await screen.findByText(/El enlace no es válido/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nueva contraseña")).toBeNull();
+  });
+
+  it("avisa si las contraseñas no coinciden, sin llamar a la API", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    montar("/restablecer?token=abc");
+    fireEvent.change(await screen.findByLabelText("Nueva contraseña"), { target: { value: "OtraClave456" } });
+    fireEvent.change(screen.getByLabelText("Repetir contraseña"), { target: { value: "OtraClave457" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect(await screen.findByText("Las contraseñas no coinciden.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("con éxito vuelve al inicio de sesión con un mensaje", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+    montar("/restablecer?token=abc");
+    fireEvent.change(await screen.findByLabelText("Nueva contraseña"), { target: { value: "OtraClave456" } });
+    fireEvent.change(screen.getByLabelText("Repetir contraseña"), { target: { value: "OtraClave456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect(await screen.findByText(/Contraseña actualizada/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+  });
+});
+
+describe("HU-04 perfil (cliente)", () => {
+  const camila = { id: 2, nombre: "Camila Rojas", correo: "c@u.cl", rol: "estudiante", estado: "activa" };
+
+  beforeEach(() => guardarToken("t"));
+
+  it("guardar un nombre nuevo lo refleja en la barra lateral", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
+      if (String(entrada).endsWith("/perfil")) return respuesta(200, { usuario: { ...camila, nombre: "Camila Soto" } });
+      return respuesta(200, { usuario: camila });
+    });
+    montar("/perfil");
+    fireEvent.change(await screen.findByLabelText("Nombre completo"), { target: { value: "Camila Soto" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Datos actualizados.")).toBeInTheDocument();
+    expect(screen.getByText(/Camila Soto · Estudiante/)).toBeInTheDocument();
+  });
+
+  it("pide la contraseña actual solo al modificar el correo", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => respuesta(200, { usuario: camila }));
+    montar("/perfil");
+    const correo = await screen.findByLabelText("Correo electrónico");
+    expect(document.getElementById("contrasenaActual")).toBeNull();
+    fireEvent.change(correo, { target: { value: "otro@u.cl" } });
+    expect(document.getElementById("contrasenaActual")).not.toBeNull();
+  });
+
+  it("avisa si las contraseñas nuevas no coinciden, sin llamar a la API", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => respuesta(200, { usuario: camila }));
+    montar("/perfil");
+    fireEvent.change(await screen.findByLabelText("Contraseña actual"), { target: { value: "Segura123" } });
+    fireEvent.change(screen.getByLabelText("Nueva contraseña"), { target: { value: "OtraClave456" } });
+    fireEvent.change(screen.getByLabelText("Repetir nueva contraseña"), { target: { value: "OtraClave457" } });
+    const llamadasPrevias = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña" }));
+    expect(await screen.findByText("Las contraseñas no coinciden.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.length).toBe(llamadasPrevias);
+  });
+});
+
 describe("HU-02 sesión (cliente)", () => {
   it("sin sesión, una ruta protegida redirige al acceso", async () => {
     montar("/docente");

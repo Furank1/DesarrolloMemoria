@@ -66,6 +66,29 @@ body {
   border-radius: 4px;
 }
 
+/*
+ * Fondo de las vistas de acceso: un patrón de figuras de la notación de Chen
+ * (entidad, relación, atributo) y encima la tarjeta de vidrio, que lo
+ * desenfoca.
+ */
+@layer components {
+.fondo-acceso {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--color-fondo);
+}
+
+.fondo-acceso__patron {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke-width='1.3'%3E%3Cg stroke='%233d56b2'%3E%3Crect x='20' y='26' width='38' height='22' rx='2'/%3E%3Crect x='112' y='112' width='38' height='22' rx='2'/%3E%3C/g%3E%3Cg stroke='%231e7f86'%3E%3Cpath d='M112 37l18-13 18 13-18 13z'/%3E%3Cpath d='M40 123l16-11 16 11-16 11z'/%3E%3C/g%3E%3Cg stroke='%232e7d5b'%3E%3Cellipse cx='39' cy='84' rx='16' ry='8'/%3E%3Cellipse cx='131' cy='163' rx='14' ry='7'/%3E%3C/g%3E%3Cg stroke='%238b93a1' stroke-dasharray='2 3'%3E%3Cpath d='M58 37h54M39 48v28M130 50v62M72 123h40M131 134v22'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  opacity: 0.3;
+}
+}
+
 /* Lienzo del diagramador */
 .lienzo-der {
   background-color: var(--color-superficie);

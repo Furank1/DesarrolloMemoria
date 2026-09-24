@@ -1,9 +1,303 @@
-import { Pagina, Pendiente } from "../../componentes/Shell";
+import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacion } from "@der/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, ErrorDeApi } from "../../api/cliente";
+import { Dialogo } from "../../componentes/Dialogo";
+import { Aviso, Boton } from "../../componentes/Formulario";
+import { Pagina } from "../../componentes/Shell";
+import { formatearFecha } from "../../utilidades/fechas";
 
+type Filtro = "todas" | EstadoCuenta;
+
+function mensajeDe(err: unknown, porDefecto: string): string {
+  return err instanceof ErrorDeApi ? err.message : porDefecto;
+}
+
+function plural(n: number, singular: string, pluralTexto: string): string {
+  return `${n} ${n === 1 ? singular : pluralTexto}`;
+}
+
+/** HU-05 */
 export function CuentasDocente() {
+  const [cuentas, setCuentas] = useState<CuentaEstudiante[] | null>(null);
+  const [eliminadas, setEliminadas] = useState<CuentaEliminada[]>([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [aDesactivar, setADesactivar] = useState<CuentaEstudiante | null>(null);
+  const [aEliminar, setAEliminar] = useState<CuentaEstudiante | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      const [r1, r2] = await Promise.all([
+        api<{ cuentas: CuentaEstudiante[] }>("/cuentas"),
+        api<{ eliminadas: CuentaEliminada[] }>("/cuentas/eliminadas"),
+      ]);
+      setCuentas(r1.cuentas);
+      setEliminadas(r2.eliminadas);
+    } catch (err) {
+      setCuentas([]);
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo cargar el listado de cuentas.") });
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  const visibles = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    return (cuentas ?? []).filter(
+      (c) =>
+        (filtro === "todas" || c.estado === filtro) &&
+        (!texto || c.nombre.toLowerCase().includes(texto) || c.correo.toLowerCase().includes(texto)),
+    );
+  }, [cuentas, busqueda, filtro]);
+
+  async function cambiarEstado(cuenta: CuentaEstudiante, estado: EstadoCuenta) {
+    try {
+      await api(`/cuentas/${cuenta.id}/estado`, { metodo: "PATCH", cuerpo: { estado } });
+      setAviso({ tipo: "ok", texto: estado === "activa" ? `Se reactivó la cuenta de ${cuenta.nombre}.` : `Se desactivó la cuenta de ${cuenta.nombre}.` });
+      await cargar();
+    } catch (err) {
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo cambiar el estado de la cuenta.") });
+    }
+  }
+
+  const cerrarDesactivar = useCallback(() => setADesactivar(null), []);
+  const cerrarEliminar = useCallback(() => setAEliminar(null), []);
+
   return (
-    <Pagina titulo="Cuentas de estudiante" bajada="Todas las cuentas se crean por registro propio. Desde aquí puedes desactivarlas o eliminarlas.">
-      <Pendiente iteracion={2} historias="HU-05" />
+    <Pagina titulo="Cuentas de estudiante" bajada="Desactiva, reactiva o elimina las cuentas con acceso a la plataforma.">
+      {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          aria-label="Buscar por nombre o correo"
+          placeholder="Buscar por nombre o correo"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          className="w-full max-w-[340px] rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+        />
+        <select
+          aria-label="Filtrar por estado"
+          value={filtro}
+          onChange={(e) => setFiltro(e.target.value as Filtro)}
+          className="rounded-md border border-linea-2 bg-superficie px-[10px] py-[8px] outline-none focus:border-acento"
+        >
+          <option value="todas">Todas</option>
+          <option value="activa">Activas</option>
+          <option value="desactivada">Desactivadas</option>
+        </select>
+        {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+            <tr>
+              <th className="px-4 py-2.5 font-semibold">Nombre</th>
+              <th className="px-4 py-2.5 font-semibold">Correo</th>
+              <th className="px-4 py-2.5 font-semibold">Grupos</th>
+              <th className="px-4 py-2.5 font-semibold">Estado</th>
+              <th className="px-4 py-2.5 font-semibold">Registro</th>
+              <th className="px-4 py-2.5 font-semibold">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {cuentas === null ? (
+              <FilaMensaje>Cargando…</FilaMensaje>
+            ) : cuentas.length === 0 ? (
+              <FilaMensaje>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
+            ) : visibles.length === 0 ? (
+              <FilaMensaje>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
+            ) : (
+              visibles.map((c) => (
+                <tr key={c.id} className="border-t border-linea">
+                  <td className="px-4 py-3 font-medium">{c.nombre}</td>
+                  <td className="px-4 py-3 text-tinta-2">{c.correo}</td>
+                  <td className="px-4 py-3">
+                    {c.grupos.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {c.grupos.map((g) => (
+                          <span key={g.id} className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs">
+                            {g.nombre}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-tinta-3">Sin grupo</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {c.estado === "activa" ? (
+                      <span className="rounded-full bg-ok-suave px-2.5 py-0.5 text-xs font-semibold text-ok">Activa</span>
+                    ) : (
+                      <>
+                        <span className="rounded-full bg-superficie-3 px-2.5 py-0.5 text-xs font-semibold text-tinta-2">Desactivada</span>
+                        {c.desactivadoEn ? <div className="mt-1 text-xs text-tinta-3">desde el {formatearFecha(c.desactivadoEn)}</div> : null}
+                      </>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      {c.estado === "activa" ? (
+                        <Boton variante="normal" onClick={() => setADesactivar(c)} aria-label={`Desactivar a ${c.nombre}`}>
+                          Desactivar
+                        </Boton>
+                      ) : (
+                        <Boton variante="normal" onClick={() => void cambiarEstado(c, "activa")} aria-label={`Reactivar a ${c.nombre}`}>
+                          Reactivar
+                        </Boton>
+                      )}
+                      <Boton variante="peligroSilencioso" onClick={() => setAEliminar(c)} aria-label={`Eliminar a ${c.nombre}`}>
+                        Eliminar
+                      </Boton>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {eliminadas.length ? (
+        <details className="mt-6 max-w-[900px]">
+          <summary className="cursor-pointer text-[13px] font-semibold text-tinta-2">Cuentas eliminadas ({eliminadas.length})</summary>
+          <ul className="mt-2 rounded-lg border border-linea bg-superficie text-[13px]">
+            {eliminadas.map((e) => (
+              <li key={e.id} className="flex flex-wrap gap-x-4 border-t border-linea px-4 py-2.5 first:border-t-0">
+                <span className="font-medium">{e.nombre}</span>
+                <span className="text-tinta-2">{e.correo}</span>
+                <span className="ml-auto text-tinta-3">
+                  Registrada el {formatearFecha(e.registradoEn)} · eliminada el {formatearFecha(e.eliminadoEn)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      {aDesactivar ? (
+        <Dialogo
+          titulo={`Desactivar la cuenta de ${aDesactivar.nombre}`}
+          onCerrar={cerrarDesactivar}
+          acciones={
+            <>
+              <Boton variante="normal" onClick={cerrarDesactivar}>
+                Cancelar
+              </Boton>
+              <Boton
+                onClick={() => {
+                  const cuenta = aDesactivar;
+                  setADesactivar(null);
+                  void cambiarEstado(cuenta, "desactivada");
+                }}
+              >
+                Desactivar
+              </Boton>
+            </>
+          }
+        >
+          <p>El estudiante no podrá iniciar sesión hasta que reactives la cuenta. Sus diagramas y retroalimentaciones se conservan.</p>
+          <p className="mt-2">También sale de los grupos que integra, y al reactivarla no vuelve a ellos.</p>
+        </Dialogo>
+      ) : null}
+
+      {aEliminar ? (
+        <DialogoEliminar
+          cuenta={aEliminar}
+          onCerrar={cerrarEliminar}
+          onEliminada={async () => {
+            setAEliminar(null);
+            setAviso({ tipo: "ok", texto: `Se eliminó la cuenta de ${aEliminar.nombre}.` });
+            await cargar();
+          }}
+        />
+      ) : null}
     </Pagina>
+  );
+}
+
+function FilaMensaje({ children }: { children: React.ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={6} className="px-4 py-8 text-center text-tinta-3">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
+function DialogoEliminar({ cuenta, onCerrar, onEliminada }: { cuenta: CuentaEstudiante; onCerrar: () => void; onEliminada: () => Promise<void> }) {
+  const [impacto, setImpacto] = useState<ImpactoEliminacion | null>(null);
+  const [confirmacion, setConfirmacion] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  useEffect(() => {
+    api<ImpactoEliminacion>(`/cuentas/${cuenta.id}/impacto`)
+      .then(setImpacto)
+      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo calcular qué datos se perderían.")));
+  }, [cuenta.id]);
+
+  const coincide = confirmacion.trim().toLowerCase() === cuenta.correo.toLowerCase();
+
+  async function eliminar() {
+    setEliminando(true);
+    setError(null);
+    try {
+      await api<void>(`/cuentas/${cuenta.id}`, { metodo: "DELETE" });
+      await onEliminada();
+    } catch (err) {
+      setError(mensajeDe(err, "No se pudo eliminar la cuenta."));
+      setEliminando(false);
+    }
+  }
+
+  return (
+    <Dialogo
+      titulo={`Eliminar la cuenta de ${cuenta.nombre}`}
+      onCerrar={onCerrar}
+      acciones={
+        <>
+          <Boton variante="normal" onClick={onCerrar}>
+            Cancelar
+          </Boton>
+          <Boton variante="peligro" disabled={!coincide || !impacto || eliminando} onClick={() => void eliminar()}>
+            {eliminando ? "Eliminando…" : "Eliminar definitivamente"}
+          </Boton>
+        </>
+      }
+    >
+      {error ? <Aviso>{error}</Aviso> : null}
+      <div className="mb-3 rounded-md bg-error-suave px-3.5 py-3 text-error">
+        <p className="font-semibold">Esta acción no se puede deshacer.</p>
+        {impacto ? (
+          <p className="mt-1">
+            Se borrarán {plural(impacto.diagramas, "diagrama", "diagramas")} y{" "}
+            {plural(impacto.retroalimentaciones, "retroalimentación", "retroalimentaciones")}
+            {impacto.grupos ? `, y la cuenta saldrá de ${plural(impacto.grupos, "grupo", "grupos")}` : ""}.
+          </p>
+        ) : (
+          <p className="mt-1">Calculando qué datos se perderían…</p>
+        )}
+      </div>
+      <p className="mb-3">Si solo quieres impedir el acceso y conservar su trabajo, desactiva la cuenta en su lugar.</p>
+      <label htmlFor="confirmar-correo" className="mb-1.5 block text-[12.5px] font-semibold text-tinta-2">
+        Para confirmar, escribe el correo de la cuenta: <span className="font-mono text-tinta">{cuenta.correo}</span>
+      </label>
+      <input
+        id="confirmar-correo"
+        autoComplete="off"
+        value={confirmacion}
+        onChange={(e) => setConfirmacion(e.target.value)}
+        className="w-full rounded-md border border-linea-2 bg-superficie px-[11px] py-[9px] text-tinta outline-none focus:border-error focus:ring-[3px] focus:ring-error-suave"
+      />
+    </Dialogo>
   );
 }

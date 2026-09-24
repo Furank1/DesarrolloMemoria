@@ -10,6 +10,8 @@ interface EstadoSesion {
   registrar: (datos: RegistroEntrada) => Promise<void>;
   entrar: (datos: LoginEntrada) => Promise<UsuarioPublico>;
   salir: () => Promise<void>;
+  /** HU-04. Refleja en toda la interfaz los datos guardados desde el perfil. */
+  actualizarUsuario: (usuario: UsuarioPublico) => void;
 }
 
 export const useSesion = create<EstadoSesion>((set, get) => ({
@@ -48,5 +50,9 @@ export const useSesion = create<EstadoSesion>((set, get) => ({
     }
     guardarToken(null);
     set({ usuario: null });
+  },
+
+  actualizarUsuario(usuario) {
+    set({ usuario });
   },
 }));
