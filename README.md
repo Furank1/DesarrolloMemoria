@@ -43,8 +43,9 @@ Dos roles: estudiante y docente. Existe una sola cuenta de docente, creada en la
 
 Iteración 1 (7 al 11 de septiembre de 2026): registro (HU-01), sesión (HU-02) y shell de la aplicación por rol. El resto de las vistas existe como marcador de posición, siguiendo el flujo de navegación definido en la memoria.
 
-Iteración 2 (14 al 25 de septiembre de 2026), en curso:
+Iteración 2 (14 al 25 de septiembre de 2026), cerrada:
 
 - Recuperación de contraseña (HU-03). El enlace es de un solo uso y vence a los `RECUPERACION_MINUTOS` (60 por defecto). Por ahora el correo no se envía: el mensaje con el enlace se imprime en la consola del servidor. El envío real se incorpora en el despliegue, reemplazando `server/src/correo.ts`.
 - Perfil (HU-04): editar nombre, correo y contraseña. Cambiar el correo o la contraseña exige la contraseña actual; el rol no se puede cambiar.
 - Cuentas de estudiante (HU-05): listado con búsqueda y filtro por estado, grupos de cada cuenta, desactivar, reactivar y eliminar. La eliminación borra en cascada diagramas, retroalimentaciones y pertenencias, y deja una constancia en la tabla `cuenta_eliminada` (migración `002`).
+- Diagramador en notación de Chen (HU-06), en `client/src/diagramador/`: entidades fuertes y débiles; relaciones simples e identificadoras de cualquier grado, incluidas las recursivas con roles; atributos simples, clave, clave parcial, multivaluados, derivados y compuestos; participación (línea doble) y cardinalidad (1, N, M) en notación clásica. Las reglas de conexión y el esquema del documento están en `shared/src/diagrama.ts`. Todavía no se guarda (HU-09).
