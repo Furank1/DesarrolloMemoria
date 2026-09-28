@@ -10,7 +10,9 @@ import { Restablecer } from "./vistas/acceso/Restablecer";
 import { AccesoIA } from "./vistas/comunes/AccesoIA";
 import { Perfil } from "./vistas/comunes/Perfil";
 import { CuentasDocente } from "./vistas/docente/Cuentas";
+import { EditorEjercicio } from "./vistas/docente/EditorEjercicio";
 import { EjerciciosDocente } from "./vistas/docente/Ejercicios";
+import { GrupoDetalle } from "./vistas/docente/GrupoDetalle";
 import { GruposDocente } from "./vistas/docente/Grupos";
 import { InicioDocente } from "./vistas/docente/Inicio";
 import { GruposEstudiante } from "./vistas/estudiante/Grupos";
@@ -56,7 +58,9 @@ export function App() {
         <Route element={<Shell />}>
           <Route path="/docente" element={<InicioDocente />} />
           <Route path="/docente/ejercicios" element={<EjerciciosDocente />} />
+          <Route path="/docente/ejercicios/:id" element={<EditorEjercicio />} />
           <Route path="/docente/grupos" element={<GruposDocente />} />
+          <Route path="/docente/grupos/:id" element={<GrupoDetalle />} />
           <Route path="/docente/cuentas" element={<CuentasDocente />} />
         </Route>
       </Route>

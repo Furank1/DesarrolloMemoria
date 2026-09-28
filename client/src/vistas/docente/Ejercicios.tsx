@@ -1,5 +1,303 @@
+import {
+  ETIQUETA_DIFICULTAD,
+  TituloEjercicio,
+  type Dificultad,
+  type Ejercicio,
+  type EjercicioResumen,
+  type EstadoEjercicio,
+  type ImpactoEjercicio,
+} from "@der/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { Dialogo } from "../../componentes/Dialogo";
+import { Etiqueta } from "../../componentes/Etiqueta";
+import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { formatearFecha } from "../../utilidades/fechas";
+import { plural } from "../../utilidades/texto";
 
+type FiltroDificultad = "todas" | Dificultad | "sin";
+type FiltroEstado = "todos" | EstadoEjercicio;
+
+const CLASE_FILTRO = "rounded-md border border-linea-2 bg-superficie px-[10px] py-[8px] outline-none focus:border-acento";
+
+/** HU-12. Listado de ejercicios del docente, con búsqueda, filtros y publicación. */
 export function EjerciciosDocente() {
-  return <Pagina titulo="Ejercicios" />;
+  const [ejercicios, setEjercicios] = useState<EjercicioResumen[] | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [dificultad, setDificultad] = useState<FiltroDificultad>("todas");
+  const [estado, setEstado] = useState<FiltroEstado>("todos");
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [creando, setCreando] = useState(false);
+  const [aEliminar, setAEliminar] = useState<EjercicioResumen | null>(null);
+
+  const cargar = useCallback(async () => {
+    try {
+      setEjercicios((await api<{ ejercicios: EjercicioResumen[] }>("/ejercicios")).ejercicios);
+    } catch (err) {
+      setEjercicios([]);
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo cargar el listado de ejercicios.") });
+    }
+  }, []);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  const visibles = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    return (ejercicios ?? []).filter(
+      (e) =>
+        (dificultad === "todas" || (dificultad === "sin" ? e.dificultad === null : e.dificultad === dificultad)) &&
+        (estado === "todos" || e.estado === estado) &&
+        (!texto || e.titulo.toLowerCase().includes(texto)),
+    );
+  }, [ejercicios, busqueda, dificultad, estado]);
+
+  async function cambiarEstado(e: EjercicioResumen, nuevo: EstadoEjercicio) {
+    try {
+      await api(`/ejercicios/${e.id}/estado`, { metodo: "PATCH", cuerpo: { estado: nuevo } });
+      setAviso({ tipo: "ok", texto: nuevo === "publicado" ? `«${e.titulo}» quedó publicado.` : `«${e.titulo}» volvió a borrador.` });
+      await cargar();
+    } catch (err) {
+      // Si falta algo para publicar, se dice qué.
+      const faltas = err instanceof ErrorDeApi ? Object.values(err.campos) : [];
+      setAviso({ tipo: "error", texto: [mensajeDe(err, "No se pudo cambiar el estado del ejercicio."), ...faltas].join(" ") });
+    }
+  }
+
+  const cerrarCrear = useCallback(() => setCreando(false), []);
+  const cerrarEliminar = useCallback(() => setAEliminar(null), []);
+
+  return (
+    <Pagina
+      titulo="Ejercicios"
+      bajada="Minimundos con su diagrama de referencia. Solo los publicados quedan disponibles para los estudiantes."
+      acciones={<Boton onClick={() => setCreando(true)}>Nuevo ejercicio</Boton>}
+    >
+      {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          aria-label="Buscar por título"
+          placeholder="Buscar por título"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          className="w-full max-w-[340px] rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+        />
+        <select aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)} className={CLASE_FILTRO}>
+          <option value="todas">Toda dificultad</option>
+          {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
+            <option key={d} value={d}>
+              {ETIQUETA_DIFICULTAD[d]}
+            </option>
+          ))}
+          <option value="sin">Sin dificultad</option>
+        </select>
+        <select aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)} className={CLASE_FILTRO}>
+          <option value="todos">Todos los estados</option>
+          <option value="borrador">Borradores</option>
+          <option value="publicado">Publicados</option>
+        </select>
+        {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
+        <table className="w-full border-collapse text-left text-[13px]">
+          <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+            <tr>
+              <th className="px-4 py-2.5 font-semibold">Título</th>
+              <th className="px-4 py-2.5 font-semibold">Dificultad</th>
+              <th className="px-4 py-2.5 font-semibold">Estado</th>
+              <th className="px-4 py-2.5 font-semibold">Grupos</th>
+              <th className="px-4 py-2.5 font-semibold">Soluciones</th>
+              <th className="px-4 py-2.5 font-semibold">Última edición</th>
+              <th className="px-4 py-2.5 font-semibold">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {ejercicios === null ? (
+              <FilaMensaje>Cargando…</FilaMensaje>
+            ) : ejercicios.length === 0 ? (
+              <FilaMensaje>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
+            ) : visibles.length === 0 ? (
+              <FilaMensaje>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
+            ) : (
+              visibles.map((e) => (
+                <tr key={e.id} className="border-t border-linea">
+                  <td className="px-4 py-3 font-medium">
+                    <Link to={`/docente/ejercicios/${e.id}`} className="hover:text-acento hover:underline">
+                      {e.titulo}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">{e.dificultad ? ETIQUETA_DIFICULTAD[e.dificultad] : <span className="text-tinta-3">Sin indicar</span>}</td>
+                  <td className="px-4 py-3">
+                    {e.estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums text-tinta-2">{e.grupos}</td>
+                  <td className="px-4 py-3 tabular-nums text-tinta-2">{e.soluciones}</td>
+                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-1.5">
+                      {e.estado === "borrador" ? (
+                        <Boton variante="normal" onClick={() => void cambiarEstado(e, "publicado")} aria-label={`Publicar ${e.titulo}`}>
+                          Publicar
+                        </Boton>
+                      ) : (
+                        <Boton variante="normal" onClick={() => void cambiarEstado(e, "borrador")} aria-label={`Despublicar ${e.titulo}`}>
+                          Despublicar
+                        </Boton>
+                      )}
+                      <Boton variante="peligroSilencioso" onClick={() => setAEliminar(e)} aria-label={`Eliminar ${e.titulo}`}>
+                        Eliminar
+                      </Boton>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {creando ? <DialogoCrear onCerrar={cerrarCrear} /> : null}
+      {aEliminar ? (
+        <DialogoEliminar
+          ejercicio={aEliminar}
+          onCerrar={cerrarEliminar}
+          onEliminado={async () => {
+            setAEliminar(null);
+            setAviso({ tipo: "ok", texto: `Se eliminó «${aEliminar.titulo}».` });
+            await cargar();
+          }}
+        />
+      ) : null}
+    </Pagina>
+  );
+}
+
+function FilaMensaje({ children }: { children: React.ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={7} className="px-4 py-8 text-center text-tinta-3">
+        {children}
+      </td>
+    </tr>
+  );
+}
+
+function DialogoCrear({ onCerrar }: { onCerrar: () => void }) {
+  const navegar = useNavigate();
+  const [titulo, setTitulo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function crear(e: React.FormEvent) {
+    e.preventDefault();
+    const t = TituloEjercicio.safeParse(titulo);
+    if (!t.success) {
+      setError(t.error.issues[0]!.message);
+      return;
+    }
+    setEnviando(true);
+    try {
+      const { ejercicio } = await api<{ ejercicio: Ejercicio }>("/ejercicios", { metodo: "POST", cuerpo: { titulo: t.data } });
+      navegar(`/docente/ejercicios/${ejercicio.id}`);
+    } catch (err) {
+      setError(mensajeDe(err, "No se pudo crear el ejercicio."));
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Dialogo
+      titulo="Nuevo ejercicio"
+      onCerrar={onCerrar}
+      acciones={
+        <>
+          <Boton variante="normal" onClick={onCerrar}>
+            Cancelar
+          </Boton>
+          <Boton type="submit" form="crear-ejercicio" disabled={enviando}>
+            {enviando ? "Creando…" : "Crear y editar"}
+          </Boton>
+        </>
+      }
+    >
+      <form id="crear-ejercicio" onSubmit={(e) => void crear(e)} noValidate>
+        <Campo
+          etiqueta="Título"
+          name="titulo"
+          autoFocus
+          maxLength={120}
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          error={error ?? undefined}
+          ayuda="Se crea como borrador. El minimundo, la dificultad y el diagrama de referencia se completan en el editor."
+        />
+      </form>
+    </Dialogo>
+  );
+}
+
+function DialogoEliminar({ ejercicio, onCerrar, onEliminado }: { ejercicio: EjercicioResumen; onCerrar: () => void; onEliminado: () => Promise<void> }) {
+  const [impacto, setImpacto] = useState<ImpactoEjercicio | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  useEffect(() => {
+    api<ImpactoEjercicio>(`/ejercicios/${ejercicio.id}/impacto`)
+      .then(setImpacto)
+      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo calcular qué se perdería.")));
+  }, [ejercicio.id]);
+
+  async function eliminar() {
+    setEliminando(true);
+    try {
+      await api<void>(`/ejercicios/${ejercicio.id}`, { metodo: "DELETE" });
+      await onEliminado();
+    } catch (err) {
+      setError(mensajeDe(err, "No se pudo eliminar el ejercicio."));
+      setEliminando(false);
+    }
+  }
+
+  const asociado = impacto && (impacto.grupos > 0 || impacto.soluciones > 0);
+
+  return (
+    <Dialogo
+      titulo={`Eliminar «${ejercicio.titulo}»`}
+      onCerrar={onCerrar}
+      acciones={
+        <>
+          <Boton variante="normal" onClick={onCerrar}>
+            Cancelar
+          </Boton>
+          <Boton variante="peligro" disabled={!impacto || eliminando} onClick={() => void eliminar()}>
+            {eliminando ? "Eliminando…" : "Eliminar"}
+          </Boton>
+        </>
+      }
+    >
+      {error ? <Aviso>{error}</Aviso> : null}
+      {!impacto ? (
+        <p>Revisando qué está asociado a este ejercicio…</p>
+      ) : asociado ? (
+        <div className="rounded-md bg-error-suave px-3.5 py-3 text-error">
+          <p className="font-semibold">Este ejercicio ya está en uso.</p>
+          <p className="mt-1">
+            Está asignado a {plural(impacto.grupos, "grupo", "grupos")} y tiene {plural(impacto.soluciones, "solución", "soluciones")} de estudiantes. Al eliminarlo
+            se borran también esas soluciones y sus retroalimentaciones.
+          </p>
+        </div>
+      ) : (
+        <p>El ejercicio no está asignado a ningún grupo ni tiene soluciones. Se borrará de forma definitiva.</p>
+      )}
+      {asociado && ejercicio.estado === "publicado" ? <p className="mt-3">Si solo quieres retirarlo de la vista de los estudiantes, despublícalo en su lugar.</p> : null}
+    </Dialogo>
+  );
 }

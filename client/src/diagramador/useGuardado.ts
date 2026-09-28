@@ -29,35 +29,45 @@ export function useGuardado<T>(inicial: T, guardar: (valor: T) => Promise<void>,
   const [estado, setEstado] = useState<EstadoGuardado>("guardado");
   const guardado = useRef(serializarEstable(inicial));
   const pendiente = useRef<{ valor: T; texto: string } | null>(null);
-  const enCurso = useRef(false);
+  /** Petición en curso; resuelve true si se guardó. */
+  const enCurso = useRef<Promise<boolean> | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout>>();
   const funcion = useRef(guardar);
   funcion.current = guardar;
 
-  const ejecutar = useCallback(async () => {
+  /** Guarda lo pendiente. Resuelve true cuando todo quedó guardado, false si falló. */
+  const ejecutar = useCallback(async (): Promise<boolean> => {
     clearTimeout(temporizador.current);
-    const actual = pendiente.current;
-    if (enCurso.current || !actual) return;
-    if (actual.texto === guardado.current) {
-      pendiente.current = null;
-      setEstado("guardado");
-      return;
-    }
-    enCurso.current = true;
-    setEstado("guardando");
-    try {
-      await funcion.current(actual.valor);
+    for (;;) {
+      // Nunca dos peticiones a la vez: se espera la que está en curso.
+      while (enCurso.current) await enCurso.current;
+      const actual = pendiente.current;
+      if (!actual) return true;
+      if (actual.texto === guardado.current) {
+        pendiente.current = null;
+        setEstado("guardado");
+        return true;
+      }
+      setEstado("guardando");
+      const peticion = funcion.current(actual.valor).then(
+        () => true,
+        () => false,
+      );
+      enCurso.current = peticion;
+      const ok = await peticion;
+      enCurso.current = null;
+      if (!ok) {
+        setEstado("error");
+        return false;
+      }
       guardado.current = actual.texto;
-      if (pendiente.current === actual) pendiente.current = null;
-    } catch {
-      enCurso.current = false;
-      setEstado("error");
-      return;
+      if (pendiente.current === actual) {
+        pendiente.current = null;
+        setEstado("guardado");
+        return true;
+      }
+      // Hubo cambios mientras se guardaba: se guardan de inmediato.
     }
-    enCurso.current = false;
-    // Si hubo cambios mientras se guardaba, se guardan de inmediato.
-    if (pendiente.current) void ejecutar();
-    else setEstado("guardado");
   }, []);
 
   /** Avisa un nuevo valor. */
@@ -80,8 +90,12 @@ export function useGuardado<T>(inicial: T, guardar: (valor: T) => Promise<void>,
     [ejecutar, espera],
   );
 
-  /** Guarda ya, sin esperar (botón del indicador o Ctrl+S). También reintenta tras un error. */
-  const guardarAhora = useCallback(() => void ejecutar(), [ejecutar]);
+  /**
+   * Guarda ya, sin esperar (botón del indicador o Ctrl+S). También reintenta
+   * tras un error. Resuelve true si todo quedó guardado, por ejemplo antes de
+   * publicar un ejercicio.
+   */
+  const guardarAhora = useCallback(() => ejecutar(), [ejecutar]);
 
   // Advierte al cerrar o recargar la pestaña si queda algo sin guardar.
   useEffect(() => {

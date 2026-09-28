@@ -1,0 +1,240 @@
+import type { CuentaEstudiante, GrupoDetalle as Grupo } from "@der/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, mensajeDe } from "../../api/cliente";
+import { Dialogo } from "../../componentes/Dialogo";
+import { Aviso, Boton } from "../../componentes/Formulario";
+import { Pagina } from "../../componentes/Shell";
+import { formatearFecha } from "../../utilidades/fechas";
+import { plural } from "../../utilidades/texto";
+import { DialogoGrupo } from "./Grupos";
+
+/** Cuántos estudiantes se sugieren como máximo al buscar. */
+const MAX_SUGERENCIAS = 8;
+
+/** HU-14. Un grupo: sus datos, sus integrantes y cómo agregar o quitar estudiantes. */
+export function GrupoDetalle() {
+  const { id } = useParams();
+  const navegar = useNavigate();
+  const [grupo, setGrupo] = useState<Grupo | null>(null);
+  const [cuentas, setCuentas] = useState<CuentaEstudiante[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [editando, setEditando] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try {
+      const [g, c] = await Promise.all([api<{ grupo: Grupo }>(`/grupos/${id}`), api<{ cuentas: CuentaEstudiante[] }>("/cuentas")]);
+      setGrupo(g.grupo);
+      setCuentas(c.cuentas);
+    } catch (err) {
+      setError(mensajeDe(err, "No se pudo abrir el grupo."));
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+
+  // Candidatos: estudiantes activos que aún no integran el grupo, filtrados por nombre o correo.
+  const sugerencias = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    if (!texto || !grupo) return [];
+    const integrantes = new Set(grupo.integrantes.map((i) => i.id));
+    return cuentas
+      .filter((c) => c.estado === "activa" && !integrantes.has(c.id))
+      .filter((c) => c.nombre.toLowerCase().includes(texto) || c.correo.toLowerCase().includes(texto))
+      .slice(0, MAX_SUGERENCIAS);
+  }, [busqueda, cuentas, grupo]);
+
+  async function agregar(c: CuentaEstudiante) {
+    try {
+      const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id } });
+      setGrupo(r.grupo);
+      setAviso({ tipo: "ok", texto: `${c.nombre} se agregó al grupo.` });
+    } catch (err) {
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo agregar al estudiante.") });
+    }
+  }
+
+  async function quitar(usuarioId: number, nombre: string) {
+    try {
+      const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes/${usuarioId}`, { metodo: "DELETE" });
+      setGrupo(r.grupo);
+      setAviso({ tipo: "ok", texto: `${nombre} salió del grupo. Sus soluciones y retroalimentaciones se conservan.` });
+    } catch (err) {
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo quitar al estudiante.") });
+    }
+  }
+
+  async function eliminar() {
+    try {
+      await api<void>(`/grupos/${id}`, { metodo: "DELETE" });
+      navegar("/docente/grupos");
+    } catch (err) {
+      setEliminando(false);
+      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo eliminar el grupo.") });
+    }
+  }
+
+  const cerrarEditar = useCallback(() => setEditando(false), []);
+  const cerrarEliminar = useCallback(() => setEliminando(false), []);
+
+  if (error) {
+    return (
+      <Pagina titulo="Grupo">
+        <Aviso>{error}</Aviso>
+        <Link to="/docente/grupos" className="text-acento hover:underline">
+          Volver a los grupos
+        </Link>
+      </Pagina>
+    );
+  }
+  if (!grupo) return <div className="grid h-full place-items-center text-tinta-3">Abriendo el grupo…</div>;
+
+  return (
+    <Pagina
+      titulo={grupo.nombre}
+      bajada={grupo.descripcion || undefined}
+      acciones={
+        <>
+          <Boton variante="normal" onClick={() => setEditando(true)}>
+            Editar datos
+          </Boton>
+          <Boton variante="peligroSilencioso" onClick={() => setEliminando(true)}>
+            Eliminar grupo
+          </Boton>
+        </>
+      }
+    >
+      <nav aria-label="Migas" className="-mt-3 mb-5 text-[12.5px] text-tinta-3">
+        <Link to="/docente/grupos" className="hover:text-acento hover:underline">
+          Grupos
+        </Link>
+        <span className="mx-1.5">/</span>
+        <span>{grupo.nombre}</span>
+      </nav>
+
+      {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
+
+      <section aria-labelledby="titulo-integrantes" className="mb-8">
+        <div className="mb-3 flex items-baseline justify-between gap-4">
+          <h2 id="titulo-integrantes" className="text-[16px] font-semibold">
+            Integrantes <span className="font-normal text-tinta-3">({grupo.integrantes.length})</span>
+          </h2>
+        </div>
+
+        <div className="relative mb-4 max-w-[480px]">
+          <input
+            type="search"
+            aria-label="Buscar estudiantes para agregar"
+            placeholder="Buscar estudiantes por nombre o correo para agregarlos"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="w-full rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+          />
+          {busqueda.trim() ? (
+            <ul aria-label="Estudiantes encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13px] shadow-suave">
+              {sugerencias.length === 0 ? (
+                <li className="px-4 py-3 text-tinta-3">Ningún estudiante activo fuera del grupo coincide con la búsqueda.</li>
+              ) : (
+                sugerencias.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 border-t border-linea px-4 py-2 first:border-t-0">
+                    <span>
+                      <span className="font-medium">{c.nombre}</span> <span className="text-tinta-3">{c.correo}</span>
+                    </span>
+                    <Boton variante="normal" onClick={() => void agregar(c)} aria-label={`Agregar a ${c.nombre}`} className="!px-2.5 !py-1 !text-[12.5px]">
+                      Agregar
+                    </Boton>
+                  </li>
+                ))
+              )}
+            </ul>
+          ) : null}
+        </div>
+
+        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
+          <table className="w-full border-collapse text-left text-[13px]">
+            <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+              <tr>
+                <th className="px-4 py-2.5 font-semibold">Nombre</th>
+                <th className="px-4 py-2.5 font-semibold">Correo</th>
+                <th className="px-4 py-2.5 font-semibold">En el grupo desde</th>
+                <th className="px-4 py-2.5 font-semibold">
+                  <span className="sr-only">Acciones</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {grupo.integrantes.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-tinta-3">
+                    El grupo aún no tiene integrantes. Búscalos arriba para agregarlos.
+                  </td>
+                </tr>
+              ) : (
+                grupo.integrantes.map((i) => (
+                  <tr key={i.id} className="border-t border-linea">
+                    <td className="px-4 py-3 font-medium">{i.nombre}</td>
+                    <td className="px-4 py-3 text-tinta-2">{i.correo}</td>
+                    <td className="px-4 py-3 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Boton variante="peligroSilencioso" onClick={() => void quitar(i.id, i.nombre)} aria-label={`Quitar a ${i.nombre}`}>
+                        Quitar
+                      </Boton>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="titulo-ruta">
+        <h2 id="titulo-ruta" className="mb-3 text-[16px] font-semibold">
+          Ruta de ejercicios
+        </h2>
+        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie px-5 py-6 text-tinta-2">
+          La asignación de ejercicios publicados por nivel de dificultad todavía no está disponible.
+        </div>
+      </section>
+
+      {editando ? (
+        <DialogoGrupo
+          grupo={grupo}
+          onCerrar={cerrarEditar}
+          onGuardado={() => {
+            setEditando(false);
+            void cargar();
+          }}
+        />
+      ) : null}
+
+      {eliminando ? (
+        <Dialogo
+          titulo={`Eliminar «${grupo.nombre}»`}
+          onCerrar={cerrarEliminar}
+          acciones={
+            <>
+              <Boton variante="normal" onClick={cerrarEliminar}>
+                Cancelar
+              </Boton>
+              <Boton variante="peligro" onClick={() => void eliminar()}>
+                Eliminar grupo
+              </Boton>
+            </>
+          }
+        >
+          <p>
+            El grupo tiene {plural(grupo.integrantes.length, "integrante", "integrantes")} y {plural(grupo.ejercicios, "ejercicio asignado", "ejercicios asignados")}. Se
+            eliminará junto con su ruta.
+          </p>
+          <p className="mt-2">Las cuentas de los estudiantes, sus soluciones y sus retroalimentaciones se conservan.</p>
+        </Dialogo>
+      ) : null}
+    </Pagina>
+  );
+}

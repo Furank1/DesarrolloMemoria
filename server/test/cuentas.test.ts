@@ -23,7 +23,7 @@ function idDocente(): number {
   return (db().prepare("SELECT id FROM usuario WHERE rol = 'docente'").get() as { id: number }).id;
 }
 
-/** Crea un grupo y le agrega la cuenta. HU-14 aún no existe, así que se inserta directo. */
+/** Crea un grupo y le agrega la cuenta, directo en la base: lo que se prueba aquí es HU-05, no HU-14. */
 function agregarAGrupo(usuarioId: number, nombre = "Sección 1"): number {
   const grupo = Number(db().prepare("INSERT INTO grupo (nombre) VALUES (?)").run(nombre).lastInsertRowid);
   db().prepare("INSERT INTO pertenencia (grupo_id, usuario_id) VALUES (?, ?)").run(grupo, usuarioId);

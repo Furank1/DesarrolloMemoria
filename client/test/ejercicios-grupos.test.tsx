@@ -1,0 +1,134 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "../src/App";
+import { guardarToken } from "../src/api/cliente";
+import { useSesion } from "../src/estado/sesion";
+
+function respuesta(estado: number, cuerpo?: unknown) {
+  return Promise.resolve(
+    estado === 204 ? new Response(null, { status: 204 }) : new Response(JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json" } }),
+  );
+}
+
+const docente = { id: 1, nombre: "Renzo Angles", correo: "r@u.cl", rol: "docente", estado: "activa" };
+const vacio = { version: 1, nodos: [], aristas: [] };
+const conEntidad = { version: 1, nodos: [{ id: "ent-1", tipo: "entidad", nombre: "Socio", x: 0, y: 0, debil: false }], aristas: [] };
+
+const resumenes = [
+  { id: 1, titulo: "Biblioteca", dificultad: "basico", estado: "publicado", grupos: 1, soluciones: 4, actualizadoEn: "2026-09-28 12:00:00" },
+  { id: 2, titulo: "Clínica veterinaria", dificultad: null, estado: "borrador", grupos: 0, soluciones: 0, actualizadoEn: "2026-09-28 11:00:00" },
+];
+const ejercicio2 = { id: 2, titulo: "Clínica veterinaria", minimundo: "", dificultad: null, referencia: vacio, estado: "borrador", actualizadoEn: "2026-09-28 11:00:00" };
+
+const cuentas = [
+  { id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [] },
+  { id: 6, nombre: "Carla Díaz", correo: "carla@u.cl", estado: "desactivada", creadoEn: "2026-09-10 12:00:00", desactivadoEn: "2026-09-20 12:00:00", grupos: [] },
+];
+
+let grupo: { id: number; nombre: string; descripcion: string; ejercicios: number; creadoEn: string; integrantes: { id: number; nombre: string; correo: string; agregadoEn: string }[] };
+let peticiones: { metodo: string; url: string; cuerpo: unknown }[];
+
+beforeEach(() => {
+  guardarToken("t");
+  useSesion.setState({ usuario: null, cargando: true });
+  peticiones = [];
+  grupo = { id: 3, nombre: "Sección 1", descripcion: "Primer semestre", ejercicios: 0, creadoEn: "2026-09-28 10:00:00", integrantes: [] };
+  vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
+    const url = String(entrada);
+    const metodo = init?.method ?? "GET";
+    peticiones.push({ metodo, url, cuerpo: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: docente });
+    if (url.endsWith("/ejercicios") && metodo === "GET") return respuesta(200, { ejercicios: resumenes });
+    if (url.endsWith("/ejercicios/2/estado")) return respuesta(400, { error: "Todavía no se puede publicar este ejercicio.", campos: { dificultad: "Falta: dificultad indicada." } });
+    if (url.endsWith("/ejercicios/2") && metodo === "GET") return respuesta(200, { ejercicio: ejercicio2 });
+    if (url.endsWith("/ejercicios/2") && metodo === "PUT") return respuesta(200, { ejercicio: ejercicio2 });
+    if (url.endsWith("/cuentas")) return respuesta(200, { cuentas });
+    if (url.endsWith("/grupos/3") && metodo === "GET") return respuesta(200, { grupo });
+    if (url.endsWith("/grupos/3/integrantes") && metodo === "POST") {
+      grupo = { ...grupo, integrantes: [{ id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", agregadoEn: "2026-09-28 12:00:00" }] };
+      return respuesta(201, { grupo });
+    }
+    return respuesta(404, { error: "no" });
+  });
+});
+afterEach(() => vi.restoreAllMocks());
+
+function montar(ruta: string) {
+  return render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Routes>
+        <Route path="/*" element={<App />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("HU-12 ejercicios (cliente)", () => {
+  it("lista con estado y dificultad, y filtra por título, dificultad y estado", async () => {
+    montar("/docente/ejercicios");
+    expect(await screen.findByRole("link", { name: "Biblioteca" })).toBeInTheDocument();
+    expect(screen.getByText("Sin indicar")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "borrador" } });
+    expect(screen.queryByRole("link", { name: "Biblioteca" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Clínica veterinaria" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "todos" } });
+    fireEvent.change(screen.getByLabelText("Filtrar por dificultad"), { target: { value: "basico" } });
+    expect(screen.queryByRole("link", { name: "Clínica veterinaria" })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Filtrar por dificultad"), { target: { value: "todas" } });
+    fireEvent.change(screen.getByLabelText("Buscar por título"), { target: { value: "CLÍN" } });
+    expect(screen.queryByRole("link", { name: "Biblioteca" })).toBeNull();
+  });
+
+  it("al no poder publicar, explica qué falta", async () => {
+    montar("/docente/ejercicios");
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar Clínica veterinaria" }));
+    expect(await screen.findByText(/Falta: dificultad indicada/)).toBeInTheDocument();
+  });
+});
+
+describe("HU-11 editor de ejercicio (cliente)", () => {
+  it("muestra lo que falta para publicar y habilita Publicar al completarlo", async () => {
+    montar("/docente/ejercicios/2");
+    const publicar = await screen.findByRole("button", { name: "Publicar" });
+    expect(publicar).toBeDisabled();
+    const lista = screen.getByRole("contentinfo", { name: "Para publicar" });
+    expect(within(lista).getByText(/Minimundo redactado/)).toHaveTextContent("(pendiente)");
+
+    fireEvent.change(screen.getByLabelText("Minimundo"), { target: { value: "La clínica atiende mascotas." } });
+    fireEvent.change(screen.getByLabelText("Dificultad"), { target: { value: "intermedio" } });
+    expect(within(lista).getByText(/Minimundo redactado/)).toHaveTextContent("(listo)");
+    expect(within(lista).getByText(/Dificultad indicada/)).toHaveTextContent("(listo)");
+    // Falta todavía una entidad en la referencia.
+    expect(publicar).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Entidad fuerte" }));
+    expect(publicar).toBeEnabled();
+
+    await waitFor(() => expect(peticiones.some((p) => p.metodo === "PUT")).toBe(true), { timeout: 3000 });
+    const put = peticiones.filter((p) => p.metodo === "PUT").at(-1)!;
+    expect(put.cuerpo).toMatchObject({ minimundo: "La clínica atiende mascotas.", dificultad: "intermedio" });
+    expect((put.cuerpo as { referencia: typeof conEntidad }).referencia.nodos).toHaveLength(1);
+  });
+});
+
+describe("HU-14 grupo (cliente)", () => {
+  it("busca estudiantes activos que no integran el grupo y los agrega", async () => {
+    montar("/docente/grupos/3");
+    expect(await screen.findByRole("heading", { name: "Sección 1" })).toBeInTheDocument();
+    expect(screen.getByText(/aún no tiene integrantes/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Buscar estudiantes para agregar"), { target: { value: "ca" } });
+    const encontrados = screen.getByRole("list", { name: "Estudiantes encontrados" });
+    // La cuenta desactivada no aparece.
+    expect(within(encontrados).queryByText("Carla Díaz")).toBeNull();
+    fireEvent.click(within(encontrados).getByRole("button", { name: "Agregar a Camila Rojas" }));
+
+    expect(await screen.findByRole("button", { name: "Quitar a Camila Rojas" })).toBeInTheDocument();
+    expect(peticiones.find((p) => p.metodo === "POST")?.cuerpo).toEqual({ usuarioId: 5 });
+    // Ya integra el grupo: deja de sugerirse.
+    expect(within(screen.getByRole("list", { name: "Estudiantes encontrados" })).queryByText("Camila Rojas")).toBeNull();
+  });
+});
