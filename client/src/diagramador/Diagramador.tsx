@@ -1,4 +1,4 @@
-import { validarConexion, type Diagrama } from "@der/shared";
+import { validarConexion, validarDiagrama, type Diagrama, type Observacion } from "@der/shared";
 import {
   Background,
   BackgroundVariant,
@@ -10,11 +10,15 @@ import {
   type FinalConnectionState,
   type IsValidConnection,
   type NodeTypes,
+  type OnBeforeDelete,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Dialogo } from "../componentes/Dialogo";
+import { Boton } from "../componentes/Formulario";
 import { AristaChen, LineaConexion } from "./AristaChen";
-import { BarraEstado, BarraHerramientas } from "./Barras";
-import { ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
+import { BarraEstado, BarraHerramientas, type IndicadorGuardado } from "./Barras";
+import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
+import { confirmacionEliminar } from "./eliminacion";
 import type { Punto } from "./geometria";
 import { Inspector } from "./Inspector";
 import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
@@ -28,21 +32,23 @@ const tiposArista: EdgeTypes = { chen: AristaChen };
 export interface PropsDiagramador {
   /** Diagrama con el que se abre; vacío si no se indica. */
   inicial?: Diagrama;
-  /** Se llama con el documento cada vez que el diagrama cambia (HU-09 lo usará para guardar). */
+  /** Se llama con el documento cada vez que el diagrama cambia; el guardado automático (HU-09) lo usa. */
   onCambio?: (diagrama: Diagrama) => void;
   /** Texto a la izquierda de la barra superior. */
   titulo?: ReactNode;
+  /** Estado del guardado automático, si la vista guarda (HU-09). Ctrl+S llama a su onGuardar. */
+  guardado?: IndicadorGuardado;
 }
 
 /**
  * Diagramador de Chen (HU-06). Reutilizable: práctica libre, resolución de
  * ejercicios y editor del diagrama de referencia del docente.
  */
-export function Diagramador({ inicial, onCambio, titulo }: PropsDiagramador) {
+export function Diagramador({ inicial, onCambio, titulo, guardado }: PropsDiagramador) {
   return (
     <ProveedorDiagrama inicial={inicial}>
       <ReactFlowProvider>
-        <Marco titulo={titulo} onCambio={onCambio} ajustarAlInicio={!!inicial?.nodos.length} />
+        <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} />
       </ReactFlowProvider>
     </ProveedorDiagrama>
   );
@@ -51,7 +57,14 @@ export function Diagramador({ inicial, onCambio, titulo }: PropsDiagramador) {
 const ANCHO_MENU = 224;
 const ALTO_MENU = 360;
 
-function Marco({ titulo, onCambio, ajustarAlInicio }: { titulo?: ReactNode; onCambio?: (d: Diagrama) => void; ajustarAlInicio: boolean }) {
+interface PropsMarco {
+  titulo?: ReactNode;
+  onCambio?: (d: Diagrama) => void;
+  guardado?: IndicadorGuardado;
+  ajustarAlInicio: boolean;
+}
+
+function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
@@ -62,6 +75,15 @@ function Marco({ titulo, onCambio, ajustarAlInicio }: { titulo?: ReactNode; onCa
   const rf = useReactFlow<NodoDER, AristaDER>();
   const lienzo = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<MenuAbierto | null>(null);
+  const [confirmacion, setConfirmacion] = useState<{ mensaje: string; responder: (si: boolean) => void } | null>(null);
+
+  // HU-08. Se recalcula con cada cambio; en diagramas del tamaño de un ejercicio toma una fracción de milisegundo.
+  const observaciones = useMemo(() => validarDiagrama(aDocumento(nodos, aristas)), [nodos, aristas]);
+  const observacionesPorElemento = useMemo(() => {
+    const mapa = new Map<string, Observacion[]>();
+    for (const o of observaciones) for (const id of o.elementos) mapa.set(id, [...(mapa.get(id) ?? []), o]);
+    return mapa;
+  }, [observaciones]);
 
   useEffect(() => {
     if (!onCambio) return;
@@ -178,46 +200,73 @@ function Marco({ titulo, onCambio, ajustarAlInicio }: { titulo?: ReactNode; onCa
     [almacen, abrirMenu],
   );
 
-  useAtajos(agregar, () => setMenu(null), !!menu);
+  /** HU-08. Selecciona los elementos de una observación y los muestra. */
+  const irA = useCallback(
+    (ids: string[]) => {
+      almacen.getState().seleccionar(ids);
+      if (ids[0]) mostrar(ids[0]);
+    },
+    [almacen, mostrar],
+  );
+
+  /** HU-07. Pide confirmación solo cuando se pierde más de lo seleccionado. */
+  const antesDeEliminar: OnBeforeDelete<NodoDER, AristaDER> = useCallback(({ nodes, edges }) => {
+    const mensaje = confirmacionEliminar(nodes, edges);
+    if (!mensaje) return Promise.resolve(true);
+    return new Promise<boolean>((responder) => setConfirmacion({ mensaje, responder }));
+  }, []);
+
+  const responderConfirmacion = useCallback(
+    (si: boolean) => {
+      confirmacion?.responder(si);
+      setConfirmacion(null);
+    },
+    [confirmacion],
+  );
+
+  useAtajos(agregar, () => setMenu(null), !!menu, guardado?.onGuardar);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie">
-      <BarraHerramientas titulo={titulo} />
+      <BarraHerramientas titulo={titulo} guardado={guardado} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />
         <div ref={lienzo} className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
-          <ReactFlow<NodoDER, AristaDER>
-            nodes={nodos}
-            edges={aristasVisibles}
-            onNodesChange={aplicarCambiosNodos}
-            onEdgesChange={aplicarCambiosAristas}
-            nodeTypes={tiposNodo}
-            edgeTypes={tiposArista}
-            nodeOrigin={[0.5, 0.5]}
-            connectionLineComponent={LineaConexion}
-            onConnectStart={(_, p) => p.nodeId && almacen.getState().iniciarConexion(p.nodeId)}
-            onConnect={alConectar}
-            onConnectEnd={alTerminarConexion}
-            isValidConnection={esConexionValida}
-            onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
-            onDoubleClick={(e) => {
-              if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
-            }}
-            onPaneClick={() => setMenu(null)}
-            onMoveStart={() => setMenu(null)}
-            snapToGrid
-            snapGrid={[10, 10]}
-            minZoom={0.3}
-            maxZoom={2}
-            zoomOnDoubleClick={false}
-            deleteKeyCode={["Delete", "Backspace"]}
-            fitView={ajustarAlInicio}
-            fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
-            proOptions={{ hideAttribution: true }}
-            className={`lienzo-der${conectando ? " conectando" : ""}`}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
-          </ReactFlow>
+          <ContextoObservaciones.Provider value={observacionesPorElemento}>
+            <ReactFlow<NodoDER, AristaDER>
+              nodes={nodos}
+              edges={aristasVisibles}
+              onNodesChange={aplicarCambiosNodos}
+              onEdgesChange={aplicarCambiosAristas}
+              nodeTypes={tiposNodo}
+              edgeTypes={tiposArista}
+              nodeOrigin={[0.5, 0.5]}
+              connectionLineComponent={LineaConexion}
+              onConnectStart={(_, p) => p.nodeId && almacen.getState().iniciarConexion(p.nodeId)}
+              onConnect={alConectar}
+              onConnectEnd={alTerminarConexion}
+              onBeforeDelete={antesDeEliminar}
+              isValidConnection={esConexionValida}
+              onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
+              onDoubleClick={(e) => {
+                if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
+              }}
+              onPaneClick={() => setMenu(null)}
+              onMoveStart={() => setMenu(null)}
+              snapToGrid
+              snapGrid={[10, 10]}
+              minZoom={0.3}
+              maxZoom={2}
+              zoomOnDoubleClick={false}
+              deleteKeyCode={["Delete", "Backspace"]}
+              fitView={ajustarAlInicio}
+              fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
+              proOptions={{ hideAttribution: true }}
+              className={`lienzo-der${conectando ? " conectando" : ""}`}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
+            </ReactFlow>
+          </ContextoObservaciones.Provider>
           <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
           <Inspector />
           <AvisoLienzo />
@@ -234,7 +283,26 @@ function Marco({ titulo, onCambio, ajustarAlInicio }: { titulo?: ReactNode; onCa
           ) : null}
         </div>
       </div>
-      <BarraEstado />
+      <BarraEstado observaciones={observaciones} onIrA={irA} />
+      {confirmacion ? (
+        <Dialogo
+          titulo="¿Eliminar?"
+          onCerrar={() => responderConfirmacion(false)}
+          acciones={
+            <>
+              <Boton variante="normal" onClick={() => responderConfirmacion(false)}>
+                Cancelar
+              </Boton>
+              <Boton variante="peligro" autoFocus onClick={() => responderConfirmacion(true)}>
+                Eliminar
+              </Boton>
+            </>
+          }
+        >
+          <p>{confirmacion.mensaje}</p>
+          <p className="mt-2 text-tinta-3">Puedes recuperarlo con Deshacer (Ctrl+Z).</p>
+        </Dialogo>
+      ) : null}
     </div>
   );
 }
@@ -251,13 +319,33 @@ function escribiendo(objetivo: EventTarget | null): boolean {
 /**
  * Atajos de teclado: E entidad, R relación, A atributo, K atributo clave
  * (Mayús + E o R para débil o identificadora), Enter o F2 renombrar, Esc
- * cancelar. No actúan mientras se escribe en un campo.
+ * cancelar, Ctrl+Z deshacer, Ctrl+Y o Ctrl+Mayús+Z rehacer y Ctrl+S guardar.
+ * No actúan mientras se escribe en un campo, salvo Ctrl+S.
  */
-function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuAbierto: boolean) {
+function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuAbierto: boolean, guardar?: () => void) {
   const almacen = useAlmacen();
   useEffect(() => {
     function alPresionar(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target)) return;
+      if (e.defaultPrevented) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const tecla = e.key.toLowerCase();
+        if (tecla === "s") {
+          // Siempre se intercepta: el guardado del navegador descargaría la página.
+          e.preventDefault();
+          guardar?.();
+          return;
+        }
+        if (escribiendo(e.target)) return;
+        if (tecla === "z" && !e.shiftKey) {
+          e.preventDefault();
+          almacen.getState().deshacer();
+        } else if (tecla === "y" || (tecla === "z" && e.shiftKey)) {
+          e.preventDefault();
+          almacen.getState().rehacer();
+        }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target)) return;
       const s = almacen.getState();
       if (e.key === "Escape") {
         if (menuAbierto) cerrarMenu();
@@ -289,5 +377,5 @@ function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuA
     }
     document.addEventListener("keydown", alPresionar);
     return () => document.removeEventListener("keydown", alPresionar);
-  }, [almacen, agregar, cerrarMenu, menuAbierto]);
+  }, [almacen, agregar, cerrarMenu, menuAbierto, guardar]);
 }

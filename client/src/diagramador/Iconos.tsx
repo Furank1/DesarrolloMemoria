@@ -70,7 +70,7 @@ export function IconoVariante({ variante, className = "h-4 w-[26px]" }: { varian
 }
 
 /** Íconos de trazo para la barra de herramientas. */
-export function Icono({ nombre, className = "h-4 w-4" }: { nombre: "menos" | "mas" | "ajustar" | "ayuda" | "cerrar" | "papelera" | "aviso"; className?: string }) {
+export function Icono({ nombre, className = "h-4 w-4" }: { nombre: "menos" | "mas" | "ajustar" | "ayuda" | "cerrar" | "papelera" | "aviso" | "deshacer" | "rehacer" | "check" | "nube"; className?: string }) {
   const trazos = {
     menos: <path d="M5 12h14" />,
     mas: <path d="M12 5v14M5 12h14" />,
@@ -89,6 +89,10 @@ export function Icono({ nombre, className = "h-4 w-4" }: { nombre: "menos" | "ma
         <path d="M12 10v4M12 17h.01" />
       </>
     ),
+    deshacer: <path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />,
+    rehacer: <path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13" />,
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+    nube: <path d="M7 18.5h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.75 4.75 0 007 18.5z" />,
   }[nombre];
   return (
     <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

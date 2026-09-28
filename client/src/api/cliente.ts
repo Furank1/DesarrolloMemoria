@@ -67,3 +67,8 @@ export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> 
   }
   return datos as T;
 }
+
+/** Mensaje para mostrar de un error: el de la API si lo trae, si no el indicado. */
+export function mensajeDe(err: unknown, porDefecto: string): string {
+  return err instanceof ErrorDeApi ? err.message : porDefecto;
+}

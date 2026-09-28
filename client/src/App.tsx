@@ -15,7 +15,7 @@ import { GruposDocente } from "./vistas/docente/Grupos";
 import { InicioDocente } from "./vistas/docente/Inicio";
 import { GruposEstudiante } from "./vistas/estudiante/Grupos";
 import { InicioEstudiante } from "./vistas/estudiante/Inicio";
-import { NuevoDiagrama } from "./vistas/estudiante/NuevoDiagrama";
+import { EditorPractica } from "./vistas/estudiante/EditorPractica";
 import { PracticaLibre } from "./vistas/estudiante/PracticaLibre";
 
 /** Adónde va cada rol después de entrar (HU-02: dirige a la vista de su rol). */
@@ -48,7 +48,7 @@ export function App() {
           <Route path="/estudiante" element={<InicioEstudiante />} />
           <Route path="/estudiante/grupos" element={<GruposEstudiante />} />
           <Route path="/estudiante/practica" element={<PracticaLibre />} />
-          <Route path="/estudiante/practica/nuevo" element={<NuevoDiagrama />} />
+          <Route path="/estudiante/practica/:id" element={<EditorPractica />} />
         </Route>
       </Route>
 

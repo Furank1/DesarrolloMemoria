@@ -98,6 +98,49 @@ export const Diagrama = z.object({
 });
 export type Diagrama = z.infer<typeof Diagrama>;
 
+/**
+ * Problemas de integridad del documento: lo que el diagramador nunca produce,
+ * pero que un documento manipulado o corrupto podría traer. No confundir con
+ * la validación de notación (HU-08), que acepta estados intermedios.
+ */
+export function problemasDeCoherencia(d: ContenidoDiagrama): string[] {
+  const problemas: string[] = [];
+  const nodos = new Map<string, Nodo>();
+  for (const n of d.nodos) {
+    if (nodos.has(n.id)) problemas.push(`El identificador «${n.id}» está repetido.`);
+    nodos.set(n.id, n);
+  }
+  const aristas = new Set<string>();
+  const duenios = new Set<string>();
+  const participaciones = new Map<string, number>();
+  for (const a of d.aristas) {
+    if (aristas.has(a.id) || nodos.has(a.id)) problemas.push(`El identificador «${a.id}» está repetido.`);
+    aristas.add(a.id);
+    if (a.tipo === "participacion") {
+      if (nodos.get(a.relacion)?.tipo !== "relacion" || nodos.get(a.entidad)?.tipo !== "entidad") {
+        problemas.push(`La conexión «${a.id}» no une una relación con una entidad.`);
+      }
+      const clave = `${a.relacion}|${a.entidad}`;
+      participaciones.set(clave, (participaciones.get(clave) ?? 0) + 1);
+      if (participaciones.get(clave) === 3) problemas.push(`Una entidad participa más de dos veces en la relación «${a.relacion}».`);
+    } else {
+      const duenio = nodos.get(a.duenio);
+      const atributo = nodos.get(a.atributo);
+      if (!duenio || atributo?.tipo !== "atributo" || (duenio.tipo === "atributo" && !duenio.compuesto)) {
+        problemas.push(`La conexión «${a.id}» no une un atributo con un dueño válido.`);
+      }
+      if (duenios.has(a.atributo)) problemas.push(`El atributo «${a.atributo}» tiene más de un dueño.`);
+      duenios.add(a.atributo);
+    }
+  }
+  return problemas;
+}
+
+/** Documento que además es íntegro. Es lo que acepta el servidor al guardar. */
+export const DiagramaCoherente = Diagrama.superRefine((d, ctx) => {
+  for (const mensaje of problemasDeCoherencia(d)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: mensaje });
+});
+
 /** Lo mínimo que necesitan las reglas: los elementos y sus conexiones. */
 export interface ContenidoDiagrama {
   nodos: readonly Nodo[];

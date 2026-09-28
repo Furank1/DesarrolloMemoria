@@ -1,0 +1,119 @@
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { crearApp } from "../src/app.js";
+import { cerrarDb, db } from "../src/db/conexion.js";
+import { asegurarDocente } from "../src/db/semilla.js";
+
+const camila = { nombre: "Camila Rojas", correo: "camila@prueba.cl", contrasena: "Segura123" };
+const tomas = { nombre: "Tomás Muñoz", correo: "tomas@prueba.cl", contrasena: "Segura456" };
+
+/** Una entidad con su clave: lo mínimo para comprobar que el documento vuelve intacto. */
+const contenido = {
+  version: 1,
+  nodos: [
+    { id: "ent-1", tipo: "entidad", nombre: "Socio", x: 120.5, y: -40, debil: false },
+    { id: "atr-1", tipo: "atributo", nombre: "rut", x: 60, y: -120, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+  ],
+  aristas: [{ id: "con-1", tipo: "pertenencia", duenio: "ent-1", atributo: "atr-1" }],
+};
+
+let app: ReturnType<typeof crearApp>;
+let tokenCamila: string;
+let tokenTomas: string;
+
+async function entrar(cuenta: typeof camila): Promise<string> {
+  await request(app).post("/api/auth/registro").send(cuenta);
+  return (await request(app).post("/api/auth/login").send({ correo: cuenta.correo, contrasena: cuenta.contrasena })).body.token;
+}
+
+function como(token: string, metodo: "get" | "post" | "put" | "delete", ruta = "") {
+  return request(app)[metodo](`/api/diagramas${ruta}`).set("Authorization", `Bearer ${token}`);
+}
+
+async function crear(token: string, titulo = "Biblioteca"): Promise<number> {
+  return (await como(token, "post").send({ titulo })).body.diagrama.id;
+}
+
+beforeEach(async () => {
+  asegurarDocente(db());
+  app = crearApp();
+  tokenCamila = await entrar(camila);
+  tokenTomas = await entrar(tomas);
+});
+afterEach(() => cerrarDb());
+
+describe("HU-10 práctica libre", () => {
+  it("exige sesión de estudiante", async () => {
+    expect((await request(app).get("/api/diagramas")).status).toBe(401);
+    const docente = (await request(app).post("/api/auth/login").send({ correo: "docente@prueba.cl", contrasena: "Docente123" })).body.token;
+    expect((await como(docente, "get")).status).toBe(403);
+  });
+
+  it("crea varios diagramas vacíos, con enunciado opcional, y los lista", async () => {
+    const r = await como(tokenCamila, "post").send({ titulo: "  Biblioteca  ", enunciado: "Socios y libros." });
+    expect(r.status).toBe(201);
+    expect(r.body.diagrama).toMatchObject({ titulo: "Biblioteca", enunciado: "Socios y libros.", ejercicioId: null, contenido: { nodos: [], aristas: [] } });
+    await crear(tokenCamila, "Clínica");
+    const lista = (await como(tokenCamila, "get")).body.diagramas;
+    expect(lista).toHaveLength(2);
+    expect(lista[0]).toMatchObject({ elementos: 0 });
+  });
+
+  it("exige título", async () => {
+    const r = await como(tokenCamila, "post").send({ titulo: "   " });
+    expect(r.status).toBe(400);
+    expect(r.body.campos.titulo).toBeDefined();
+  });
+
+  it("elimina un diagrama propio", async () => {
+    const id = await crear(tokenCamila);
+    expect((await como(tokenCamila, "delete", `/${id}`)).status).toBe(204);
+    expect((await como(tokenCamila, "get", `/${id}`)).status).toBe(404);
+  });
+});
+
+describe("HU-09 guardar y recuperar", () => {
+  it("guarda el contenido y lo recupera con posiciones y conexiones", async () => {
+    const id = await crear(tokenCamila);
+    const r = await como(tokenCamila, "put", `/${id}`).send({ contenido });
+    expect(r.status).toBe(200);
+    const recuperado = (await como(tokenCamila, "get", `/${id}`)).body.diagrama;
+    expect(recuperado.contenido).toEqual(contenido);
+    expect((await como(tokenCamila, "get")).body.diagramas[0].elementos).toBe(2);
+  });
+
+  it("rechaza un documento que no sigue el esquema", async () => {
+    const id = await crear(tokenCamila);
+    const r = await como(tokenCamila, "put", `/${id}`).send({ contenido: { nodos: [{ id: "x", tipo: "tabla" }] } });
+    expect(r.status).toBe(400);
+  });
+
+  it("rechaza un documento incoherente sin tocar lo guardado", async () => {
+    const id = await crear(tokenCamila);
+    await como(tokenCamila, "put", `/${id}`).send({ contenido });
+    const roto = { ...contenido, aristas: [{ id: "con-1", tipo: "pertenencia", duenio: "no-existe", atributo: "atr-1" }] };
+    expect((await como(tokenCamila, "put", `/${id}`).send({ contenido: roto })).status).toBe(400);
+    const repetido = { ...contenido, nodos: [...contenido.nodos, { ...contenido.nodos[0] }] };
+    expect((await como(tokenCamila, "put", `/${id}`).send({ contenido: repetido })).status).toBe(400);
+    expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.contenido).toEqual(contenido);
+  });
+
+  it("aísla los diagramas de cada estudiante", async () => {
+    const id = await crear(tokenCamila);
+    expect((await como(tokenTomas, "get", `/${id}`)).status).toBe(404);
+    expect((await como(tokenTomas, "put", `/${id}`).send({ contenido })).status).toBe(404);
+    expect((await como(tokenTomas, "delete", `/${id}`)).status).toBe(404);
+    expect((await como(tokenTomas, "get")).body.diagramas).toHaveLength(0);
+    expect((await como(tokenCamila, "get", `/${id}`)).status).toBe(200);
+  });
+
+  it("no permite cambiar el título de una solución de ejercicio", async () => {
+    const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
+    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo) VALUES ('Aerolínea')").run().lastInsertRowid);
+    const id = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, ejercicio).lastInsertRowid);
+    expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.titulo).toBe("Aerolínea");
+    expect((await como(tokenCamila, "put", `/${id}`).send({ titulo: "Otro" })).status).toBe(400);
+    expect((await como(tokenCamila, "put", `/${id}`).send({ contenido })).status).toBe(200);
+    expect((await como(tokenCamila, "delete", `/${id}`)).status).toBe(400);
+  });
+});

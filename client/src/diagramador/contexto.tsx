@@ -1,4 +1,4 @@
-import type { Diagrama } from "@der/shared";
+import type { Diagrama, Observacion } from "@der/shared";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { crearEstado, type AlmacenDiagrama, type EstadoDiagrama } from "./estado";
@@ -23,4 +23,12 @@ export function useAlmacen(): AlmacenDiagrama {
 
 export function useDiagrama<T>(selector: (s: EstadoDiagrama) => T): T {
   return useStore(useAlmacen(), selector);
+}
+
+/** HU-08. Observaciones de notación de cada elemento, calculadas una vez por cambio del diagrama. */
+export const ContextoObservaciones = createContext<ReadonlyMap<string, Observacion[]>>(new Map());
+
+/** Mensajes que señalan a un elemento; vacío si no tiene observaciones. */
+export function useObservacionesDe(id: string): Observacion[] {
+  return useContext(ContextoObservaciones).get(id) ?? [];
 }

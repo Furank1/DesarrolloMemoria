@@ -3,6 +3,7 @@ import express from "express";
 import { rutasAuth } from "./auth/rutas.js";
 import { config } from "./config.js";
 import { rutasCuentas } from "./cuentas/rutas.js";
+import { rutasDiagramas } from "./diagramas/rutas.js";
 import { manejadorErrores } from "./errores.js";
 import { rutasPerfil } from "./perfil/rutas.js";
 
@@ -19,6 +20,7 @@ export function crearApp() {
   app.use("/api/auth", rutasAuth);
   app.use("/api/perfil", rutasPerfil);
   app.use("/api/cuentas", rutasCuentas);
+  app.use("/api/diagramas", rutasDiagramas);
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada." });

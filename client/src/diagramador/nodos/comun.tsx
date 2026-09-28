@@ -1,6 +1,6 @@
 import { Handle, Position } from "@xyflow/react";
 import { useLayoutEffect, useState, type RefObject } from "react";
-import { useDiagrama } from "../contexto";
+import { useDiagrama, useObservacionesDe } from "../contexto";
 
 /** Tamaño real de un elemento, para dibujar su forma en SVG a escala exacta. */
 export function useMedida(ref: RefObject<HTMLElement>): { ancho: number; alto: number } {
@@ -47,5 +47,24 @@ export function Conectores() {
       ))}
       <Handle id="destino" type="target" position={Position.Top} className="destino-completo" isConnectableStart={false} />
     </>
+  );
+}
+
+/**
+ * HU-08. Señal discreta en la esquina de un elemento con observaciones de
+ * notación. No bloquea nada: el detalle está en el panel de observaciones.
+ */
+export function MarcaObservacion({ id, className = "-right-1.5 -top-1.5" }: { id: string; className?: string }) {
+  const observaciones = useObservacionesDe(id);
+  if (observaciones.length === 0) return null;
+  return (
+    <span
+      role="img"
+      aria-label={`Observación: ${observaciones.map((o) => o.mensaje).join(" ")}`}
+      title={observaciones.map((o) => o.mensaje).join("\n")}
+      className={`absolute z-[1] grid h-[17px] w-[17px] place-items-center rounded-full border-2 border-superficie bg-aviso text-[10px] font-bold leading-none text-white ${className}`}
+    >
+      <span aria-hidden="true">!</span>
+    </span>
   );
 }

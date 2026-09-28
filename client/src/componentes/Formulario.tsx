@@ -63,3 +63,37 @@ export function Aviso({ tipo = "error", children }: { tipo?: "error" | "ok" | "i
     </div>
   );
 }
+
+interface AreaTextoProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+  etiqueta: string;
+  error?: string;
+  ayuda?: ReactNode;
+}
+
+/** Como Campo, pero de varias líneas: enunciados y minimundos. */
+export function AreaTexto({ etiqueta, error, ayuda, id, className = "", ...resto }: AreaTextoProps) {
+  const idCampo = id ?? resto.name;
+  return (
+    <div className="mb-3.5 flex flex-col gap-1.5">
+      <label htmlFor={idCampo} className="text-[12.5px] font-semibold text-tinta-2">
+        {etiqueta}
+      </label>
+      <textarea
+        id={idCampo}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${idCampo}-error` : undefined}
+        className={`w-full resize-y rounded-md border bg-superficie px-[11px] py-[9px] leading-relaxed text-tinta outline-none transition
+          focus:border-acento focus:ring-[3px] focus:ring-acento-suave
+          ${error ? "border-error" : "border-linea-2"} ${className}`}
+        {...resto}
+      />
+      {error ? (
+        <span id={`${idCampo}-error`} className="text-xs text-error">
+          {error}
+        </span>
+      ) : ayuda ? (
+        <span className="text-xs text-tinta-3">{ayuda}</span>
+      ) : null}
+    </div>
+  );
+}

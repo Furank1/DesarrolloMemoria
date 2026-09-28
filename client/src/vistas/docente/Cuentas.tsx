@@ -1,16 +1,12 @@
 import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacion } from "@der/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, ErrorDeApi } from "../../api/cliente";
+import { api, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { formatearFecha } from "../../utilidades/fechas";
 
 type Filtro = "todas" | EstadoCuenta;
-
-function mensajeDe(err: unknown, porDefecto: string): string {
-  return err instanceof ErrorDeApi ? err.message : porDefecto;
-}
 
 function plural(n: number, singular: string, pluralTexto: string): string {
   return `${n} ${n === 1 ? singular : pluralTexto}`;

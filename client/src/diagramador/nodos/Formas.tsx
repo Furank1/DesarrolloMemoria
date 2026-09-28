@@ -1,7 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { useRef } from "react";
 import type { NodoAtributoRF, NodoEntidadRF, NodoRelacionRF } from "../modelo";
-import { colorHalo, Conectores, useEstadoConexion, useMedida, type EstadoConexion } from "./comun";
+import { colorHalo, Conectores, MarcaObservacion, useEstadoConexion, useMedida, type EstadoConexion } from "./comun";
 import { NombreEditable } from "./NombreEditable";
 
 /*
@@ -30,6 +30,7 @@ export function Entidad({ id, data, selected }: NodeProps<NodoEntidadRF>) {
         <span aria-hidden="true" className="pointer-events-none absolute rounded-[1px] border-entidad" style={{ inset: SEPARACION_DOBLE - 1, borderWidth: 1.4 }} />
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13.5px] font-semibold leading-5 text-tinta" />
+      <MarcaObservacion id={id} className="-right-2 -top-2" />
       <Conectores />
     </div>
   );
@@ -56,6 +57,7 @@ export function Relacion({ id, data, selected }: NodeProps<NodoRelacionRF>) {
         </svg>
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13px] font-semibold leading-5 text-tinta" />
+      <MarcaObservacion id={id} className="right-[18%] top-[2px]" />
       <Conectores />
     </div>
   );
@@ -105,6 +107,7 @@ export function Atributo({ id, data, selected }: NodeProps<NodoAtributoRF>) {
         </svg>
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className={`relative text-[12.5px] leading-5 text-tinta ${subrayado}`} />
+      <MarcaObservacion id={id} className="-top-1.5 right-[6%]" />
       <Conectores />
     </div>
   );

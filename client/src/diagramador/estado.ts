@@ -30,6 +30,15 @@ export interface OpcionesAgregar {
   respaldo?: Punto;
 }
 
+/** Lo que se guarda en el historial: el diagrama sin selección. */
+interface Instantanea {
+  nodos: NodoDER[];
+  aristas: AristaDER[];
+}
+
+/** Cuántos pasos se pueden deshacer (HU-07). */
+export const LIMITE_HISTORIAL = 100;
+
 export interface EstadoDiagrama {
   nodos: NodoDER[];
   aristas: AristaDER[];
@@ -40,6 +49,9 @@ export interface EstadoDiagrama {
   destinosValidos: ReadonlySet<string> | null;
   /** Mensaje breve sobre el lienzo, por ejemplo al rechazar una conexión. */
   aviso: { id: number; texto: string } | null;
+  /** HU-07. Estados anteriores y posteriores al actual, del más antiguo al más reciente. */
+  pasado: Instantanea[];
+  futuro: Instantanea[];
 
   aplicarCambiosNodos: (cambios: NodeChange<NodoDER>[]) => void;
   aplicarCambiosAristas: (cambios: EdgeChange<AristaDER>[]) => void;
@@ -54,6 +66,8 @@ export interface EstadoDiagrama {
   terminarConexion: () => void;
   avisar: (texto: string) => void;
   cerrarAviso: () => void;
+  deshacer: () => void;
+  rehacer: () => void;
   documento: () => Diagrama;
 }
 
@@ -62,87 +76,186 @@ export type AlmacenDiagrama = ReturnType<typeof crearEstado>;
 export function crearEstado(inicial?: Diagrama) {
   const { nodos, aristas } = inicial ? desdeDocumento(inicial) : { nodos: [], aristas: [] };
 
-  return createStore<EstadoDiagrama>()((set, get) => ({
-    nodos,
-    aristas,
-    editandoId: null,
-    conectandoDesde: null,
-    destinosValidos: null,
-    aviso: null,
+  /*
+   * Agrupación del historial. Un paso de deshacer corresponde a una acción de
+   * la persona, no a cada cambio interno:
+   * - `clave`: cambios seguidos sobre lo mismo (escribir un nombre letra por
+   *   letra) se deshacen de una vez;
+   * - `lote`: lo que ocurre en el mismo instante (React Flow elimina un nodo y
+   *   sus conexiones en dos avisos seguidos) cuenta como un solo paso;
+   * - `arrastre`: la posición antes de mover, que se descarta si no cambió.
+   */
+  let ultimaClave: string | null = null;
+  let lote = false;
+  let arrastre: Instantanea | null = null;
 
-    aplicarCambiosNodos: (cambios) => set((s) => ({ nodos: applyNodeChanges(cambios, s.nodos) })),
-    aplicarCambiosAristas: (cambios) => set((s) => ({ aristas: applyEdgeChanges(cambios, s.aristas) })),
+  return createStore<EstadoDiagrama>()((set, get) => {
+    const instantanea = (): Instantanea => ({ nodos: conSeleccion(get().nodos, null), aristas: conSeleccion(get().aristas, null) });
 
-    agregar: (variante, { posicion, anclaId, respaldo } = {}) => {
-      const { nodos, aristas } = get();
-      const def = VARIANTES[variante];
-      const id = nuevoId(def.tipo.slice(0, 3), nodos.map((n) => n.id));
-      const nodo = crearNodo(variante, id, nombreLibre(def.nombreBase, nodos), { x: 0, y: 0 });
+    /** Guarda el estado actual antes de modificarlo. */
+    function registrar(clave: string | null = null, previo: Instantanea = instantanea()) {
+      if (clave !== null && clave === ultimaClave) return;
+      ultimaClave = clave;
+      set((s) => ({ pasado: [...s.pasado, previo].slice(-LIMITE_HISTORIAL), futuro: [] }));
+    }
 
-      let arista: AristaDER | null = null;
-      const ancla = anclaId ? nodos.find((n) => n.id === anclaId) : undefined;
-      if (ancla) {
-        const r = validarConexion(aDocumento([...nodos, nodo], aristas), ancla.id, id);
-        if (r.ok) arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
-      }
-      nodo.position = posicion ?? (arista && ancla ? posicionJunto(ancla, def.tipo, nodos, aristas) : lugarLibre(respaldo ?? { x: 0, y: 0 }, def.tipo, nodos));
+    /** Una eliminación llega como cambios de nodos y de aristas en el mismo instante: un solo paso. */
+    function registrarEliminacion() {
+      if (lote) return;
+      registrar();
+      lote = true;
+      queueMicrotask(() => (lote = false));
+    }
 
-      // Un atributo agregado a un elemento deja seleccionado a ese elemento, para
-      // encadenar varios atributos seguidos; cualquier otra cosa queda seleccionada ella.
-      const seleccionado = arista && def.tipo === "atributo" && ancla ? ancla.id : id;
-      nodo.selected = seleccionado === id;
-      set({
-        nodos: [...conSeleccion(nodos, seleccionado), nodo],
-        aristas: [...conSeleccion(aristas, null), ...(arista ? [arista] : [])],
-        editandoId: id,
-      });
-      return id;
-    },
+    function restaurar(destino: Instantanea) {
+      ultimaClave = null;
+      arrastre = null;
+      set({ nodos: destino.nodos, aristas: destino.aristas, editandoId: null, conectandoDesde: null, destinosValidos: null });
+    }
 
-    conectar: (a, b) => {
-      const { nodos, aristas } = get();
-      const r = validarConexion(aDocumento(nodos, aristas), a, b);
-      if (r.ok) set({ aristas: [...aristas, aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)))] });
-      return r;
-    },
+    return {
+      nodos,
+      aristas,
+      editandoId: null,
+      conectandoDesde: null,
+      destinosValidos: null,
+      aviso: null,
+      pasado: [],
+      futuro: [],
 
-    renombrar: (id, nombre) =>
-      set((s) => ({ nodos: s.nodos.map((n) => (n.id === id ? ({ ...n, data: { ...n.data, nombre } } as NodoDER) : n)) })),
+      aplicarCambiosNodos: (cambios) => {
+        if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
+        let antesDeMover: Instantanea | null = null;
+        for (const c of cambios) {
+          if (c.type !== "position") continue;
+          if (c.dragging && !arrastre) arrastre = instantanea();
+          else if (c.dragging === false && arrastre) {
+            antesDeMover = arrastre;
+            arrastre = null;
+          }
+        }
+        set((s) => ({ nodos: applyNodeChanges(cambios, s.nodos) }));
+        // Un clic sin desplazamiento también avisa el fin de un arrastre: solo cuenta si algo se movió.
+        if (antesDeMover) {
+          const previas = new Map(antesDeMover.nodos.map((n) => [n.id, n.position]));
+          const movido = get().nodos.some((n) => {
+            const p = previas.get(n.id);
+            return p && (p.x !== n.position.x || p.y !== n.position.y);
+          });
+          if (movido) registrar(null, antesDeMover);
+        }
+      },
+      aplicarCambiosAristas: (cambios) => {
+        if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
+        set((s) => ({ aristas: applyEdgeChanges(cambios, s.aristas) }));
+      },
 
-    editar: (id) => set({ editandoId: id }),
+      agregar: (variante, { posicion, anclaId, respaldo } = {}) => {
+        const { nodos, aristas } = get();
+        const def = VARIANTES[variante];
+        const id = nuevoId(def.tipo.slice(0, 3), nodos.map((n) => n.id));
+        const nodo = crearNodo(variante, id, nombreLibre(def.nombreBase, nodos), { x: 0, y: 0 });
 
-    actualizarNodo: (id, datos) =>
-      set((s) => ({ nodos: s.nodos.map((n) => (n.id === id ? ({ ...n, data: { ...n.data, ...datos } } as NodoDER) : n)) })),
+        let arista: AristaDER | null = null;
+        const ancla = anclaId ? nodos.find((n) => n.id === anclaId) : undefined;
+        if (ancla) {
+          const r = validarConexion(aDocumento([...nodos, nodo], aristas), ancla.id, id);
+          if (r.ok) arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
+        }
+        nodo.position = posicion ?? (arista && ancla ? posicionJunto(ancla, def.tipo, nodos, aristas) : lugarLibre(respaldo ?? { x: 0, y: 0 }, def.tipo, nodos));
 
-    actualizarArista: (id, datos) =>
-      set((s) => ({
-        aristas: s.aristas.map((a) => {
-          if (a.id !== id || a.data?.tipo !== "participacion") return a;
-          const data: DatosArista = { ...a.data, ...datos };
-          if (data.tipo === "participacion" && !data.rol) delete data.rol;
-          return { ...a, data };
-        }),
-      })),
+        registrar();
+        // Nombrar lo recién creado es parte de crearlo: se deshace junto.
+        ultimaClave = `nombre:${id}`;
 
-    seleccionar: (ids) => {
-      const elegidos = new Set(ids);
-      set((s) => ({ nodos: conSeleccion(s.nodos, elegidos), aristas: conSeleccion(s.aristas, elegidos) }));
-    },
+        // Un atributo agregado a un elemento deja seleccionado a ese elemento, para
+        // encadenar varios atributos seguidos; cualquier otra cosa queda seleccionada ella.
+        const seleccionado = arista && def.tipo === "atributo" && ancla ? ancla.id : id;
+        nodo.selected = seleccionado === id;
+        set({
+          nodos: [...conSeleccion(nodos, seleccionado), nodo],
+          aristas: [...conSeleccion(aristas, null), ...(arista ? [arista] : [])],
+          editandoId: id,
+        });
+        return id;
+      },
 
-    iniciarConexion: (desde) => {
-      const { nodos, aristas } = get();
-      const doc = aDocumento(nodos, aristas);
-      const validos = new Set(nodos.filter((n) => validarConexion(doc, desde, n.id).ok).map((n) => n.id));
-      set({ conectandoDesde: desde, destinosValidos: validos });
-    },
+      conectar: (a, b) => {
+        const { nodos, aristas } = get();
+        const r = validarConexion(aDocumento(nodos, aristas), a, b);
+        if (r.ok) {
+          registrar();
+          set({ aristas: [...aristas, aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)))] });
+        }
+        return r;
+      },
 
-    terminarConexion: () => set({ conectandoDesde: null, destinosValidos: null }),
+      renombrar: (id, nombre) => {
+        const actual = get().nodos.find((n) => n.id === id);
+        if (!actual || actual.data.nombre === nombre) return;
+        registrar(`nombre:${id}`);
+        set((s) => ({ nodos: s.nodos.map((n) => (n.id === id ? ({ ...n, data: { ...n.data, nombre } } as NodoDER) : n)) }));
+      },
 
-    avisar: (texto) => set({ aviso: { id: Date.now(), texto } }),
-    cerrarAviso: () => set({ aviso: null }),
+      editar: (id) => set({ editandoId: id }),
 
-    documento: () => aDocumento(get().nodos, get().aristas),
-  }));
+      actualizarNodo: (id, datos) => {
+        registrar();
+        set((s) => ({ nodos: s.nodos.map((n) => (n.id === id ? ({ ...n, data: { ...n.data, ...datos } } as NodoDER) : n)) }));
+      },
+
+      actualizarArista: (id, datos) => {
+        // El rol se escribe letra por letra; el resto son elecciones sueltas.
+        const soloRol = Object.keys(datos).length === 1 && "rol" in datos;
+        registrar(soloRol ? `rol:${id}` : null);
+        set((s) => ({
+          aristas: s.aristas.map((a) => {
+            if (a.id !== id || a.data?.tipo !== "participacion") return a;
+            const data: DatosArista = { ...a.data, ...datos };
+            if (data.tipo === "participacion" && !data.rol) delete data.rol;
+            return { ...a, data };
+          }),
+        }));
+      },
+
+      seleccionar: (ids) => {
+        const elegidos = new Set(ids);
+        set((s) => ({ nodos: conSeleccion(s.nodos, elegidos), aristas: conSeleccion(s.aristas, elegidos) }));
+      },
+
+      iniciarConexion: (desde) => {
+        const { nodos, aristas } = get();
+        const doc = aDocumento(nodos, aristas);
+        const validos = new Set(nodos.filter((n) => validarConexion(doc, desde, n.id).ok).map((n) => n.id));
+        set({ conectandoDesde: desde, destinosValidos: validos });
+      },
+
+      terminarConexion: () => set({ conectandoDesde: null, destinosValidos: null }),
+
+      avisar: (texto) => set({ aviso: { id: Date.now(), texto } }),
+      cerrarAviso: () => set({ aviso: null }),
+
+      deshacer: () => {
+        const { pasado, futuro } = get();
+        const anterior = pasado[pasado.length - 1];
+        if (!anterior) return;
+        const actual = instantanea();
+        restaurar(anterior);
+        set({ pasado: pasado.slice(0, -1), futuro: [actual, ...futuro] });
+      },
+
+      rehacer: () => {
+        const { pasado, futuro } = get();
+        const siguiente = futuro[0];
+        if (!siguiente) return;
+        const actual = instantanea();
+        restaurar(siguiente);
+        set({ pasado: [...pasado, actual], futuro: futuro.slice(1) });
+      },
+
+      documento: () => aDocumento(get().nodos, get().aristas),
+    };
+  });
 }
 
 /** Marca como seleccionados solo los indicados, sin crear objetos nuevos para los que no cambian. */

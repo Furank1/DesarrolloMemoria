@@ -1,19 +1,34 @@
 import { useReactFlow, useViewport } from "@xyflow/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/shallow";
+import type { Observacion } from "@der/shared";
 import { useDiagrama } from "./contexto";
 import { Icono } from "./Iconos";
 import type { AristaDER, NodoDER } from "./modelo";
+import type { EstadoGuardado } from "./useGuardado";
 
-function BotonHerramienta({ etiqueta, onClick, children, activo }: { etiqueta: string; onClick: () => void; children: ReactNode; activo?: boolean }) {
+function BotonHerramienta({
+  etiqueta,
+  onClick,
+  children,
+  activo,
+  deshabilitado,
+}: {
+  etiqueta: string;
+  onClick: () => void;
+  children: ReactNode;
+  activo?: boolean;
+  deshabilitado?: boolean;
+}) {
   return (
     <button
       type="button"
       aria-label={etiqueta}
       title={etiqueta}
       aria-expanded={activo}
+      disabled={deshabilitado}
       onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition ${
+      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
         activo ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
       }`}
     >
@@ -22,15 +37,35 @@ function BotonHerramienta({ etiqueta, onClick, children, activo }: { etiqueta: s
   );
 }
 
-/** Barra superior: título, zoom y guía de uso. Deshacer y rehacer llegan con HU-07. */
-export function BarraHerramientas({ titulo }: { titulo?: ReactNode }) {
+/** Guardado automático (HU-09): qué mostrar y cómo forzarlo. */
+export interface IndicadorGuardado {
+  estado: EstadoGuardado;
+  onGuardar: () => void;
+}
+
+/** Barra superior: título, estado del guardado, deshacer y rehacer, zoom y guía de uso. */
+export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; guardado?: IndicadorGuardado }) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
+  const puedeDeshacer = useDiagrama((s) => s.pasado.length > 0);
+  const puedeRehacer = useDiagrama((s) => s.futuro.length > 0);
+  const deshacer = useDiagrama((s) => s.deshacer);
+  const rehacer = useDiagrama((s) => s.rehacer);
 
   return (
     <div className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3">
       <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{titulo}</div>
+      {guardado ? <EstadoDelGuardado {...guardado} /> : null}
+      <div className="flex items-center gap-0.5">
+        <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" onClick={deshacer} deshabilitado={!puedeDeshacer}>
+          <Icono nombre="deshacer" />
+        </BotonHerramienta>
+        <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" onClick={rehacer} deshabilitado={!puedeRehacer}>
+          <Icono nombre="rehacer" />
+        </BotonHerramienta>
+      </div>
+      <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
       <div className="flex items-center gap-0.5 rounded-md border border-linea p-0.5">
         <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 150 })}>
           <Icono nombre="menos" />
@@ -68,6 +103,7 @@ const PASOS: [string, string][] = [
   ["Renombrar", "Doble clic sobre el elemento, o Enter con el elemento seleccionado."],
   ["Cardinalidad", "Selecciona la relación o una de sus líneas y elige participación (parcial o total) y cardinalidad (1 o N) en el panel de propiedades."],
   ["Moverse", "Arrastra el fondo para desplazarte y usa la rueda para acercar o alejar. Mayús + arrastrar selecciona varios elementos."],
+  ["Revisar", "La barra inferior cuenta las observaciones de notación, como una entidad sin clave o un nombre repetido. No impiden guardar."],
 ];
 
 const ATAJOS: [string, string][] = [
@@ -77,6 +113,8 @@ const ATAJOS: [string, string][] = [
   ["K", "Atributo clave"],
   ["Enter", "Renombrar"],
   ["Supr", "Eliminar"],
+  ["Ctrl+Z", "Deshacer"],
+  ["Ctrl+Y", "Rehacer"],
   ["Esc", "Cancelar"],
 ];
 
@@ -127,8 +165,8 @@ function plural(n: number, uno: string, varios: string) {
   return `${n} ${n === 1 ? uno : varios}`;
 }
 
-/** Barra inferior: cuántos elementos hay y una pista según lo que se esté haciendo. */
-export function BarraEstado() {
+/** Barra inferior: observaciones de notación, cuántos elementos hay y una pista según lo que se esté haciendo. */
+export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly Observacion[]; onIrA: (ids: string[]) => void }) {
   const cuenta = useDiagrama(
     useShallow((s) => ({
       entidades: s.nodos.filter((n) => n.type === "entidad").length,
@@ -146,11 +184,116 @@ export function BarraEstado() {
       : "Arrastra desde los puntos de un elemento para conectarlo";
 
   return (
-    <div className="flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-superficie px-4 text-[12px]">
+    <div className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-superficie px-4 text-[12px]">
+      <Observaciones observaciones={observaciones} onIrA={onIrA} />
       <span className="tabular-nums text-tinta-2">
         {plural(cuenta.entidades, "entidad", "entidades")} · {plural(cuenta.relaciones, "relación", "relaciones")} · {plural(cuenta.atributos, "atributo", "atributos")}
       </span>
       <span className="min-w-0 flex-1 truncate text-right text-tinta-3">{pista}</span>
+    </div>
+  );
+}
+
+const TEXTO_GUARDADO: Record<EstadoGuardado, string> = {
+  guardado: "Guardado",
+  pendiente: "Cambios sin guardar",
+  guardando: "Guardando…",
+  error: "No se pudo guardar · Reintentar",
+};
+
+/** HU-09. El guardado es automático; el indicador permite forzarlo o reintentar. */
+function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
+  const color = estado === "error" ? "text-error hover:bg-error-suave" : "text-tinta-3 hover:bg-superficie-2 hover:text-tinta";
+  return (
+    <button
+      type="button"
+      onClick={onGuardar}
+      disabled={estado === "guardado" || estado === "guardando"}
+      title={estado === "guardado" ? "Tus cambios se guardan solos" : "Guardar ahora (Ctrl+S)"}
+      aria-live="polite"
+      className={`mr-1 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] transition disabled:cursor-default disabled:hover:bg-transparent ${color}`}
+    >
+      <Icono nombre={estado === "error" ? "aviso" : estado === "guardado" ? "check" : "nube"} className="h-3.5 w-3.5" />
+      {TEXTO_GUARDADO[estado]}
+    </button>
+  );
+}
+
+/**
+ * HU-08. Contador de observaciones de notación y su lista. Elegir una
+ * observación selecciona los elementos involucrados y los muestra.
+ */
+function Observaciones({ observaciones, onIrA }: { observaciones: readonly Observacion[]; onIrA: (ids: string[]) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  const hay = observaciones.length > 0;
+
+  useEffect(() => {
+    if (!abierto) return;
+    function fuera(e: PointerEvent) {
+      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false);
+    }
+    function tecla(e: KeyboardEvent) {
+      if (e.key === "Escape") setAbierto(false);
+    }
+    document.addEventListener("pointerdown", fuera);
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("pointerdown", fuera);
+      document.removeEventListener("keydown", tecla);
+    };
+  }, [abierto]);
+
+  useEffect(() => {
+    if (!hay) setAbierto(false);
+  }, [hay]);
+
+  if (!hay) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-ok">
+        <Icono nombre="check" className="h-3.5 w-3.5" />
+        Sin observaciones
+      </span>
+    );
+  }
+
+  return (
+    <div ref={caja}>
+      <button
+        type="button"
+        onClick={() => setAbierto((a) => !a)}
+        aria-expanded={abierto}
+        className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-aviso transition hover:bg-aviso-suave"
+      >
+        <Icono nombre="aviso" className="h-3.5 w-3.5" />
+        {plural(observaciones.length, "observación", "observaciones")}
+      </button>
+      {abierto ? (
+        <div
+          role="dialog"
+          aria-label="Observaciones de notación"
+          className="aparecer absolute bottom-[calc(100%+6px)] left-3 z-30 flex max-h-[320px] w-[380px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-suave"
+        >
+          <header className="border-b border-linea px-4 py-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">Observaciones de notación</h2>
+            <p className="mt-0.5 text-[12px] text-tinta-3">No impiden guardar. Elige una para ver dónde está.</p>
+          </header>
+          <ul className="overflow-y-auto py-1">
+            {observaciones.map((o, i) => (
+              <li key={`${o.codigo}-${o.elementos.join()}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => onIrA(o.elementos)}
+                  className="flex w-full items-start gap-2.5 px-4 py-2 text-left text-[12.5px] leading-snug text-tinta hover:bg-superficie-2"
+                >
+                  <Icono nombre="aviso" className="mt-[1px] h-3.5 w-3.5 text-aviso" />
+                  <span>{o.mensaje}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
