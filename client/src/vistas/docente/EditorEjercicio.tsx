@@ -5,7 +5,8 @@ import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { avisar } from "../../componentes/Avisos";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
-import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
+import { Aviso, Boton, clasesBoton, Seleccion } from "../../componentes/Formulario";
+import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { Icono } from "../../diagramador/Iconos";
 import { useGuardado } from "../../diagramador/useGuardado";
@@ -36,11 +37,18 @@ export function EditorEjercicio() {
 
   if (error) {
     return (
-      <div className="px-9 pt-7">
-        <Aviso>{error}</Aviso>
-        <Link to="/docente/ejercicios" className="text-acento hover:underline">
-          Volver a los ejercicios
-        </Link>
+      <div className="mx-auto max-w-[720px] px-9 pt-16">
+        <EstadoIlustrado
+          ilustracion={<IlustracionError />}
+          titulo="No se pudo abrir el ejercicio"
+          accion={
+            <Link to="/docente/ejercicios" className={clasesBoton("normal")}>
+              Volver a los ejercicios
+            </Link>
+          }
+        >
+          {error}
+        </EstadoIlustrado>
       </div>
     );
   }

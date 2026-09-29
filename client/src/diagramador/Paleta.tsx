@@ -69,7 +69,7 @@ function DetalleElemento({ item }: { item: ItemPaleta }) {
  */
 export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void }) {
   return (
-    <aside aria-label="Elementos" className="flex w-[192px] shrink-0 flex-col overflow-y-auto border-r border-linea bg-fondo/60 px-2.5 py-4">
+    <aside aria-label="Elementos" data-recorrido="paleta" className="flex w-[192px] shrink-0 flex-col overflow-y-auto border-r border-linea bg-fondo/60 px-2.5 py-4">
       {SECCIONES.map((s) => (
         <section key={s.titulo} className="mb-3">
           <h3 className="px-2 pb-1.5 text-[12px] font-medium text-tinta-3">{s.titulo}</h3>

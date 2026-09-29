@@ -6,7 +6,8 @@ import { api, mensajeDe } from "../../api/cliente";
 import { EsqueletoPagina } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
-import { Aviso, Boton } from "../../componentes/Formulario";
+import { Aviso, Boton, clasesBoton } from "../../componentes/Formulario";
+import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
 import { Pagina } from "../../componentes/Shell";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
@@ -94,10 +95,17 @@ export function GrupoDetalle() {
   if (error) {
     return (
       <Pagina titulo="Grupo">
-        <Aviso>{error}</Aviso>
-        <Link to="/docente/grupos" className="text-acento hover:underline">
-          Volver a los grupos
-        </Link>
+        <EstadoIlustrado
+          ilustracion={<IlustracionError />}
+          titulo="No se pudo abrir el grupo"
+          accion={
+            <Link to="/docente/grupos" className={clasesBoton("normal")}>
+              Volver a los grupos
+            </Link>
+          }
+        >
+          {error}
+        </EstadoIlustrado>
       </Pagina>
     );
   }

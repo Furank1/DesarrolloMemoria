@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { EsqueletoTabla } from "../../componentes/Esqueletos";
-import { MiniDER } from "../../componentes/Accesos";
+import { IlustracionVacio } from "../../componentes/Ilustraciones";
 import { Dialogo } from "../../componentes/Dialogo";
 import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -43,7 +43,7 @@ export function GruposDocente() {
         <EsqueletoTabla columnas={5} />
       ) : grupos.length === 0 ? (
         <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
-          <MiniDER className="mb-6" />
+          <IlustracionVacio className="mb-6" />
           <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">Todavía no hay grupos</h2>
           <p className="mx-auto mt-2 max-w-[440px] text-[14.5px] leading-relaxed text-tinta-2">Crea un grupo y agrégale estudiantes registrados.</p>
           <Boton className="mt-6" onClick={() => setCreando(true)}>

@@ -1,5 +1,5 @@
 import { ChevronDown, CircleCheck, Info, TriangleAlert } from "lucide-react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
   etiqueta: string;
@@ -75,13 +75,12 @@ export function clasesBoton(variante: VarianteBoton = "primario") {
   return `${base} ${estilos}`;
 }
 
-export function Boton({
-  variante = "primario",
-  className = "",
-  ...resto
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variante?: VarianteBoton }) {
-  return <button className={`${clasesBoton(variante)} ${className}`} {...resto} />;
-}
+export const Boton = forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & { variante?: VarianteBoton }>(function Boton(
+  { variante = "primario", className = "", ...resto },
+  ref,
+) {
+  return <button ref={ref} className={`${clasesBoton(variante)} ${className}`} {...resto} />;
+});
 
 export function Aviso({ tipo = "error", children }: { tipo?: "error" | "ok" | "info"; children: ReactNode }) {
   const estilos = {

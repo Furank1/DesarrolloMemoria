@@ -20,22 +20,6 @@ export function GlifoChen({ figura, className = "" }: { figura: FiguraChen; clas
   );
 }
 
-/** Un DER mínimo (entidad, relación, atributo) cuyo trazo se dibuja al aparecer; acompaña los estados vacíos. */
-export function MiniDER({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 150 64" fill="none" className={`mx-auto h-16 w-[150px] ${className}`} aria-hidden="true">
-      <g stroke="var(--color-linea-2)" strokeWidth="1.4" strokeLinecap="round">
-        <path d="M52 40h22" pathLength={1} className="trazar" style={{ animationDelay: "0.3s" }} />
-        <path d="M30 28V17" pathLength={1} className="trazar" style={{ animationDelay: "0.45s" }} />
-      </g>
-      <rect x="8" y="28" width="44" height="24" rx="1.5" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.5" pathLength={1} className="trazar" />
-      <path d="M96 25l22 15-22 15-22-15z" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" strokeWidth="1.5" strokeLinejoin="round" pathLength={1} className="trazar" style={{ animationDelay: "0.15s" }} />
-      <ellipse cx="30" cy="9.5" rx="17" ry="7.5" fill="var(--color-atributo-fondo)" stroke="var(--color-atributo)" strokeWidth="1.5" pathLength={1} className="trazar" style={{ animationDelay: "0.5s" }} />
-      <path d="M118 40h24" stroke="var(--color-linea-2)" strokeWidth="1.4" strokeLinecap="round" strokeDasharray="2 4" />
-    </svg>
-  );
-}
-
 export interface Acceso {
   a: string;
   titulo: string;

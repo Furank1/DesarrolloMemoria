@@ -21,10 +21,11 @@ import { useComandos, type Comando } from "../componentes/Comandos";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
+import { Recorrido, type PasoRecorrido } from "../componentes/Recorrido";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
-import { BarraEstado, BarraHerramientas, EVENTO_GUIA, type IndicadorGuardado } from "./Barras";
+import { BarraEstado, BarraHerramientas, EVENTO_GUIA, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
 import { alinear, type Caja, type Punto } from "./geometria";
@@ -48,24 +49,57 @@ export interface PropsDiagramador {
   titulo?: ReactNode;
   /** Estado del guardado automático, si la vista guarda (HU-09). Ctrl+S llama a su onGuardar. */
   guardado?: IndicadorGuardado;
+  /**
+   * Clave con que se recuerda que la persona ya vio el recorrido guiado. Si
+   * se indica y aún no lo vio, el recorrido comienza al abrir el diagramador.
+   */
+  recorrido?: string;
 }
 
 /**
  * Diagramador de Chen (HU-06). Reutilizable: práctica libre, resolución de
  * ejercicios y editor del diagrama de referencia del docente.
  */
-export function Diagramador({ inicial, onCambio, titulo, guardado }: PropsDiagramador) {
+export function Diagramador({ inicial, onCambio, titulo, guardado, recorrido }: PropsDiagramador) {
   // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
   return (
     <Proveedores>
       <ProveedorDiagrama inicial={inicial}>
         <ReactFlowProvider>
-          <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} />
+          <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} recorrido={recorrido} />
         </ReactFlowProvider>
       </ProveedorDiagrama>
     </Proveedores>
   );
 }
+
+/** Los cuatro pasos del recorrido guiado por el diagramador. */
+const PASOS_RECORRIDO: PasoRecorrido[] = [
+  {
+    selector: '[data-recorrido="paleta"]',
+    lado: "derecha",
+    titulo: "Las figuras de Chen",
+    texto: "Entidades, relaciones y atributos. Haz clic en una para agregarla o arrástrala al lienzo; pasa el cursor sobre ella para ver qué representa.",
+  },
+  {
+    selector: '[data-recorrido="lienzo"]',
+    lado: "dentro",
+    titulo: "El lienzo",
+    texto: "Con una figura seleccionada, lo que agregues se conecta a ella. Arrastra desde los puntos de una figura para unirla con otra, o haz doble clic en un espacio vacío. Atajos: E, R, A y K.",
+  },
+  {
+    selector: '[data-recorrido="barra"]',
+    lado: "abajo",
+    titulo: "Herramientas",
+    texto: "Deshacer, zoom, ordenar el diagrama, minimapa y trazo a mano. Al seleccionar una figura, a la derecha aparecen sus propiedades: tipo, clave, participación y cardinalidad.",
+  },
+  {
+    selector: '[data-recorrido="estado"]',
+    lado: "arriba",
+    titulo: "Observaciones",
+    texto: "Aquí se cuentan los problemas de notación, como una entidad sin clave. No impiden guardar: elige uno para ver dónde está. Con Ctrl+K encuentras cualquier acción.",
+  },
+];
 
 const ANCHO_MENU = 224;
 const ALTO_MENU = 360;
@@ -75,9 +109,10 @@ interface PropsMarco {
   onCambio?: (d: Diagrama) => void;
   guardado?: IndicadorGuardado;
   ajustarAlInicio: boolean;
+  recorrido?: string;
 }
 
-function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
+function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
@@ -92,6 +127,36 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   const [menu, setMenu] = useState<MenuAbierto | null>(null);
   const [guias, setGuias] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const [ordenando, setOrdenando] = useState(false);
+  const [enRecorrido, setEnRecorrido] = useState(false);
+
+  // El recorrido comienza solo la primera vez (y nunca en las pruebas automáticas); luego, a pedido.
+  useEffect(() => {
+    if (!recorrido || import.meta.env.MODE === "test") return;
+    let visto = false;
+    try {
+      visto = localStorage.getItem(recorrido) === "visto";
+    } catch {
+      visto = true;
+    }
+    if (visto) return;
+    const t = window.setTimeout(() => setEnRecorrido(true), 700);
+    return () => window.clearTimeout(t);
+  }, [recorrido]);
+  useEffect(() => {
+    const iniciar = () => setEnRecorrido(true);
+    window.addEventListener(EVENTO_RECORRIDO, iniciar);
+    return () => window.removeEventListener(EVENTO_RECORRIDO, iniciar);
+  }, []);
+  const terminarRecorrido = useCallback(() => {
+    setEnRecorrido(false);
+    if (recorrido) {
+      try {
+        localStorage.setItem(recorrido, "visto");
+      } catch {
+        // Sin almacenamiento: volverá a mostrarse la próxima vez.
+      }
+    }
+  }, [recorrido]);
   const [confirmacion, setConfirmacion] = useState<{ mensaje: string; responder: (si: boolean) => void } | null>(null);
 
   // HU-08. Se recalcula con cada cambio; en diagramas del tamaño de un ejercicio toma una fracción de milisegundo.
@@ -363,6 +428,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
       { id: "d-rehacer", grupo: g, texto: "Rehacer", atajo: "Ctrl+Y", icono: <Icono nombre="rehacer" className="h-4 w-4 text-tinta-3" />, ejecutar: () => almacen.getState().rehacer() },
       { id: "d-minimapa", grupo: g, texto: "Mostrar u ocultar el minimapa", icono: <Icono nombre="mapa" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("minimapa") },
       { id: "d-trazo", grupo: g, texto: "Alternar el trazo a mano", palabras: "pizarra boceto", icono: <Icono nombre="trazo" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("trazoMano") },
+      { id: "d-recorrido", grupo: g, texto: "Ver el recorrido guiado", palabras: "tutorial ayuda introducción", icono: <Icono nombre="ayuda" className="h-4 w-4 text-tinta-3" />, ejecutar: () => setEnRecorrido(true) },
       { id: "d-guia", grupo: g, texto: "Abrir la guía de uso", palabras: "ayuda atajos", icono: <Icono nombre="ayuda" className="h-4 w-4 text-tinta-3" />, ejecutar: () => window.dispatchEvent(new CustomEvent(EVENTO_GUIA)) },
     ];
   }, [agregar, ordenar, rf, almacen, alternarPreferencia]);
@@ -373,7 +439,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
       <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />
-        <div ref={lienzo} className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
+        <div ref={lienzo} data-recorrido="lienzo" className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
           <ContextoObservaciones.Provider value={observacionesPorElemento}>
             <ReactFlow<NodoDER, AristaDER>
               nodes={nodos}
@@ -450,6 +516,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
         </div>
       </div>
       <BarraEstado observaciones={observaciones} onIrA={irA} />
+      {enRecorrido ? <Recorrido pasos={PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
       {confirmacion ? (
         <Dialogo
           titulo="¿Eliminar?"

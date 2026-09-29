@@ -50,6 +50,8 @@ export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(functi
 
 /** Evento para abrir la guía desde fuera de la barra (la paleta de comandos, el recorrido). */
 export const EVENTO_GUIA = "der:guia";
+/** Evento para iniciar el recorrido guiado (desde la guía o la paleta de comandos). */
+export const EVENTO_RECORRIDO = "der:recorrido";
 
 /** Guardado automático (HU-09): qué mostrar y cómo forzarlo. */
 export interface IndicadorGuardado {
@@ -77,7 +79,7 @@ export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { 
   const alternar = usePreferenciasLienzo((s) => s.alternar);
 
   return (
-    <div className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3.5">
+    <div data-recorrido="barra" className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3.5">
       <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{titulo}</div>
       {guardado ? <EstadoDelGuardado {...guardado} /> : null}
       <div className="flex items-center gap-0.5">
@@ -140,7 +142,12 @@ export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { 
             aria-label="Guía de uso del diagramador"
             className="flotante z-40 w-[400px] rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
           >
-            <Guia />
+            <Guia
+              onRecorrido={() => {
+                setGuia(false);
+                window.dispatchEvent(new CustomEvent(EVENTO_RECORRIDO));
+              }}
+            />
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
@@ -170,10 +177,15 @@ const ATAJOS: [string, string][] = [
   ["Esc", "Cancelar"],
 ];
 
-function Guia() {
+function Guia({ onRecorrido }: { onRecorrido: () => void }) {
   return (
     <>
-      <h2 className="mb-4 font-serif text-[19px] font-normal tracking-[-0.01em]">Cómo construir tu diagrama</h2>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="font-serif text-[19px] font-normal tracking-[-0.01em]">Cómo construir tu diagrama</h2>
+        <button type="button" onClick={onRecorrido} className="shrink-0 text-[12.5px] font-medium text-acento hover:underline">
+          Ver el recorrido
+        </button>
+      </div>
       <dl className="flex flex-col gap-2.5 text-[12.5px] leading-snug">
         {PASOS.map(([t, d]) => (
           <div key={t} className="grid grid-cols-[92px_1fr] gap-2">
@@ -220,7 +232,7 @@ export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly 
       : "Arrastra desde los puntos de un elemento para conectarlo";
 
   return (
-    <div className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-fondo/60 px-4 text-[12px]">
+    <div data-recorrido="estado" className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-fondo/60 px-4 text-[12px]">
       <Observaciones observaciones={observaciones} onIrA={onIrA} />
       <span className="tabular-nums text-tinta-2">
         {plural(cuenta.entidades, "entidad", "entidades")} · {plural(cuenta.relaciones, "relación", "relaciones")} · {plural(cuenta.atributos, "atributo", "atributos")}

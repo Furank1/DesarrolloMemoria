@@ -6,7 +6,7 @@ import { api, mensajeDe } from "../../api/cliente";
 import { EsqueletoTabla } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
-import { MiniDER } from "../../componentes/Accesos";
+import { IlustracionVacio } from "../../componentes/Ilustraciones";
 import { AreaTexto, Aviso, Boton, Campo, clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
@@ -63,7 +63,7 @@ export function PracticaLibre() {
         <EsqueletoTabla columnas={3} />
       ) : diagramas.length === 0 ? (
         <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
-          <MiniDER className="mb-6" />
+          <IlustracionVacio className="mb-6" />
           <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">Todavía no tienes diagramas de práctica</h2>
           <p className="mx-auto mt-2 max-w-[440px] text-[14.5px] leading-relaxed text-tinta-2">
             Crea uno para modelar lo que quieras. Puedes anotar un enunciado propio que te sirva de guía mientras lo construyes.

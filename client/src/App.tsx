@@ -6,11 +6,13 @@ import { Proveedores } from "./componentes/Proveedores";
 import { RutaProtegida, RutaPublica } from "./componentes/RutaProtegida";
 import { Shell } from "./componentes/Shell";
 import { useSesion } from "./estado/sesion";
+import { inicioDe } from "./utilidades/rutas";
 import { Login } from "./vistas/acceso/Login";
 import { Recuperar } from "./vistas/acceso/Recuperar";
 import { Registro } from "./vistas/acceso/Registro";
 import { Restablecer } from "./vistas/acceso/Restablecer";
 import { AccesoIA } from "./vistas/comunes/AccesoIA";
+import { NoEncontrada } from "./vistas/comunes/NoEncontrada";
 import { Perfil } from "./vistas/comunes/Perfil";
 import { CuentasDocente } from "./vistas/docente/Cuentas";
 import { EditorEjercicio } from "./vistas/docente/EditorEjercicio";
@@ -35,6 +37,7 @@ export function App() {
 function Rutas() {
   const restaurar = useSesion((s) => s.restaurar);
   const cargando = useSesion((s) => s.cargando);
+  const usuario = useSesion((s) => s.usuario);
   useEffect(() => {
     void restaurar();
   }, [restaurar]);
@@ -84,10 +87,11 @@ function Rutas() {
         <Route element={<Shell />}>
           <Route path="/perfil" element={<Perfil />} />
           <Route path="/acceso-ia" element={<AccesoIA />} />
+          {/* La raíz lleva al inicio del rol; cualquier otra dirección, a "página no encontrada". Sin sesión, RutaProtegida lleva al acceso. */}
+          <Route path="/" element={<Navigate to={usuario ? inicioDe(usuario.rol) : "/login"} replace />} />
+          <Route path="*" element={<NoEncontrada />} />
         </Route>
       </Route>
-
-      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }

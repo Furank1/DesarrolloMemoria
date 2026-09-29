@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
-import { Aviso } from "../../componentes/Formulario";
+import { clasesBoton } from "../../componentes/Formulario";
+import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { useGuardado } from "../../diagramador/useGuardado";
+import { useSesion } from "../../estado/sesion";
 import { nombreTransicionTitulo } from "../../utilidades/transiciones";
 
 /** Lo que se guarda de un diagrama de práctica libre. */
@@ -32,11 +34,18 @@ export function EditorPractica() {
 
   if (error) {
     return (
-      <div className="px-9 pt-7">
-        <Aviso>{error}</Aviso>
-        <Link to="/estudiante/practica" className="text-acento hover:underline">
-          Volver a la práctica libre
-        </Link>
+      <div className="mx-auto max-w-[720px] px-9 pt-16">
+        <EstadoIlustrado
+          ilustracion={<IlustracionError />}
+          titulo="No se pudo abrir el diagrama"
+          accion={
+            <Link to="/estudiante/practica" className={clasesBoton("normal")}>
+              Volver a la práctica libre
+            </Link>
+          }
+        >
+          {error}
+        </EstadoIlustrado>
       </div>
     );
   }
@@ -49,6 +58,7 @@ export function EditorPractica() {
 }
 
 function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
+  const usuario = useSesion((s) => s.usuario);
   const [titulo, setTitulo] = useState(diagrama.titulo);
   const [enunciado, setEnunciado] = useState(diagrama.enunciado);
   const [verEnunciado, setVerEnunciado] = useState(true);
@@ -123,7 +133,13 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
           </aside>
         ) : null}
         <div className="min-w-0 flex-1">
-          <Diagramador inicial={diagrama.contenido} onCambio={alCambiarDiagrama} titulo={titulo.trim() || "Sin título"} guardado={{ estado, onGuardar: guardarAhora }} />
+          <Diagramador
+            inicial={diagrama.contenido}
+            onCambio={alCambiarDiagrama}
+            titulo={titulo.trim() || "Sin título"}
+            guardado={{ estado, onGuardar: guardarAhora }}
+            recorrido={`der.recorrido.${usuario?.id ?? "anonimo"}`}
+          />
         </div>
       </div>
     </div>
