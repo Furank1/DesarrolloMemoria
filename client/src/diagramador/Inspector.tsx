@@ -102,7 +102,7 @@ function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, com
               title={o.bloqueo}
               onClick={() => onCambio(o.valor)}
               className={`flex-1 rounded-[5px] px-2 py-[5px] text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                activo ? "bg-superficie text-tinta shadow-[0_1px_2px_rgba(23,26,32,0.12)]" : "text-tinta-2 hover:text-tinta"
+                activo ? "bg-superficie text-tinta shadow-hoja" : "text-tinta-2 hover:text-tinta"
               }`}
             >
               {o.texto}

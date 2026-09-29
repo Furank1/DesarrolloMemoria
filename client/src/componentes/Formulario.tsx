@@ -50,7 +50,7 @@ export function clasesBoton(variante: VarianteBoton = "primario") {
     normal: "border border-linea-2 bg-superficie text-tinta shadow-hoja hover:border-tinta-3/50 hover:bg-superficie-2/60",
     silencioso: "border border-transparent bg-transparent text-tinta-2 hover:bg-superficie-2 hover:text-tinta",
     // Acciones irreversibles, como eliminar una cuenta (HU-05).
-    peligro: "border border-error bg-error text-white hover:brightness-95",
+    peligro: "border border-error bg-error text-sobre-intenso hover:brightness-95",
     peligroSilencioso: "border border-transparent bg-transparent text-error hover:bg-error-suave",
   }[variante];
   return `${base} ${estilos}`;

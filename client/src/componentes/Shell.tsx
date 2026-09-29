@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
 import { Marca } from "./Marca";
+import { SelectorTema } from "./SelectorTema";
 
 interface Item {
   a: string;
@@ -176,6 +177,7 @@ export function Shell() {
             </p>
           </div>
         </div>
+        <SelectorTema className="mx-1.5 mt-3" />
       </aside>
       <main className="min-w-0 bg-superficie/60">
         <Outlet />

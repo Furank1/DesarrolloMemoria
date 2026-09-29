@@ -14,7 +14,7 @@ export function TarjetaAcceso({ titulo, bajada, children, pie }: { titulo: strin
         <Marca sobreOscuro />
         <div className="flex flex-1 flex-col items-center justify-center">
           <DiagramaAcceso />
-          <p className="entrar mt-12 text-center font-serif text-[26px] font-normal leading-snug tracking-[-0.01em] text-marfil" style={{ animationDelay: "1.4s" }}>
+          <p className="entrar mt-12 text-center font-serif text-[26px] font-normal leading-snug tracking-[-0.01em] text-sobre-panel" style={{ animationDelay: "1.4s" }}>
             Aprende a modelar bases de datos.
           </p>
         </div>
@@ -38,7 +38,7 @@ function DiagramaAcceso() {
   const linea = { pathLength: 1, className: "trazar" } as const;
   return (
     <svg viewBox="0 0 420 200" className="w-full max-w-[420px]" fill="none" aria-hidden="true">
-      <g stroke="#6e6a63" strokeWidth="1.5" strokeLinecap="round">
+      <g stroke="var(--color-trazo-panel)" strokeWidth="1.5" strokeLinecap="round">
         <path d="M58 58 L58 104" {...linea} style={{ animationDelay: "0.5s" }} />
         <path d="M150 56 L110 104" {...linea} style={{ animationDelay: "0.55s" }} />
         <path d="M300 56 L318 104" {...linea} style={{ animationDelay: "0.6s" }} />
@@ -46,29 +46,29 @@ function DiagramaAcceso() {
         <path d="M122 128 L162 128" {...linea} style={{ animationDelay: "0.35s" }} />
         <path d="M258 128 L298 128" {...linea} style={{ animationDelay: "0.35s" }} />
       </g>
-      <g stroke="#8a867e" strokeWidth="1.5">
+      <g stroke="var(--color-sobre-panel-3)" strokeWidth="1.5">
         <ellipse cx="58" cy="40" rx="40" ry="18" pathLength={1} className="trazar" style={{ animationDelay: "0.7s" }} />
         <ellipse cx="160" cy="38" rx="40" ry="18" pathLength={1} className="trazar" style={{ animationDelay: "0.75s" }} />
         <ellipse cx="296" cy="38" rx="40" ry="18" pathLength={1} className="trazar" style={{ animationDelay: "0.8s" }} />
         <ellipse cx="210" cy="185" rx="36" ry="13" pathLength={1} className="trazar" style={{ animationDelay: "0.85s" }} />
       </g>
-      <g stroke="#d97757" strokeWidth="2" strokeLinejoin="round">
+      <g stroke="var(--color-arcilla)" strokeWidth="2" strokeLinejoin="round">
         <rect x="6" y="104" width="116" height="48" rx="1.5" pathLength={1} className="trazar" />
         <path d="M210 98 L258 128 L210 158 L162 128 Z" pathLength={1} className="trazar" style={{ animationDelay: "0.15s" }} />
         <rect x="298" y="104" width="116" height="48" rx="1.5" pathLength={1} className="trazar" style={{ animationDelay: "0.25s" }} />
       </g>
-      <g fill="#faf9f5" fontFamily="Inter, sans-serif" fontSize="13" textAnchor="middle" className="entrar" style={{ animationDelay: "1.2s" }}>
+      <g fill="var(--color-sobre-panel)" fontFamily="Inter, sans-serif" fontSize="13" textAnchor="middle" className="entrar" style={{ animationDelay: "1.2s" }}>
         <text x="64" y="132">Estudiante</text>
         <text x="210" y="132">Resuelve</text>
         <text x="356" y="132">Ejercicio</text>
       </g>
-      <g fill="#b7b3a8" fontFamily="Inter, sans-serif" fontSize="12" textAnchor="middle" className="entrar" style={{ animationDelay: "1.35s" }}>
+      <g fill="var(--color-sobre-panel-2)" fontFamily="Inter, sans-serif" fontSize="12" textAnchor="middle" className="entrar" style={{ animationDelay: "1.35s" }}>
         <text x="58" y="44" textDecoration="underline">rut</text>
         <text x="160" y="42">nombre</text>
         <text x="296" y="42" textDecoration="underline">código</text>
         <text x="210" y="189">fecha</text>
-        <text x="142" y="120" fill="#d97757">N</text>
-        <text x="278" y="120" fill="#d97757">M</text>
+        <text x="142" y="120" fill="var(--color-arcilla)">N</text>
+        <text x="278" y="120" fill="var(--color-arcilla)">M</text>
       </g>
     </svg>
   );

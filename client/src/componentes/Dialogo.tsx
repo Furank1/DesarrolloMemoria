@@ -27,14 +27,14 @@ export function Dialogo({
 
   return (
     <div
-      className="velo fixed inset-0 z-50 flex items-center justify-center bg-pizarra/35 px-5 backdrop-blur-[2px]"
+      className="velo fixed inset-0 z-50 flex items-center justify-center bg-velo px-5 backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
-        className="emerger w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[0_24px_64px_-24px_rgba(31,30,29,0.45)]"
+        className="emerger w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[var(--sombra-dialogo)]"
       >
         <h2 id={idTitulo} className="mb-3 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">
           {titulo}

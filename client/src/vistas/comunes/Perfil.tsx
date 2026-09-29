@@ -2,6 +2,7 @@ import { CambioContrasenaEntrada, PerfilEntrada, type UsuarioPublico } from "@de
 import { useState, type ReactNode } from "react";
 import { api, ErrorDeApi } from "../../api/cliente";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
+import { SelectorTema } from "../../componentes/SelectorTema";
 import { Pagina } from "../../componentes/Shell";
 import { useSesion } from "../../estado/sesion";
 import { erroresPorCampo } from "../../utilidades/validacion";
@@ -22,6 +23,10 @@ export function Perfil() {
     <Pagina titulo="Perfil">
       <DatosCuenta usuario={usuario} />
       <CambioContrasena />
+      <Tarjeta titulo="Apariencia">
+        <p className="mb-4 text-[14px] leading-relaxed text-tinta-2">Elige el tema de la interfaz. «Sistema» sigue la configuración de tu equipo.</p>
+        <SelectorTema conTexto className="max-w-[360px]" />
+      </Tarjeta>
     </Pagina>
   );
 }

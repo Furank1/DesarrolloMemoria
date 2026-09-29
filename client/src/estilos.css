@@ -5,7 +5,9 @@
  * Sistema visual de la plataforma: neutros cálidos (marfil y pizarra), un
  * solo acento arcilla, semánticos aparte y tres tonos apagados para la
  * notación de Chen. Tailwind los expone como utilidades (bg-superficie,
- * text-tinta-2, border-linea, etc.).
+ * text-tinta-2, border-linea, etc.) que leen la variable en tiempo de
+ * ejecución, así que el modo oscuro solo redefine los valores (más abajo,
+ * bajo [data-tema="oscuro"]).
  */
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -22,11 +24,24 @@
   --color-tinta-2: #5e5d59;
   --color-tinta-3: #73726c;
 
-  /* Pizarra: paneles oscuros y el botón principal. */
+  /* Botón principal: pizarra con texto marfil (en modo oscuro se invierte). */
   --color-pizarra: #1f1e1d;
   --color-pizarra-hover: #3a3936;
   --color-pizarra-2: #2b2a28;
   --color-marfil: #faf9f5;
+  /* Texto sobre rellenos intensos (error, aviso, acento). */
+  --color-sobre-intenso: #fffefb;
+
+  /* Panel oscuro de las vistas de acceso: oscuro en ambos temas. */
+  --color-panel: #1f1e1d;
+  --color-sobre-panel: #faf9f5;
+  --color-sobre-panel-2: #b7b3a8;
+  --color-sobre-panel-3: #8a867e;
+  --color-trazo-panel: #6e6a63;
+
+  /* Fondo de los diálogos y del lienzo. */
+  --color-velo: rgb(31 30 29 / 0.35);
+  --color-lienzo: #fdfcf8;
 
   --color-acento: #ae5630;
   --color-acento-hover: #97492a;
@@ -63,6 +78,63 @@
   --dur-normal: 240ms;
   --dur-lenta: 400ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --sombra-dialogo: 0 24px 64px -24px rgb(31 30 29 / 0.45);
+  color-scheme: light;
+}
+
+/*
+ * Modo oscuro: pizarra cálida, no negro puro. El acento arcilla se aclara para
+ * mantener el contraste, el botón principal se invierte (marfil sobre oscuro) y
+ * los tonos de Chen se iluminan sobre rellenos oscuros teñidos. El atributo
+ * data-tema lo fija index.html antes de pintar y luego estado/tema.ts.
+ */
+[data-tema="oscuro"] {
+  color-scheme: dark;
+  --color-fondo: #1a1918;
+  --color-superficie: #232220;
+  --color-superficie-2: #2c2b28;
+  --color-superficie-3: #35332f;
+  --color-linea: #3a3835;
+  --color-linea-2: #4a4843;
+  --color-tinta: #f0eee6;
+  --color-tinta-2: #bdb9ae;
+  --color-tinta-3: #9a968d;
+
+  --color-pizarra: #f0eee6;
+  --color-pizarra-hover: #ffffff;
+  --color-pizarra-2: #e3e0d6;
+  --color-marfil: #1f1e1d;
+  --color-sobre-intenso: #1a1918;
+
+  --color-panel: #121110;
+
+  --color-velo: rgb(0 0 0 / 0.55);
+  --color-lienzo: #1e1d1b;
+
+  --color-acento: #e08a68;
+  --color-acento-hover: #eaa084;
+  --color-acento-suave: #3a2821;
+  --color-acento-linea: #6b4232;
+  --color-arcilla: #e08a68;
+
+  --color-ok: #93c08b;
+  --color-ok-suave: #223020;
+  --color-aviso: #e2b25c;
+  --color-aviso-suave: #362c18;
+  --color-error: #ee8c84;
+  --color-error-suave: #3b2220;
+
+  --color-entidad: #e3906f;
+  --color-relacion: #97b89d;
+  --color-atributo: #95b0cd;
+  --color-entidad-fondo: #33241e;
+  --color-relacion-fondo: #222b24;
+  --color-atributo-fondo: #212833;
+  --color-cuadricula: #3a3833;
+
+  --shadow-suave: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --shadow-hoja: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --sombra-dialogo: 0 24px 64px -24px rgb(0 0 0 / 0.8);
 }
 
 html,
@@ -95,6 +167,18 @@ body {
   }
 }
 
+/* Al cambiar de tema, todo cambia a la vez (ver estado/tema.ts). */
+[data-cambiando-tema] *,
+[data-cambiando-tema] *::before,
+[data-cambiando-tema] *::after {
+  transition: none !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-lenta);
+  animation-timing-function: var(--curva);
+}
+
 /* Botones: una leve compresión al presionar. */
 button:not(:disabled):active {
   transform: scale(0.98);
@@ -109,8 +193,8 @@ button:not(:disabled):active {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--color-pizarra);
-  color: var(--color-marfil);
+  background: var(--color-panel);
+  color: var(--color-sobre-panel);
 }
 
 /* Un resplandor arcilla muy leve en una esquina, para que el panel no se vea plano. */
@@ -187,7 +271,10 @@ button:not(:disabled):active {
  * React Flow, que se desplaza y escala con el diagrama.
  */
 .lienzo-der {
-  background-color: #fdfcf8;
+  /* React Flow trae su propio fondo para el modo oscuro; se reemplaza por el del tema. */
+  --xy-background-color: var(--color-lienzo);
+  --xy-background-pattern-color: var(--color-cuadricula);
+  background-color: var(--color-lienzo);
   font-family: var(--font-sans);
 }
 
@@ -196,7 +283,7 @@ button:not(:disabled):active {
 }
 
 .lienzo-der .react-flow__selection {
-  background: rgba(174, 86, 48, 0.05);
+  background: color-mix(in oklab, var(--color-acento) 6%, transparent);
   border: 1px dashed var(--color-acento);
   border-radius: 4px;
 }

@@ -62,7 +62,7 @@ export function MarcaObservacion({ id, className = "-right-1.5 -top-1.5" }: { id
       role="img"
       aria-label={`Observación: ${observaciones.map((o) => o.mensaje).join(" ")}`}
       title={observaciones.map((o) => o.mensaje).join("\n")}
-      className={`absolute z-[1] grid h-[17px] w-[17px] place-items-center rounded-full border-2 border-superficie bg-aviso text-[10px] font-bold leading-none text-white ${className}`}
+      className={`absolute z-[1] grid h-[17px] w-[17px] place-items-center rounded-full border-2 border-superficie bg-aviso text-[10px] font-bold leading-none text-sobre-intenso ${className}`}
     >
       <span aria-hidden="true">!</span>
     </span>

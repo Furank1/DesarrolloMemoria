@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
+import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
@@ -73,6 +74,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   const aplicarCambiosAristas = useDiagrama((s) => s.aplicarCambiosAristas);
   const aristasVisibles = useMemo(() => decorarAristas(aristas), [aristas]);
   const rf = useReactFlow<NodoDER, AristaDER>();
+  const tema = useTema((s) => s.tema);
   const lienzo = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<MenuAbierto | null>(null);
   const [confirmacion, setConfirmacion] = useState<{ mensaje: string; responder: (si: boolean) => void } | null>(null);
@@ -262,6 +264,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
               fitView={ajustarAlInicio}
               fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
               proOptions={{ hideAttribution: true }}
+              colorMode={tema === "oscuro" ? "dark" : "light"}
               className={`lienzo-der${conectando ? " conectando" : ""}`}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />

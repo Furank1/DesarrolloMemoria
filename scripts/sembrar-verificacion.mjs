@@ -1,0 +1,97 @@
+// Carga datos de ejemplo en la instancia de verificación (scripts/dev-verificacion.mjs),
+// que usa una base en memoria: estudiantes, ejercicios, un grupo y un diagrama de
+// práctica. Así todas las vistas se pueden revisar con contenido. Uso:
+//   node scripts/sembrar-verificacion.mjs
+// Todas las cuentas y contraseñas son de prueba y solo existen en esa base.
+
+const API = process.env.API ?? "http://localhost:3002/api";
+const DOCENTE = { correo: "docente.prueba@local.test", contrasena: "Pizarra-Docente-2026" };
+const ESTUDIANTES = [
+  { nombre: "Camila Estética", correo: "estetica.prueba@local.test", contrasena: "Marfil-Arcilla-2026" },
+  { nombre: "Tomás Rivas", correo: "tomas.rivas@local.test", contrasena: "Marfil-Arcilla-2026" },
+  { nombre: "Valentina Soto", correo: "valentina.soto@local.test", contrasena: "Marfil-Arcilla-2026" },
+];
+
+async function pedir(ruta, { metodo = "GET", cuerpo, token } = {}) {
+  const r = await fetch(API + ruta, {
+    method: metodo,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  });
+  const datos = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok && r.status !== 409) throw new Error(`${metodo} ${ruta}: ${r.status} ${JSON.stringify(datos)}`);
+  return datos;
+}
+
+const entrar = async (c) => (await pedir("/auth/login", { metodo: "POST", cuerpo: { correo: c.correo, contrasena: c.contrasena } })).token;
+
+// Socio –(Presta)– Libro, con claves y un atributo de la relación.
+function diagramaBiblioteca() {
+  return {
+    version: 1,
+    nodos: [
+      { id: "socio", tipo: "entidad", nombre: "Socio", x: 120, y: 220, debil: false },
+      { id: "presta", tipo: "relacion", nombre: "Presta", x: 400, y: 220, identificadora: false },
+      { id: "libro", tipo: "entidad", nombre: "Libro", x: 680, y: 220, debil: false },
+      { id: "rut", tipo: "atributo", nombre: "rut", x: 60, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+      { id: "nombre", tipo: "atributo", nombre: "nombre", x: 190, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "fecha", tipo: "atributo", nombre: "fecha", x: 400, y: 340, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "isbn", tipo: "atributo", nombre: "isbn", x: 620, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+      { id: "titulo", tipo: "atributo", nombre: "título", x: 750, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+    ],
+    aristas: [
+      { id: "p1", tipo: "participacion", relacion: "presta", entidad: "socio", participacion: "parcial", cardinalidad: "N" },
+      { id: "p2", tipo: "participacion", relacion: "presta", entidad: "libro", participacion: "total", cardinalidad: "N" },
+      { id: "a1", tipo: "pertenencia", duenio: "socio", atributo: "rut" },
+      { id: "a2", tipo: "pertenencia", duenio: "socio", atributo: "nombre" },
+      { id: "a3", tipo: "pertenencia", duenio: "presta", atributo: "fecha" },
+      { id: "a4", tipo: "pertenencia", duenio: "libro", atributo: "isbn" },
+      { id: "a5", tipo: "pertenencia", duenio: "libro", atributo: "titulo" },
+    ],
+  };
+}
+
+for (const e of ESTUDIANTES) await pedir("/auth/registro", { metodo: "POST", cuerpo: e });
+
+const docente = await entrar(DOCENTE);
+const ejercicios = [
+  {
+    titulo: "Biblioteca universitaria",
+    minimundo:
+      "Una biblioteca presta libros a sus socios. De cada socio se registra su RUT y su nombre; de cada libro, su ISBN y su título. Un socio puede tener varios préstamos y cada préstamo guarda la fecha en que se realizó.",
+    dificultad: "basico",
+    publicar: true,
+  },
+  { titulo: "Clínica veterinaria", minimundo: "Una clínica atiende mascotas de distintos dueños y registra cada consulta con su fecha y diagnóstico.", dificultad: "intermedio", publicar: false },
+  { titulo: "Aerolínea regional", minimundo: "", dificultad: null, publicar: false },
+];
+for (const e of ejercicios) {
+  const { ejercicio } = await pedir("/ejercicios", { metodo: "POST", cuerpo: { titulo: e.titulo }, token: docente });
+  await pedir(`/ejercicios/${ejercicio.id}`, {
+    metodo: "PUT",
+    cuerpo: { minimundo: e.minimundo, dificultad: e.dificultad, ...(e.publicar ? { referencia: diagramaBiblioteca() } : {}) },
+    token: docente,
+  });
+  if (e.publicar) await pedir(`/ejercicios/${ejercicio.id}/estado`, { metodo: "PATCH", cuerpo: { estado: "publicado" }, token: docente });
+}
+
+const { grupo } = await pedir("/grupos", {
+  metodo: "POST",
+  cuerpo: { nombre: "Bases de Datos · Sección 1", descripcion: "Curso del segundo semestre de 2026." },
+  token: docente,
+});
+const { cuentas } = await pedir("/cuentas", { token: docente });
+for (const c of cuentas.filter((c) => c.correo !== "valentina.soto@local.test")) {
+  await pedir(`/grupos/${grupo.id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id }, token: docente });
+}
+
+const camila = await entrar(ESTUDIANTES[0]);
+const { diagrama } = await pedir("/diagramas", {
+  metodo: "POST",
+  cuerpo: { titulo: "Biblioteca", enunciado: "Socios que piden libros prestados; cada préstamo guarda su fecha." },
+  token: camila,
+});
+await pedir(`/diagramas/${diagrama.id}`, { metodo: "PUT", cuerpo: { contenido: diagramaBiblioteca() }, token: camila });
+await pedir("/diagramas", { metodo: "POST", cuerpo: { titulo: "Hospital" }, token: camila });
+
+console.log("Datos de verificación cargados.");
