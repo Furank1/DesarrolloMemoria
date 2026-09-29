@@ -65,5 +65,48 @@ export function tramo(origen: Punto, destino: Punto, desplazamiento: number): { 
   return { desde: desplazar(origen, n, desplazamiento), hasta: desplazar(destino, n, desplazamiento) };
 }
 
+/** Resultado de alinear una figura que se arrastra: dónde queda y qué guías mostrar. */
+export interface Alineacion extends Punto {
+  /** Coordenada x de la guía vertical, si la figura quedó alineada en horizontal. */
+  guiaX: number | null;
+  /** Coordenada y de la guía horizontal, si quedó alineada en vertical. */
+  guiaY: number | null;
+}
+
+/**
+ * Guías de alineación: si el centro o un borde de la figura que se arrastra
+ * queda a `umbral` o menos del centro o de un borde de otra, se ajusta para
+ * coincidir exactamente y se informa la guía. Se elige la coincidencia más
+ * cercana en cada eje.
+ */
+export function alinear(movida: Caja, otras: readonly Caja[], umbral: number): Alineacion {
+  // El centro va primero: ante un empate, la guía por centros gana a la de bordes.
+  const referenciasDe = (c: number, medio: number) => [c, c - medio, c + medio];
+  let mejorX: { delta: number; guia: number } | null = null;
+  let mejorY: { delta: number; guia: number } | null = null;
+  const propiasX = referenciasDe(movida.x, movida.ancho / 2);
+  const propiasY = referenciasDe(movida.y, movida.alto / 2);
+  for (const o of otras) {
+    for (const objetivo of referenciasDe(o.x, o.ancho / 2)) {
+      for (const propia of propiasX) {
+        const delta = objetivo - propia;
+        if (Math.abs(delta) <= umbral && (!mejorX || Math.abs(delta) < Math.abs(mejorX.delta))) mejorX = { delta, guia: objetivo };
+      }
+    }
+    for (const objetivo of referenciasDe(o.y, o.alto / 2)) {
+      for (const propia of propiasY) {
+        const delta = objetivo - propia;
+        if (Math.abs(delta) <= umbral && (!mejorY || Math.abs(delta) < Math.abs(mejorY.delta))) mejorY = { delta, guia: objetivo };
+      }
+    }
+  }
+  return {
+    x: movida.x + (mejorX?.delta ?? 0),
+    y: movida.y + (mejorY?.delta ?? 0),
+    guiaX: mejorX?.guia ?? null,
+    guiaY: mejorY?.guia ?? null,
+  };
+}
+
 /** Separación entre las dos líneas de una relación recursiva. */
 export const SEPARACION_PARALELAS = 11;

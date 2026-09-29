@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { puntoEnBorde, tramo } from "../../src/diagramador/geometria";
+import { alinear, puntoEnBorde, tramo } from "../../src/diagramador/geometria";
 import { decorarAristas, type AristaDER } from "../../src/diagramador/modelo";
 
 const caja = { x: 0, y: 0, ancho: 100, alto: 40 };
@@ -29,6 +29,37 @@ describe("HU-06 geometría de las aristas", () => {
     expect(desde.y).toBeCloseTo(10);
     expect(hasta.x).toBeCloseTo(100);
     expect(hasta.y).toBeCloseTo(10);
+  });
+});
+
+describe("guías de alineación al arrastrar", () => {
+  const otra = { x: 200, y: 100, ancho: 120, alto: 50 };
+
+  it("alinea los centros cuando quedan dentro del umbral", () => {
+    const r = alinear({ x: 204, y: 300, ancho: 100, alto: 40 }, [otra], 6);
+    expect(r.x).toBe(200);
+    expect(r.guiaX).toBe(200);
+    expect(r.y).toBe(300);
+    expect(r.guiaY).toBeNull();
+  });
+
+  it("alinea bordes: el borde izquierdo con el borde izquierdo de la otra", () => {
+    // Borde izquierdo de la otra: 140. La movida (ancho 50) con centro 168 tiene su borde izquierdo en 143.
+    const r = alinear({ x: 168, y: 400, ancho: 50, alto: 40 }, [otra], 6);
+    expect(r.x).toBe(165);
+    expect(r.guiaX).toBe(140);
+  });
+
+  it("no ajusta nada fuera del umbral", () => {
+    const r = alinear({ x: 230, y: 180, ancho: 20, alto: 20 }, [otra], 6);
+    expect(r).toEqual({ x: 230, y: 180, guiaX: null, guiaY: null });
+  });
+
+  it("elige la coincidencia más cercana en cada eje", () => {
+    const r = alinear({ x: 101, y: 98, ancho: 40, alto: 40 }, [{ x: 104, y: 500, ancho: 40, alto: 40 }, { x: 100, y: 600, ancho: 40, alto: 40 }, { x: 900, y: 100, ancho: 40, alto: 40 }], 6);
+    expect(r.x).toBe(100);
+    expect(r.y).toBe(100);
+    expect(r.guiaY).toBe(100);
   });
 });
 

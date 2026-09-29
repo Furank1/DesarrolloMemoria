@@ -2,13 +2,16 @@ import { validarConexion, validarDiagrama, type Diagrama, type Observacion } fro
 import {
   Background,
   BackgroundVariant,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  ViewportPortal,
   type Connection,
   type EdgeTypes,
   type FinalConnectionState,
   type IsValidConnection,
+  type NodeChange,
   type NodeTypes,
   type OnBeforeDelete,
 } from "@xyflow/react";
@@ -16,13 +19,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
+import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
-import type { Punto } from "./geometria";
+import { alinear, type Caja, type Punto } from "./geometria";
 import { Inspector } from "./Inspector";
+import { calcularOrden, suavizar } from "./ordenar";
 import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
 import { Atributo, Entidad, Relacion } from "./nodos/Formas";
 import { Paleta, TIPO_ARRASTRE } from "./Paleta";
@@ -80,7 +85,10 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   const rf = useReactFlow<NodoDER, AristaDER>();
   const tema = useTema((s) => s.tema);
   const lienzo = useRef<HTMLDivElement>(null);
+  const minimapa = usePreferenciasLienzo((s) => s.minimapa);
   const [menu, setMenu] = useState<MenuAbierto | null>(null);
+  const [guias, setGuias] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
+  const [ordenando, setOrdenando] = useState(false);
   const [confirmacion, setConfirmacion] = useState<{ mensaje: string; responder: (si: boolean) => void } | null>(null);
 
   // HU-08. Se recalcula con cada cambio; en diagramas del tamaño de un ejercicio toma una fracción de milisegundo.
@@ -206,14 +214,92 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
     [almacen, abrirMenu],
   );
 
-  /** HU-08. Selecciona los elementos de una observación y los muestra. */
+  /**
+   * HU-08. Selecciona los elementos de una observación, los encuadra con una
+   * transición (también si son conexiones: por sus extremos) y los señala con
+   * un pulso breve.
+   */
+  const resalteVigente = useRef<number | undefined>(undefined);
   const irA = useCallback(
     (ids: string[]) => {
-      almacen.getState().seleccionar(ids);
-      if (ids[0]) mostrar(ids[0]);
+      const s = almacen.getState();
+      s.seleccionar(ids);
+      const involucrados = new Set<string>();
+      for (const id of ids) {
+        const arista = s.aristas.find((a) => a.id === id);
+        if (arista) {
+          involucrados.add(arista.source);
+          involucrados.add(arista.target);
+        } else involucrados.add(id);
+      }
+      if (involucrados.size) void rf.fitView({ nodes: [...involucrados].map((id) => ({ id })), padding: 0.5, maxZoom: 1.1, duration: 450 });
+      window.clearTimeout(resalteVigente.current);
+      s.resaltar(ids);
+      resalteVigente.current = window.setTimeout(() => almacen.getState().resaltar([]), 1500);
     },
-    [almacen, mostrar],
+    [almacen, rf],
   );
+  useEffect(() => () => window.clearTimeout(resalteVigente.current), []);
+
+  /**
+   * Guías de alineación: al arrastrar una sola figura, se ajusta a los centros
+   * y bordes de las demás que queden cerca, y se muestran las líneas guía.
+   */
+  const alCambiarNodos = useCallback(
+    (cambios: NodeChange<NodoDER>[]) => {
+      const arrastres = cambios.filter((c) => c.type === "position" && c.dragging && c.position);
+      if (arrastres.length === 1) {
+        const c = arrastres[0] as Extract<NodeChange<NodoDER>, { type: "position" }>;
+        const nodos = almacen.getState().nodos;
+        const movido = nodos.find((n) => n.id === c.id);
+        const cajaDe = (n: NodoDER, centro = n.position): Caja => ({ x: centro.x, y: centro.y, ancho: n.measured?.width ?? 0, alto: n.measured?.height ?? 0 });
+        if (movido && c.position) {
+          const otras = nodos.filter((n) => n.id !== c.id && !n.selected && n.measured?.width).map((n) => cajaDe(n));
+          const r = alinear(cajaDe(movido, c.position), otras, 6 / rf.getZoom());
+          setGuias((g) => (g.x === r.guiaX && g.y === r.guiaY ? g : { x: r.guiaX, y: r.guiaY }));
+          aplicarCambiosNodos(cambios.map((x) => (x === c ? { ...c, position: { x: r.x, y: r.y } } : x)));
+          return;
+        }
+      }
+      if (cambios.some((c) => c.type === "position" && c.dragging === false)) setGuias({ x: null, y: null });
+      aplicarCambiosNodos(cambios);
+    },
+    [almacen, aplicarCambiosNodos, rf],
+  );
+
+  /** Ordena el diagrama con ELK y anima cada figura hasta su lugar; se deshace en un paso. */
+  const ordenar = useCallback(async () => {
+    const s = almacen.getState();
+    if (s.nodos.length < 2 || ordenando) return;
+    setOrdenando(true);
+    try {
+      const elementos = s.nodos.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, ancho: n.measured?.width ?? 120, alto: n.measured?.height ?? 46 }));
+      const destino = await calcularOrden(elementos, s.aristas);
+      const origen = new Map(s.nodos.map((n) => [n.id, n.position]));
+      const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      almacen.getState().reubicar(origen, { registrar: true });
+      await new Promise<void>((listo) => {
+        const inicio = performance.now();
+        const duracion = reducido ? 0 : 650;
+        const paso = (ahora: number) => {
+          const t = duracion ? Math.min(1, (ahora - inicio) / duracion) : 1;
+          const k = suavizar(t);
+          const intermedias = new Map<string, Punto>();
+          for (const [id, d] of destino) {
+            const o = origen.get(id) ?? d;
+            intermedias.set(id, { x: o.x + (d.x - o.x) * k, y: o.y + (d.y - o.y) * k });
+          }
+          almacen.getState().reubicar(intermedias);
+          if (t < 1) requestAnimationFrame(paso);
+          else listo();
+        };
+        requestAnimationFrame(paso);
+      });
+      void rf.fitView({ padding: 0.2, maxZoom: 1.1, duration: 400 });
+    } finally {
+      setOrdenando(false);
+    }
+  }, [almacen, ordenando, rf]);
 
   /** HU-07. Pide confirmación solo cuando se pierde más de lo seleccionado. */
   const antesDeEliminar: OnBeforeDelete<NodoDER, AristaDER> = useCallback(({ nodes, edges }) => {
@@ -234,7 +320,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-      <BarraHerramientas titulo={titulo} guardado={guardado} />
+      <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />
         <div ref={lienzo} className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
@@ -242,7 +328,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
             <ReactFlow<NodoDER, AristaDER>
               nodes={nodos}
               edges={aristasVisibles}
-              onNodesChange={aplicarCambiosNodos}
+              onNodesChange={alCambiarNodos}
               onEdgesChange={aplicarCambiosAristas}
               nodeTypes={tiposNodo}
               edgeTypes={tiposArista}
@@ -272,6 +358,28 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
               className={`lienzo-der${conectando ? " conectando" : ""}`}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
+              {minimapa ? (
+                <MiniMap
+                  position="bottom-left"
+                  pannable
+                  zoomable
+                  ariaLabel="Minimapa del diagrama"
+                  nodeBorderRadius={3}
+                  nodeStrokeWidth={2}
+                  nodeColor={(n) => `var(--color-${n.type}-fondo)`}
+                  nodeStrokeColor={(n) => `var(--color-${n.type})`}
+                  maskColor="color-mix(in oklab, var(--color-fondo) 70%, transparent)"
+                  bgColor="var(--color-superficie)"
+                />
+              ) : null}
+              {guias.x !== null || guias.y !== null ? (
+                <ViewportPortal>
+                  <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
+                    {guias.x !== null ? <line x1={guias.x} y1={-100000} x2={guias.x} y2={100000} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
+                    {guias.y !== null ? <line x1={-100000} y1={guias.y} x2={100000} y2={guias.y} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
+                  </svg>
+                </ViewportPortal>
+              ) : null}
             </ReactFlow>
           </ContextoObservaciones.Provider>
           <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />

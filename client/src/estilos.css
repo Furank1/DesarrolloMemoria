@@ -303,6 +303,68 @@ button:not(:disabled):active {
   animation: flotar-salida var(--dur-rapida) ease-in forwards;
 }
 
+/*
+ * Diagramador: los destinos válidos laten mientras se arrastra una conexión,
+ * y un elemento señalado (al elegir una observación) emite dos pulsos.
+ */
+@keyframes latido-caja {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ok) 28%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--color-ok) 10%, transparent);
+  }
+}
+.latido-caja {
+  animation: latido-caja 1.1s ease-in-out infinite;
+}
+@keyframes latido-trazo {
+  0%,
+  100% {
+    stroke-width: 7px;
+    stroke-opacity: 0.3;
+  }
+  50% {
+    stroke-width: 14px;
+    stroke-opacity: 0.12;
+  }
+}
+.latido-trazo {
+  animation: latido-trazo 1.1s ease-in-out infinite;
+}
+@keyframes resalte {
+  from {
+    opacity: 0.9;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.resalte {
+  animation: resalte 0.7s var(--curva) 2;
+  opacity: 0;
+}
+
+/* Guías de alineación al arrastrar figuras. */
+.guia-alineacion {
+  stroke: var(--color-acento);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.8;
+}
+
+/* Minimapa del diagramador. */
+.lienzo-der .react-flow__minimap {
+  background: var(--color-superficie);
+  border: 1px solid var(--color-linea);
+  border-radius: 12px;
+  box-shadow: var(--shadow-suave);
+  overflow: hidden;
+}
+
 /* Esqueletos de carga: un brillo suave que recorre el bloque. */
 @keyframes brillo {
   from {

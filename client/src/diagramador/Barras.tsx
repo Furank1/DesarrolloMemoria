@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactN
 import { useShallow } from "zustand/shallow";
 import type { Observacion } from "@der/shared";
 import { Pista } from "../componentes/Pista";
+import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useDiagrama } from "./contexto";
 import { Icono } from "./Iconos";
 import type { AristaDER, NodoDER } from "./modelo";
@@ -52,7 +53,7 @@ export interface IndicadorGuardado {
 }
 
 /** Barra superior: título, estado del guardado, deshacer y rehacer, zoom y guía de uso. */
-export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; guardado?: IndicadorGuardado }) {
+export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { titulo?: ReactNode; guardado?: IndicadorGuardado; onOrdenar?: () => void; ordenando?: boolean }) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
@@ -60,6 +61,10 @@ export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; gu
   const puedeRehacer = useDiagrama((s) => s.futuro.length > 0);
   const deshacer = useDiagrama((s) => s.deshacer);
   const rehacer = useDiagrama((s) => s.rehacer);
+  const hayVarios = useDiagrama((s) => s.nodos.length > 1);
+  const minimapa = usePreferenciasLienzo((s) => s.minimapa);
+  const trazoMano = usePreferenciasLienzo((s) => s.trazoMano);
+  const alternar = usePreferenciasLienzo((s) => s.alternar);
 
   return (
     <div className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3.5">
@@ -95,6 +100,19 @@ export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; gu
       <BotonHerramienta etiqueta="Ajustar a la vista" onClick={() => void fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 })}>
         <Icono nombre="ajustar" />
         Ajustar
+      </BotonHerramienta>
+      <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
+      {onOrdenar ? (
+        <BotonHerramienta etiqueta="Ordenar el diagrama" pista="Ordenar automáticamente (se deshace con Ctrl+Z)" onClick={onOrdenar} deshabilitado={!hayVarios || ordenando}>
+          <Icono nombre={ordenando ? "girando" : "ordenar"} className={`h-4 w-4 ${ordenando ? "animate-spin" : ""}`} />
+          Ordenar
+        </BotonHerramienta>
+      ) : null}
+      <BotonHerramienta etiqueta="Minimapa" pista={minimapa ? "Ocultar el minimapa" : "Mostrar el minimapa"} aria-pressed={minimapa} activo={minimapa} onClick={() => alternar("minimapa")}>
+        <Icono nombre="mapa" />
+      </BotonHerramienta>
+      <BotonHerramienta etiqueta="Trazo a mano" pista={trazoMano ? "Volver al trazo regular" : "Dibujar con trazo a mano"} aria-pressed={trazoMano} activo={trazoMano} onClick={() => alternar("trazoMano")}>
+        <Icono nombre="trazo" />
       </BotonHerramienta>
       <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
       <Popover.Root open={guia} onOpenChange={setGuia}>

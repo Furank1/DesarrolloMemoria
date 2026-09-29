@@ -1,5 +1,10 @@
 import { EdgeLabelRenderer, useInternalNode, type ConnectionLineComponentProps, type EdgeProps, type InternalNode } from "@xyflow/react";
-import { useDiagrama } from "./contexto";
+import { m } from "motion/react";
+import { useState } from "react";
+import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
+import { CURVA } from "../movimiento";
+import { useAlmacen, useDiagrama } from "./contexto";
+import { lineaMano, semillaDe } from "./trazoMano";
 import { desplazar, direccion, normal, puntoEnBorde, tramo, type Caja } from "./geometria";
 import type { AristaDER, NodoDER } from "./modelo";
 
@@ -20,6 +25,11 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   const origen = useInternalNode<NodoDER>(source);
   const destino = useInternalNode<NodoDER>(target);
   const seleccionar = useDiagrama((s) => s.seleccionar);
+  const resaltada = useDiagrama((s) => s.resaltados.has(id));
+  const mano = usePreferenciasLienzo((s) => s.trazoMano);
+  // Una conexión creada en esta sesión se dibuja desde su origen; las del diagrama cargado ya están.
+  const almacen = useAlmacen();
+  const [nueva] = useState(() => almacen.getState().recientes.has(id));
   const a = origen && cajaDe(origen);
   const b = destino && cajaDe(destino);
   if (!a || !b || !data || !origen || !destino) return null;
@@ -27,7 +37,8 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   const desplazamiento = data.desplazamiento ?? 0;
   const { desde, hasta } = tramo(a, b, desplazamiento);
   const ruta = `M ${desde.x},${desde.y} L ${hasta.x},${hasta.y}`;
-  const color = selected ? "var(--color-acento)" : "var(--color-tinta-2)";
+  const color = selected || resaltada ? "var(--color-acento)" : "var(--color-tinta-2)";
+  const dibujo = nueva ? { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.45, ease: CURVA } } : {};
   const total = data.tipo === "participacion" && data.participacion === "total";
 
   let etiquetas = null;
@@ -64,16 +75,32 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
     );
   }
 
+  let trazo;
+  if (mano) {
+    // Trazo a mano: la participación total se dibuja como dos líneas paralelas.
+    const semilla = semillaDe(id);
+    const n = normal(desde, hasta);
+    const lineas = total
+      ? [
+          ...lineaMano(desde.x + n.x * 2.2, desde.y + n.y * 2.2, hasta.x + n.x * 2.2, hasta.y + n.y * 2.2, { seed: semilla, stroke: color, strokeWidth: 1.3 }),
+          ...lineaMano(desde.x - n.x * 2.2, desde.y - n.y * 2.2, hasta.x - n.x * 2.2, hasta.y - n.y * 2.2, { seed: semilla + 1, stroke: color, strokeWidth: 1.3 }),
+        ]
+      : lineaMano(desde.x, desde.y, hasta.x, hasta.y, { seed: semilla, stroke: color, strokeWidth: selected ? 1.9 : 1.5 });
+    trazo = lineas.map((l, i) => <path key={i} d={l.d} fill="none" stroke={l.stroke} strokeWidth={l.strokeWidth} strokeLinecap="round" />);
+  } else if (total) {
+    trazo = (
+      <>
+        <m.path d={ruta} fill="none" stroke={color} strokeWidth={4.8} {...dibujo} />
+        <m.path d={ruta} fill="none" stroke="var(--color-lienzo)" strokeWidth={1.8} {...dibujo} />
+      </>
+    );
+  } else {
+    trazo = <m.path d={ruta} fill="none" stroke={color} strokeWidth={selected || resaltada ? 1.9 : 1.5} {...dibujo} />;
+  }
+
   return (
     <>
-      {total ? (
-        <>
-          <path d={ruta} fill="none" stroke={color} strokeWidth={4.8} />
-          <path d={ruta} fill="none" stroke="var(--color-lienzo)" strokeWidth={1.8} />
-        </>
-      ) : (
-        <path d={ruta} fill="none" stroke={color} strokeWidth={selected ? 1.9 : 1.5} />
-      )}
+      {trazo}
       {/* Zona de clic más ancha que la línea. */}
       <path d={ruta} fill="none" stroke="transparent" strokeWidth={16} className="react-flow__edge-interaction" />
       {etiquetas}

@@ -52,6 +52,10 @@ export interface EstadoDiagrama {
   /** HU-07. Estados anteriores y posteriores al actual, del más antiguo al más reciente. */
   pasado: Instantanea[];
   futuro: Instantanea[];
+  /** Elementos creados en esta sesión: aparecen con una animación (los del diagrama cargado, no). */
+  recientes: ReadonlySet<string>;
+  /** Elementos señalados por un momento, por ejemplo al elegir una observación. */
+  resaltados: ReadonlySet<string>;
 
   aplicarCambiosNodos: (cambios: NodeChange<NodoDER>[]) => void;
   aplicarCambiosAristas: (cambios: EdgeChange<AristaDER>[]) => void;
@@ -68,6 +72,9 @@ export interface EstadoDiagrama {
   cerrarAviso: () => void;
   deshacer: () => void;
   rehacer: () => void;
+  /** Cambia la posición de varios elementos; con `registrar`, antes guarda un paso de deshacer. */
+  reubicar: (posiciones: ReadonlyMap<string, Punto>, opciones?: { registrar?: boolean }) => void;
+  resaltar: (ids: string[]) => void;
   documento: () => Diagrama;
 }
 
@@ -122,6 +129,8 @@ export function crearEstado(inicial?: Diagrama) {
       aviso: null,
       pasado: [],
       futuro: [],
+      recientes: new Set(),
+      resaltados: new Set(),
 
       aplicarCambiosNodos: (cambios) => {
         if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
@@ -172,11 +181,12 @@ export function crearEstado(inicial?: Diagrama) {
         // encadenar varios atributos seguidos; cualquier otra cosa queda seleccionada ella.
         const seleccionado = arista && def.tipo === "atributo" && ancla ? ancla.id : id;
         nodo.selected = seleccionado === id;
-        set({
+        set((s) => ({
           nodos: [...conSeleccion(nodos, seleccionado), nodo],
           aristas: [...conSeleccion(aristas, null), ...(arista ? [arista] : [])],
           editandoId: id,
-        });
+          recientes: new Set([...s.recientes, id, ...(arista ? [arista.id] : [])]),
+        }));
         return id;
       },
 
@@ -185,7 +195,8 @@ export function crearEstado(inicial?: Diagrama) {
         const r = validarConexion(aDocumento(nodos, aristas), a, b);
         if (r.ok) {
           registrar();
-          set({ aristas: [...aristas, aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)))] });
+          const nueva = aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)));
+          set((s) => ({ aristas: [...aristas, nueva], recientes: new Set([...s.recientes, nueva.id]) }));
         }
         return r;
       },
@@ -252,6 +263,13 @@ export function crearEstado(inicial?: Diagrama) {
         restaurar(siguiente);
         set({ pasado: [...pasado, actual], futuro: futuro.slice(1) });
       },
+
+      reubicar: (posiciones, { registrar: conHistorial = false } = {}) => {
+        if (conHistorial) registrar();
+        set((s) => ({ nodos: s.nodos.map((n) => (posiciones.has(n.id) ? { ...n, position: posiciones.get(n.id)! } : n)) }));
+      },
+
+      resaltar: (ids) => set({ resaltados: new Set(ids) }),
 
       documento: () => aDocumento(get().nodos, get().aristas),
     };
