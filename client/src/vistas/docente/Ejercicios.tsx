@@ -17,6 +17,7 @@ import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
@@ -33,6 +34,8 @@ export function EjerciciosDocente() {
   const [estado, setEstado] = useState<FiltroEstado>("todos");
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [creando, setCreando] = useState(false);
+  const abrirCreacion = useCallback(() => setCreando(true), []);
+  useCrearDesdeRuta(abrirCreacion);
   const [aEliminar, setAEliminar] = useState<EjercicioResumen | null>(null);
   const abrirConTransicion = useNavegarConTransicion();
 

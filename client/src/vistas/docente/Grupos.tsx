@@ -8,6 +8,7 @@ import { MiniDER } from "../../componentes/Accesos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { erroresPorCampo } from "../../utilidades/validacion";
@@ -17,6 +18,8 @@ export function GruposDocente() {
   const [grupos, setGrupos] = useState<GrupoResumen[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const abrirCreacion = useCallback(() => setCreando(true), []);
+  useCrearDesdeRuta(abrirCreacion);
 
   useEffect(() => {
     api<{ grupos: GrupoResumen[] }>("/grupos")

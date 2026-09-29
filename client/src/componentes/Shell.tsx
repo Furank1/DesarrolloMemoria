@@ -1,10 +1,13 @@
-import { FileText, House, KeyRound, LogOut, Shapes, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { FileText, House, KeyRound, LogOut, Search, Shapes, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { m } from "motion/react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
 import { ENTRADA, RESORTE, transicion } from "../movimiento";
 import { hayTransicionEnCurso } from "../utilidades/transiciones";
+import { ProveedorComandos } from "./Comandos";
 import { Marca } from "./Marca";
+import { PaletaComandos } from "./PaletaComandos";
 import { SelectorTema } from "./SelectorTema";
 
 interface Item {
@@ -87,6 +90,7 @@ export function Shell() {
   const ubicacion = useLocation();
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
   const rotulo = usuario.rol === "docente" ? "Docente" : "Estudiante";
+  const [paleta, setPaleta] = useState(false);
 
   async function cerrarSesion() {
     await salir();
@@ -94,9 +98,19 @@ export function Shell() {
   }
 
   return (
+    <ProveedorComandos>
     <div className="grid min-h-full grid-cols-[248px_1fr] bg-fondo">
       <aside className="sticky top-0 flex h-screen flex-col gap-1 border-r border-linea bg-fondo px-3.5 pb-4 pt-6">
-        <Marca className="px-2 pb-7" />
+        <Marca className="px-2 pb-6" />
+        <button
+          type="button"
+          onClick={() => setPaleta(true)}
+          className="group mb-4 flex items-center gap-2.5 rounded-md border border-linea bg-superficie/70 px-2.5 py-[7px] text-left text-[13px] text-tinta-3 shadow-hoja transition-colors hover:border-linea-2 hover:text-tinta-2"
+        >
+          <Search aria-hidden="true" strokeWidth={1.75} className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Buscar o ir a…</span>
+          <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-3">Ctrl K</kbd>
+        </button>
         <nav aria-label="Principal" className="flex flex-col gap-1">
           {menu.map((item) => (
             <Enlace key={item.a} item={item} />
@@ -146,7 +160,9 @@ export function Shell() {
           <Outlet />
         </m.div>
       </main>
+      <PaletaComandos abierta={paleta} onCambio={setPaleta} />
     </div>
+    </ProveedorComandos>
   );
 }
 

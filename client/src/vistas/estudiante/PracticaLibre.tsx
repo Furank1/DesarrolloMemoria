@@ -9,6 +9,7 @@ import { Dialogo } from "../../componentes/Dialogo";
 import { MiniDER } from "../../componentes/Accesos";
 import { AreaTexto, Aviso, Boton, Campo, clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
@@ -18,6 +19,8 @@ export function PracticaLibre() {
   const [diagramas, setDiagramas] = useState<DiagramaResumen[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const abrirCreacion = useCallback(() => setCreando(true), []);
+  useCrearDesdeRuta(abrirCreacion);
   const [aEliminar, setAEliminar] = useState<DiagramaResumen | null>(null);
   const abrirConTransicion = useNavegarConTransicion();
 

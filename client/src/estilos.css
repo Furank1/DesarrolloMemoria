@@ -348,6 +348,14 @@ button:not(:disabled):active {
   opacity: 0;
 }
 
+/* Paleta de comandos (cmdk): títulos de sección. */
+.paleta-lista [cmdk-group-heading] {
+  padding: 10px 12px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-tinta-3);
+}
+
 /* Guías de alineación al arrastrar figuras. */
 .guia-alineacion {
   stroke: var(--color-acento);

@@ -17,16 +17,18 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { avisar } from "../componentes/Avisos";
+import { useComandos, type Comando } from "../componentes/Comandos";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
-import { BarraEstado, BarraHerramientas, type IndicadorGuardado } from "./Barras";
+import { BarraEstado, BarraHerramientas, EVENTO_GUIA, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
 import { alinear, type Caja, type Punto } from "./geometria";
+import { Icono, IconoVariante } from "./Iconos";
 import { Inspector } from "./Inspector";
 import { calcularOrden, suavizar } from "./ordenar";
 import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
@@ -344,6 +346,27 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   );
 
   useAtajos(agregar, () => setMenu(null), !!menu, guardado?.onGuardar);
+
+  // Acciones del diagramador en la paleta de comandos (Ctrl+K).
+  const alternarPreferencia = usePreferenciasLienzo((s) => s.alternar);
+  const comandos = useMemo<Comando[]>(() => {
+    const icono = (v: Variante) => <IconoVariante variante={v} className="h-4 w-[26px]" />;
+    const g = "Diagrama";
+    return [
+      { id: "d-entidad", grupo: g, texto: "Agregar entidad", atajo: "E", icono: icono("entidad"), ejecutar: () => agregar("entidad") },
+      { id: "d-relacion", grupo: g, texto: "Agregar relación", atajo: "R", icono: icono("relacion"), ejecutar: () => agregar("relacion") },
+      { id: "d-atributo", grupo: g, texto: "Agregar atributo", atajo: "A", icono: icono("atributo"), ejecutar: () => agregar("atributo") },
+      { id: "d-clave", grupo: g, texto: "Agregar atributo clave", atajo: "K", icono: icono("atributo-clave"), ejecutar: () => agregar("atributo-clave") },
+      { id: "d-ordenar", grupo: g, texto: "Ordenar el diagrama automáticamente", palabras: "acomodar distribuir", icono: <Icono nombre="ordenar" className="h-4 w-4 text-tinta-3" />, ejecutar: () => void ordenar() },
+      { id: "d-ajustar", grupo: g, texto: "Ajustar a la vista", palabras: "encuadrar zoom", icono: <Icono nombre="ajustar" className="h-4 w-4 text-tinta-3" />, ejecutar: () => void rf.fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 }) },
+      { id: "d-deshacer", grupo: g, texto: "Deshacer", atajo: "Ctrl+Z", icono: <Icono nombre="deshacer" className="h-4 w-4 text-tinta-3" />, ejecutar: () => almacen.getState().deshacer() },
+      { id: "d-rehacer", grupo: g, texto: "Rehacer", atajo: "Ctrl+Y", icono: <Icono nombre="rehacer" className="h-4 w-4 text-tinta-3" />, ejecutar: () => almacen.getState().rehacer() },
+      { id: "d-minimapa", grupo: g, texto: "Mostrar u ocultar el minimapa", icono: <Icono nombre="mapa" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("minimapa") },
+      { id: "d-trazo", grupo: g, texto: "Alternar el trazo a mano", palabras: "pizarra boceto", icono: <Icono nombre="trazo" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("trazoMano") },
+      { id: "d-guia", grupo: g, texto: "Abrir la guía de uso", palabras: "ayuda atajos", icono: <Icono nombre="ayuda" className="h-4 w-4 text-tinta-3" />, ejecutar: () => window.dispatchEvent(new CustomEvent(EVENTO_GUIA)) },
+    ];
+  }, [agregar, ordenar, rf, almacen, alternarPreferencia]);
+  useComandos("diagramador", comandos);
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">

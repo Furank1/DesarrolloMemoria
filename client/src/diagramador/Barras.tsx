@@ -48,6 +48,9 @@ export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(functi
   );
 });
 
+/** Evento para abrir la guía desde fuera de la barra (la paleta de comandos, el recorrido). */
+export const EVENTO_GUIA = "der:guia";
+
 /** Guardado automático (HU-09): qué mostrar y cómo forzarlo. */
 export interface IndicadorGuardado {
   estado: EstadoGuardado;
@@ -59,6 +62,11 @@ export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { 
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
+  useEffect(() => {
+    const abrir = () => setGuia(true);
+    window.addEventListener(EVENTO_GUIA, abrir);
+    return () => window.removeEventListener(EVENTO_GUIA, abrir);
+  }, []);
   const puedeDeshacer = useDiagrama((s) => s.pasado.length > 0);
   const puedeRehacer = useDiagrama((s) => s.futuro.length > 0);
   const deshacer = useDiagrama((s) => s.deshacer);
