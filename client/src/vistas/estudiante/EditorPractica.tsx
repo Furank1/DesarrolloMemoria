@@ -89,7 +89,7 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
             onBlur={() => {
               if (!titulo.trim()) setTitulo(diagrama.titulo);
             }}
-            className="-ml-1 w-full max-w-[640px] rounded-md border border-transparent bg-transparent px-1 text-[20px] font-semibold leading-tight tracking-tight outline-none hover:border-linea focus:border-acento focus:bg-superficie"
+            className="-ml-1 w-full max-w-[640px] rounded-md border border-transparent bg-transparent px-1 font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] outline-none hover:border-linea focus:border-acento focus:bg-superficie"
           />
         </div>
         <button type="button" onClick={() => setVerEnunciado((v) => !v)} aria-expanded={verEnunciado} className="text-[12.5px] font-medium text-acento hover:underline">
@@ -98,8 +98,8 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
       </header>
       <div className="flex min-h-0 flex-1 gap-4">
         {verEnunciado ? (
-          <aside aria-label="Enunciado" className="flex w-[300px] shrink-0 flex-col rounded-lg border border-linea bg-superficie">
-            <label htmlFor="enunciado" className="border-b border-linea px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">
+          <aside aria-label="Enunciado" className="flex w-[300px] shrink-0 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+            <label htmlFor="enunciado" className="border-b border-linea px-4 py-2.5 text-[12.5px] font-medium text-tinta-2">
               Enunciado propio
             </label>
             <textarea

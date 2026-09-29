@@ -6,9 +6,11 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    // Puertos propios para correr junto al prototipo original (5173/3000).
+    port: 5174,
+    strictPort: true,
     proxy: {
-      "/api": "http://localhost:3000",
+      "/api": "http://localhost:3001",
     },
   },
   test: {

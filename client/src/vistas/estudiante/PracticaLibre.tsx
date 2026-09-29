@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
-import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
+import { MiniDER } from "../../componentes/Accesos";
+import { AreaTexto, Aviso, Boton, Campo, clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { formatearFecha } from "../../utilidades/fechas";
 
@@ -51,43 +52,44 @@ export function PracticaLibre() {
       {diagramas === null ? (
         <p className="text-tinta-3">Cargando…</p>
       ) : diagramas.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie px-6 py-10 text-center">
-          <h2 className="text-[15px] font-semibold">Todavía no tienes diagramas de práctica</h2>
-          <p className="mx-auto mt-1 max-w-[440px] text-tinta-2">
+        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
+          <MiniDER className="mb-6" />
+          <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">Todavía no tienes diagramas de práctica</h2>
+          <p className="mx-auto mt-2 max-w-[440px] text-[14.5px] leading-relaxed text-tinta-2">
             Crea uno para modelar lo que quieras. Puedes anotar un enunciado propio que te sirva de guía mientras lo construyes.
           </p>
-          <Boton className="mt-4" onClick={() => setCreando(true)}>
+          <Boton className="mt-6" onClick={() => setCreando(true)}>
             Crear mi primer diagrama
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+          <table className="w-full border-collapse text-left text-[13.5px]">
+            <thead className="text-[12px] text-tinta-3">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Título</th>
-                <th className="px-4 py-2.5 font-semibold">Elementos</th>
-                <th className="px-4 py-2.5 font-semibold">Última edición</th>
-                <th className="px-4 py-2.5 font-semibold">
+                <th className="px-5 pb-3 pt-4 font-medium">Título</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Elementos</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Última edición</th>
+                <th className="px-5 pb-3 pt-4 font-medium">
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {diagramas.map((d) => (
-                <tr key={d.id} className="border-t border-linea">
-                  <td className="px-4 py-3 font-medium">
+                <tr key={d.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                  <td className="px-5 py-3.5 font-medium">
                     <Link to={`/estudiante/practica/${d.id}`} className="hover:text-acento hover:underline">
                       {d.titulo}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-tinta-2">{d.elementos}</td>
-                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(d.actualizadoEn)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{d.elementos}</td>
+                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(d.actualizadoEn)}</td>
+                  <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       <Link
                         to={`/estudiante/practica/${d.id}`}
-                        className="inline-flex items-center rounded-md border border-linea-2 bg-superficie px-3.5 py-2 text-[13.5px] font-semibold text-tinta transition hover:bg-superficie-2"
+                        className={clasesBoton("normal")}
                       >
                         Abrir
                       </Link>

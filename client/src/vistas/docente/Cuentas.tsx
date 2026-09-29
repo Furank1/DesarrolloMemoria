@@ -73,13 +73,13 @@ export function CuentasDocente() {
           placeholder="Buscar por nombre o correo"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          className="w-full max-w-[340px] rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+          className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         />
         <select
           aria-label="Filtrar por estado"
           value={filtro}
           onChange={(e) => setFiltro(e.target.value as Filtro)}
-          className="rounded-md border border-linea-2 bg-superficie px-[10px] py-[8px] outline-none focus:border-acento"
+          className="h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         >
           <option value="todas">Todas</option>
           <option value="activa">Activas</option>
@@ -88,16 +88,16 @@ export function CuentasDocente() {
         {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
-        <table className="w-full border-collapse text-left text-[13px]">
-          <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+        <table className="w-full border-collapse text-left text-[13.5px]">
+          <thead className="text-[12px] text-tinta-3">
             <tr>
-              <th className="px-4 py-2.5 font-semibold">Nombre</th>
-              <th className="px-4 py-2.5 font-semibold">Correo</th>
-              <th className="px-4 py-2.5 font-semibold">Grupos</th>
-              <th className="px-4 py-2.5 font-semibold">Estado</th>
-              <th className="px-4 py-2.5 font-semibold">Registro</th>
-              <th className="px-4 py-2.5 font-semibold">
+              <th className="px-5 pb-3 pt-4 font-medium">Nombre</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Correo</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Grupos</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Estado</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Registro</th>
+              <th className="px-5 pb-3 pt-4 font-medium">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
@@ -111,14 +111,14 @@ export function CuentasDocente() {
               <FilaMensaje>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((c) => (
-                <tr key={c.id} className="border-t border-linea">
-                  <td className="px-4 py-3 font-medium">{c.nombre}</td>
-                  <td className="px-4 py-3 text-tinta-2">{c.correo}</td>
-                  <td className="px-4 py-3">
+                <tr key={c.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                  <td className="px-5 py-3.5 font-medium">{c.nombre}</td>
+                  <td className="px-5 py-3.5 text-tinta-2">{c.correo}</td>
+                  <td className="px-5 py-3.5">
                     {c.grupos.length ? (
                       <div className="flex flex-wrap gap-1">
                         {c.grupos.map((g) => (
-                          <span key={g.id} className="rounded-full bg-superficie-2 px-2 py-0.5 text-xs">
+                          <span key={g.id} className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] text-tinta-2">
                             {g.nombre}
                           </span>
                         ))}
@@ -127,18 +127,18 @@ export function CuentasDocente() {
                       <span className="text-tinta-3">Sin grupo</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5">
                     {c.estado === "activa" ? (
-                      <span className="rounded-full bg-ok-suave px-2.5 py-0.5 text-xs font-semibold text-ok">Activa</span>
+                      <span className="rounded-full bg-ok-suave px-2.5 py-[3px] text-[12px] font-medium text-ok">Activa</span>
                     ) : (
                       <>
-                        <span className="rounded-full bg-superficie-3 px-2.5 py-0.5 text-xs font-semibold text-tinta-2">Desactivada</span>
+                        <span className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] font-medium text-tinta-2">Desactivada</span>
                         {c.desactivadoEn ? <div className="mt-1 text-xs text-tinta-3">desde el {formatearFecha(c.desactivadoEn)}</div> : null}
                       </>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
+                  <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       {c.estado === "activa" ? (
                         <Boton variante="normal" onClick={() => setADesactivar(c)} aria-label={`Desactivar a ${c.nombre}`}>
@@ -163,8 +163,8 @@ export function CuentasDocente() {
 
       {eliminadas.length ? (
         <details className="mt-6 max-w-[900px]">
-          <summary className="cursor-pointer text-[13px] font-semibold text-tinta-2">Cuentas eliminadas ({eliminadas.length})</summary>
-          <ul className="mt-2 rounded-lg border border-linea bg-superficie text-[13px]">
+          <summary className="cursor-pointer text-[13px] font-medium text-tinta-2 hover:text-tinta">Cuentas eliminadas ({eliminadas.length})</summary>
+          <ul className="mt-2 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-hoja">
             {eliminadas.map((e) => (
               <li key={e.id} className="flex flex-wrap gap-x-4 border-t border-linea px-4 py-2.5 first:border-t-0">
                 <span className="font-medium">{e.nombre}</span>
@@ -222,7 +222,7 @@ export function CuentasDocente() {
 function FilaMensaje({ children }: { children: React.ReactNode }) {
   return (
     <tr>
-      <td colSpan={6} className="px-4 py-8 text-center text-tinta-3">
+      <td colSpan={6} className="px-5 py-12 text-center text-tinta-3">
         {children}
       </td>
     </tr>
@@ -284,7 +284,7 @@ function DialogoEliminar({ cuenta, onCerrar, onEliminada }: { cuenta: CuentaEstu
         )}
       </div>
       <p className="mb-3">Si solo quieres impedir el acceso y conservar su trabajo, desactiva la cuenta en su lugar.</p>
-      <label htmlFor="confirmar-correo" className="mb-1.5 block text-[12.5px] font-semibold text-tinta-2">
+      <label htmlFor="confirmar-correo" className="mb-1.5 block text-[13px] font-medium text-tinta">
         Para confirmar, escribe el correo de la cuenta: <span className="font-mono text-tinta">{cuenta.correo}</span>
       </label>
       <input
@@ -292,7 +292,7 @@ function DialogoEliminar({ cuenta, onCerrar, onEliminada }: { cuenta: CuentaEstu
         autoComplete="off"
         value={confirmacion}
         onChange={(e) => setConfirmacion(e.target.value)}
-        className="w-full rounded-md border border-linea-2 bg-superficie px-[11px] py-[9px] text-tinta outline-none focus:border-error focus:ring-[3px] focus:ring-error-suave"
+        className="w-full rounded-md border border-linea-2 bg-superficie px-3 py-[9px] text-tinta outline-none transition focus:border-error focus:ring-[3px] focus:ring-error-suave"
       />
     </Dialogo>
   );

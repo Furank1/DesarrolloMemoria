@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Accesos } from "../../componentes/Accesos";
 import { Pagina } from "../../componentes/Shell";
 import { useSesion } from "../../estado/sesion";
 
@@ -7,16 +7,12 @@ export function InicioEstudiante() {
   const nombre = usuario.nombre.split(" ")[0];
   return (
     <Pagina titulo={`Hola, ${nombre}`}>
-      <div className="grid grid-cols-2 gap-4">
-        <Link to="/estudiante/grupos" className="rounded-lg border border-linea bg-superficie p-5 transition hover:border-acento-linea">
-          <h2 className="font-semibold">Mis grupos</h2>
-          <p className="mt-1 text-[13px] text-tinta-2">Los ejercicios que te asignó el docente, ordenados por nivel.</p>
-        </Link>
-        <Link to="/estudiante/practica" className="rounded-lg border border-linea bg-superficie p-5 transition hover:border-acento-linea">
-          <h2 className="font-semibold">Práctica libre</h2>
-          <p className="mt-1 text-[13px] text-tinta-2">Diagramas propios, sin ejercicio ni retroalimentación.</p>
-        </Link>
-      </div>
+      <Accesos
+        accesos={[
+          { a: "/estudiante/grupos", titulo: "Mis grupos", descripcion: "Los ejercicios que te asignó el docente, ordenados por nivel.", figura: "entidad" },
+          { a: "/estudiante/practica", titulo: "Práctica libre", descripcion: "Diagramas propios, sin ejercicio ni retroalimentación.", figura: "relacion" },
+        ]}
+      />
     </Pagina>
   );
 }

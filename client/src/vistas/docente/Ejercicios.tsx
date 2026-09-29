@@ -20,7 +20,7 @@ import { plural } from "../../utilidades/texto";
 type FiltroDificultad = "todas" | Dificultad | "sin";
 type FiltroEstado = "todos" | EstadoEjercicio;
 
-const CLASE_FILTRO = "rounded-md border border-linea-2 bg-superficie px-[10px] py-[8px] outline-none focus:border-acento";
+const CLASE_FILTRO = "h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave";
 
 /** HU-12. Listado de ejercicios del docente, con búsqueda, filtros y publicación. */
 export function EjerciciosDocente() {
@@ -85,7 +85,7 @@ export function EjerciciosDocente() {
           placeholder="Buscar por título"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          className="w-full max-w-[340px] rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+          className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         />
         <select aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)} className={CLASE_FILTRO}>
           <option value="todas">Toda dificultad</option>
@@ -104,17 +104,17 @@ export function EjerciciosDocente() {
         {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
-        <table className="w-full border-collapse text-left text-[13px]">
-          <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+        <table className="w-full border-collapse text-left text-[13.5px]">
+          <thead className="text-[12px] text-tinta-3">
             <tr>
-              <th className="px-4 py-2.5 font-semibold">Título</th>
-              <th className="px-4 py-2.5 font-semibold">Dificultad</th>
-              <th className="px-4 py-2.5 font-semibold">Estado</th>
-              <th className="px-4 py-2.5 font-semibold">Grupos</th>
-              <th className="px-4 py-2.5 font-semibold">Soluciones</th>
-              <th className="px-4 py-2.5 font-semibold">Última edición</th>
-              <th className="px-4 py-2.5 font-semibold">
+              <th className="px-5 pb-3 pt-4 font-medium">Título</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Dificultad</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Estado</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Grupos</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Soluciones</th>
+              <th className="px-5 pb-3 pt-4 font-medium">Última edición</th>
+              <th className="px-5 pb-3 pt-4 font-medium">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
@@ -128,20 +128,20 @@ export function EjerciciosDocente() {
               <FilaMensaje>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((e) => (
-                <tr key={e.id} className="border-t border-linea">
-                  <td className="px-4 py-3 font-medium">
+                <tr key={e.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                  <td className="px-5 py-3.5 font-medium">
                     <Link to={`/docente/ejercicios/${e.id}`} className="hover:text-acento hover:underline">
                       {e.titulo}
                     </Link>
                   </td>
-                  <td className="px-4 py-3">{e.dificultad ? ETIQUETA_DIFICULTAD[e.dificultad] : <span className="text-tinta-3">Sin indicar</span>}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5">{e.dificultad ? ETIQUETA_DIFICULTAD[e.dificultad] : <span className="text-tinta-3">Sin indicar</span>}</td>
+                  <td className="px-5 py-3.5">
                     {e.estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-tinta-2">{e.grupos}</td>
-                  <td className="px-4 py-3 tabular-nums text-tinta-2">{e.soluciones}</td>
-                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.grupos}</td>
+                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.soluciones}</td>
+                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
+                  <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       {e.estado === "borrador" ? (
                         <Boton variante="normal" onClick={() => void cambiarEstado(e, "publicado")} aria-label={`Publicar ${e.titulo}`}>
@@ -183,7 +183,7 @@ export function EjerciciosDocente() {
 function FilaMensaje({ children }: { children: React.ReactNode }) {
   return (
     <tr>
-      <td colSpan={7} className="px-4 py-8 text-center text-tinta-3">
+      <td colSpan={7} className="px-5 py-12 text-center text-tinta-3">
         {children}
       </td>
     </tr>

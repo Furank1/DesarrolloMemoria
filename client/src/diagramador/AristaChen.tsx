@@ -49,14 +49,14 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
           aria-label={`Cardinalidad ${data.letra ?? ""}`}
           onClick={() => seleccionar([id])}
           style={estilo(letra)}
-          className={`nodrag nopan pointer-events-auto absolute cursor-pointer rounded-[4px] bg-superficie/90 px-1 font-mono text-[12px] font-semibold leading-4 ${
+          className={`nodrag nopan pointer-events-auto absolute cursor-pointer rounded-[4px] bg-[#fdfcf8]/95 px-1 font-mono text-[12px] font-medium leading-4 ${
             selected ? "text-acento" : "text-tinta-2 hover:text-tinta"
           }`}
         >
           {data.letra}
         </button>
         {data.rol ? (
-          <div style={estilo(rol)} className={`pointer-events-none absolute whitespace-nowrap rounded-[4px] bg-superficie/90 px-1 text-[11px] italic leading-4 ${selected ? "text-acento" : "text-tinta-3"}`}>
+          <div style={estilo(rol)} className={`pointer-events-none absolute whitespace-nowrap rounded-[4px] bg-[#fdfcf8]/95 px-1 font-serif text-[12px] italic leading-4 ${selected ? "text-acento" : "text-tinta-3"}`}>
             {data.rol}
           </div>
         ) : null}

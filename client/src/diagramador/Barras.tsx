@@ -54,7 +54,7 @@ export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; gu
   const rehacer = useDiagrama((s) => s.rehacer);
 
   return (
-    <div className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3">
+    <div className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3.5">
       <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{titulo}</div>
       {guardado ? <EstadoDelGuardado {...guardado} /> : null}
       <div className="flex items-center gap-0.5">
@@ -136,18 +136,18 @@ function Guia({ onCerrar }: { onCerrar: () => void }) {
   }, [onCerrar]);
 
   return (
-    <div ref={caja} role="dialog" aria-label="Guía de uso del diagramador" className="absolute right-3 top-[calc(100%+6px)] z-30 w-[380px] rounded-lg border border-linea bg-superficie p-4 shadow-suave">
-      <h2 className="mb-3 text-[14px] font-semibold">Cómo construir tu diagrama</h2>
+    <div ref={caja} role="dialog" aria-label="Guía de uso del diagramador" className="aparecer absolute right-3 top-[calc(100%+6px)] z-30 w-[400px] rounded-xl border border-linea bg-superficie p-5 shadow-suave">
+      <h2 className="mb-4 font-serif text-[19px] font-normal tracking-[-0.01em]">Cómo construir tu diagrama</h2>
       <dl className="flex flex-col gap-2.5 text-[12.5px] leading-snug">
         {PASOS.map(([t, d]) => (
           <div key={t} className="grid grid-cols-[92px_1fr] gap-2">
-            <dt className="font-semibold text-tinta">{t}</dt>
+            <dt className="font-medium text-tinta">{t}</dt>
             <dd className="m-0 text-tinta-2">{d}</dd>
           </div>
         ))}
       </dl>
       <div className="mt-4 border-t border-linea pt-3">
-        <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-tinta-3">Atajos de teclado</h3>
+        <h3 className="mb-2 text-[12px] font-medium text-tinta-3">Atajos de teclado</h3>
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px] text-tinta-2">
           {ATAJOS.map(([k, t]) => (
             <li key={k} className="flex items-center gap-2">
@@ -184,7 +184,7 @@ export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly 
       : "Arrastra desde los puntos de un elemento para conectarlo";
 
   return (
-    <div className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-superficie px-4 text-[12px]">
+    <div className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-fondo/60 px-4 text-[12px]">
       <Observaciones observaciones={observaciones} onIrA={onIrA} />
       <span className="tabular-nums text-tinta-2">
         {plural(cuenta.entidades, "entidad", "entidades")} · {plural(cuenta.relaciones, "relación", "relaciones")} · {plural(cuenta.atributos, "atributo", "atributos")}
@@ -275,7 +275,7 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
           className="aparecer absolute bottom-[calc(100%+6px)] left-3 z-30 flex max-h-[320px] w-[380px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-suave"
         >
           <header className="border-b border-linea px-4 py-2.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">Observaciones de notación</h2>
+            <h2 className="text-[12.5px] font-medium text-tinta-2">Observaciones de notación</h2>
             <p className="mt-0.5 text-[12px] text-tinta-3">No impiden guardar. Elige una para ver dónde está.</p>
           </header>
           <ul className="overflow-y-auto py-1">

@@ -37,10 +37,10 @@ const SECCIONES: { titulo: string; items: { variante: Variante; texto: string; a
  */
 export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void }) {
   return (
-    <aside aria-label="Elementos" className="flex w-[184px] shrink-0 flex-col overflow-y-auto border-r border-linea bg-superficie px-2.5 py-3">
+    <aside aria-label="Elementos" className="flex w-[192px] shrink-0 flex-col overflow-y-auto border-r border-linea bg-fondo/60 px-2.5 py-4">
       {SECCIONES.map((s) => (
         <section key={s.titulo} className="mb-3">
-          <h3 className="px-2 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.09em] text-tinta-3">{s.titulo}</h3>
+          <h3 className="px-2 pb-1.5 text-[12px] font-medium text-tinta-3">{s.titulo}</h3>
           <ul className="flex flex-col gap-0.5">
             {s.items.map((it) => (
               <li key={it.variante}>
@@ -54,7 +54,7 @@ export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void 
                   onClick={() => onAgregar(it.variante)}
                   aria-label={VARIANTES[it.variante].etiqueta}
                   title={`${VARIANTES[it.variante].etiqueta}${it.atajo ? ` (${it.atajo})` : ""}. Clic para agregar, o arrástralo al lienzo.`}
-                  className="group flex w-full cursor-grab items-center gap-2.5 rounded-md px-2 py-[7px] text-left text-[13px] text-tinta transition hover:bg-superficie-2 active:cursor-grabbing"
+                  className="group flex w-full cursor-grab items-center gap-2.5 rounded-md px-2 py-[7px] text-left text-[13px] text-tinta transition hover:bg-superficie-2/80 active:cursor-grabbing"
                 >
                   <IconoVariante variante={it.variante} />
                   <span className="flex-1">{it.texto}</span>
@@ -69,7 +69,7 @@ export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void 
           </ul>
         </section>
       ))}
-      <p className="mt-auto rounded-md bg-superficie-2 px-2.5 py-2 text-[11.5px] leading-snug text-tinta-2">
+      <p className="mt-auto border-t border-linea px-2 pt-3 text-[12px] leading-snug text-tinta-3">
         Con un elemento seleccionado, lo que agregues se conecta a él.
       </p>
     </aside>

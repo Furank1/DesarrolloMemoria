@@ -26,13 +26,21 @@ export function Dialogo({
   }, [onCerrar]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/30 px-5" onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={idTitulo} className="w-full max-w-[460px] rounded-lg border border-linea bg-superficie p-6 shadow-suave">
-        <h2 id={idTitulo} className="mb-3 text-[16px] font-semibold">
+    <div
+      className="velo fixed inset-0 z-50 flex items-center justify-center bg-pizarra/35 px-5 backdrop-blur-[2px]"
+      onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        className="emerger w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[0_24px_64px_-24px_rgba(31,30,29,0.45)]"
+      >
+        <h2 id={idTitulo} className="mb-3 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">
           {titulo}
         </h2>
-        <div className="text-[13.5px] text-tinta-2">{children}</div>
-        <div className="mt-5 flex justify-end gap-2.5">{acciones}</div>
+        <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>
+        <div className="mt-6 flex justify-end gap-2.5">{acciones}</div>
       </div>
     </div>
   );

@@ -17,7 +17,7 @@ export function AvisoLienzo() {
   return (
     <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
       {aviso ? (
-        <div key={aviso.id} role="status" className="aparecer pointer-events-auto flex max-w-[520px] items-start gap-2.5 rounded-lg border border-aviso/30 bg-superficie px-3.5 py-2.5 text-[13px] leading-snug text-tinta shadow-suave">
+        <div key={aviso.id} role="status" className="aparecer pointer-events-auto flex max-w-[520px] items-start gap-2.5 rounded-xl border border-linea bg-superficie px-4 py-3 text-[13px] leading-snug text-tinta shadow-suave">
           <Icono nombre="aviso" className="mt-[1px] h-4 w-4 text-aviso" />
           <span className="flex-1">{aviso.texto}</span>
           <button type="button" onClick={cerrar} aria-label="Cerrar aviso" className="-mr-1 rounded p-0.5 text-tinta-3 hover:text-tinta">
@@ -35,21 +35,21 @@ export function EstadoVacio({ onAgregarEntidad }: { onAgregarEntidad: () => void
   if (!vacio) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center p-6">
-      <div className="pointer-events-auto flex max-w-[340px] flex-col items-center rounded-lg border border-dashed border-linea-2 bg-superficie/85 px-7 py-6 text-center backdrop-blur-[2px]">
+      <div className="pointer-events-auto flex max-w-[340px] flex-col items-center rounded-xl border border-linea bg-superficie/90 px-8 py-7 text-center shadow-suave backdrop-blur-[3px]">
         <svg viewBox="0 0 150 44" className="mb-4 h-11 w-[150px]" aria-hidden="true">
           <path d="M44 22h20M86 22h20" stroke="var(--color-tinta-3)" strokeWidth="1.3" />
           <rect x="2" y="10" width="42" height="24" rx="1.5" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.5" />
           <path d="M75 6l22 16-22 16-22-16z" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" strokeWidth="1.5" strokeLinejoin="round" />
           <rect x="106" y="10" width="42" height="24" rx="1.5" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.5" />
         </svg>
-        <h2 className="text-[15px] font-semibold text-tinta">Tu diagrama está vacío</h2>
+        <h2 className="font-serif text-[21px] font-normal tracking-[-0.01em] text-tinta">Tu diagrama está vacío</h2>
         <p className="mt-1 text-[13px] leading-snug text-tinta-2">
           Agrega una entidad desde la paleta, arrástrala al lienzo o presiona <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[11px]">E</kbd>.
         </p>
         <button
           type="button"
           onClick={onAgregarEntidad}
-          className="mt-4 inline-flex items-center gap-2 rounded-md border border-acento bg-acento px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-acento-hover"
+          className="mt-5 inline-flex h-9 items-center gap-2 rounded-md border border-pizarra bg-pizarra px-4 text-[13.5px] font-medium text-marfil transition hover:bg-pizarra-hover"
         >
           <Icono nombre="mas" className="h-4 w-4" />
           Agregar entidad
@@ -115,10 +115,10 @@ export function MenuCreacion({ menu, onElegir, onCerrar }: { menu: MenuAbierto; 
       role="menu"
       aria-label={origen ? `Crear conectado a ${origen.data.nombre}` : "Crear elemento"}
       onKeyDown={teclado}
-      className="aparecer absolute z-30 w-[220px] rounded-lg border border-linea bg-superficie p-1.5 shadow-suave"
+      className="aparecer absolute z-30 w-[230px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave"
       style={{ left: menu.pantalla.x, top: menu.pantalla.y }}
     >
-      <div className="truncate px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-tinta-3">
+      <div className="truncate px-2 pb-1.5 pt-1 text-[12px] font-medium text-tinta-3">
         {origen ? `Conectar a ${origen.data.nombre}` : "Crear aquí"}
       </div>
       {opciones.length ? (

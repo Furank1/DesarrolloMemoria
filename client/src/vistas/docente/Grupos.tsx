@@ -2,6 +2,7 @@ import { GrupoEntrada, type GrupoResumen } from "@der/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { MiniDER } from "../../componentes/Accesos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -35,37 +36,38 @@ export function GruposDocente() {
       {grupos === null ? (
         <p className="text-tinta-3">Cargando…</p>
       ) : grupos.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie px-6 py-10 text-center">
-          <h2 className="text-[15px] font-semibold">Todavía no hay grupos</h2>
-          <p className="mx-auto mt-1 max-w-[440px] text-tinta-2">Crea un grupo y agrégale estudiantes registrados.</p>
-          <Boton className="mt-4" onClick={() => setCreando(true)}>
+        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
+          <MiniDER className="mb-6" />
+          <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">Todavía no hay grupos</h2>
+          <p className="mx-auto mt-2 max-w-[440px] text-[14.5px] leading-relaxed text-tinta-2">Crea un grupo y agrégale estudiantes registrados.</p>
+          <Boton className="mt-6" onClick={() => setCreando(true)}>
             Crear el primer grupo
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+          <table className="w-full border-collapse text-left text-[13.5px]">
+            <thead className="text-[12px] text-tinta-3">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Nombre</th>
-                <th className="px-4 py-2.5 font-semibold">Descripción</th>
-                <th className="px-4 py-2.5 font-semibold">Integrantes</th>
-                <th className="px-4 py-2.5 font-semibold">Ejercicios</th>
-                <th className="px-4 py-2.5 font-semibold">Creado</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Nombre</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Descripción</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Integrantes</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Ejercicios</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Creado</th>
               </tr>
             </thead>
             <tbody>
               {grupos.map((g) => (
-                <tr key={g.id} className="border-t border-linea">
-                  <td className="px-4 py-3 font-medium">
+                <tr key={g.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                  <td className="px-5 py-3.5 font-medium">
                     <Link to={`/docente/grupos/${g.id}`} className="hover:text-acento hover:underline">
                       {g.nombre}
                     </Link>
                   </td>
-                  <td className="max-w-[360px] truncate px-4 py-3 text-tinta-2">{g.descripcion || <span className="text-tinta-3">Sin descripción</span>}</td>
-                  <td className="px-4 py-3 tabular-nums text-tinta-2">{g.integrantes}</td>
-                  <td className="px-4 py-3 tabular-nums text-tinta-2">{g.ejercicios}</td>
-                  <td className="px-4 py-3 text-tinta-2">{formatearFecha(g.creadoEn)}</td>
+                  <td className="max-w-[360px] truncate px-5 py-3.5 text-tinta-2">{g.descripcion || <span className="text-tinta-3">Sin descripción</span>}</td>
+                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.integrantes}</td>
+                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.ejercicios}</td>
+                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(g.creadoEn)}</td>
                 </tr>
               ))}
             </tbody>

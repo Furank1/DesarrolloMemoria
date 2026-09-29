@@ -121,7 +121,7 @@ export function GrupoDetalle() {
 
       <section aria-labelledby="titulo-integrantes" className="mb-8">
         <div className="mb-3 flex items-baseline justify-between gap-4">
-          <h2 id="titulo-integrantes" className="text-[16px] font-semibold">
+          <h2 id="titulo-integrantes" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
             Integrantes <span className="font-normal text-tinta-3">({grupo.integrantes.length})</span>
           </h2>
         </div>
@@ -133,10 +133,10 @@ export function GrupoDetalle() {
             placeholder="Buscar estudiantes por nombre o correo para agregarlos"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full rounded-md border border-linea-2 bg-superficie px-[11px] py-[8px] outline-none focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+            className="w-full h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
           />
           {busqueda.trim() ? (
-            <ul aria-label="Estudiantes encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13px] shadow-suave">
+            <ul aria-label="Estudiantes encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-suave">
               {sugerencias.length === 0 ? (
                 <li className="px-4 py-3 text-tinta-3">Ningún estudiante activo fuera del grupo coincide con la búsqueda.</li>
               ) : (
@@ -155,14 +155,14 @@ export function GrupoDetalle() {
           ) : null}
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie">
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead className="bg-superficie-2 text-[12px] text-tinta-2">
+        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+          <table className="w-full border-collapse text-left text-[13.5px]">
+            <thead className="text-[12px] text-tinta-3">
               <tr>
-                <th className="px-4 py-2.5 font-semibold">Nombre</th>
-                <th className="px-4 py-2.5 font-semibold">Correo</th>
-                <th className="px-4 py-2.5 font-semibold">En el grupo desde</th>
-                <th className="px-4 py-2.5 font-semibold">
+                <th className="px-5 pb-3 pt-4 font-medium">Nombre</th>
+                <th className="px-5 pb-3 pt-4 font-medium">Correo</th>
+                <th className="px-5 pb-3 pt-4 font-medium">En el grupo desde</th>
+                <th className="px-5 pb-3 pt-4 font-medium">
                   <span className="sr-only">Acciones</span>
                 </th>
               </tr>
@@ -170,17 +170,17 @@ export function GrupoDetalle() {
             <tbody>
               {grupo.integrantes.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-tinta-3">
+                  <td colSpan={4} className="px-5 py-12 text-center text-tinta-3">
                     El grupo aún no tiene integrantes. Búscalos arriba para agregarlos.
                   </td>
                 </tr>
               ) : (
                 grupo.integrantes.map((i) => (
-                  <tr key={i.id} className="border-t border-linea">
-                    <td className="px-4 py-3 font-medium">{i.nombre}</td>
-                    <td className="px-4 py-3 text-tinta-2">{i.correo}</td>
-                    <td className="px-4 py-3 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
-                    <td className="px-4 py-3 text-right">
+                  <tr key={i.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                    <td className="px-5 py-3.5 font-medium">{i.nombre}</td>
+                    <td className="px-5 py-3.5 text-tinta-2">{i.correo}</td>
+                    <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
+                    <td className="px-5 py-3.5 text-right">
                       <Boton variante="peligroSilencioso" onClick={() => void quitar(i.id, i.nombre)} aria-label={`Quitar a ${i.nombre}`}>
                         Quitar
                       </Boton>
@@ -194,10 +194,10 @@ export function GrupoDetalle() {
       </section>
 
       <section aria-labelledby="titulo-ruta">
-        <h2 id="titulo-ruta" className="mb-3 text-[16px] font-semibold">
+        <h2 id="titulo-ruta" className="mb-4 font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
           Ruta de ejercicios
         </h2>
-        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie px-5 py-6 text-tinta-2">
+        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-6 py-8 text-tinta-2">
           La asignación de ejercicios publicados por nivel de dificultad todavía no está disponible.
         </div>
       </section>

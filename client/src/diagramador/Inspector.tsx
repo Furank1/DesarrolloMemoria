@@ -43,7 +43,7 @@ export function Inspector() {
       className="nodrag nopan nowheel absolute right-3 top-3 z-10 flex max-h-[calc(100%-24px)] w-[276px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-suave"
     >
       <header className="flex items-center justify-between border-b border-linea px-4 py-2.5">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">{titulo}</h2>
+        <h2 className="text-[12.5px] font-medium text-tinta-2">{titulo}</h2>
         <button type="button" onClick={() => seleccionar([])} aria-label="Cerrar propiedades" className="-mr-1.5 rounded p-1 text-tinta-3 hover:bg-superficie-2 hover:text-tinta">
           <Icono nombre="cerrar" className="h-3.5 w-3.5" />
         </button>
@@ -72,7 +72,7 @@ export function Inspector() {
 /* ---------- Controles ---------- */
 
 function Etiqueta({ children }: { children: ReactNode }) {
-  return <div className="mb-1.5 text-[12px] font-semibold text-tinta-2">{children}</div>;
+  return <div className="mb-1.5 text-[12.5px] font-medium text-tinta-2">{children}</div>;
 }
 
 function Ayuda({ children }: { children: ReactNode }) {
@@ -117,7 +117,7 @@ function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, com
 function Casilla({ etiqueta, marcado, onCambio, bloqueo }: { etiqueta: string; marcado: boolean; onCambio: (v: boolean) => void; bloqueo?: string }) {
   return (
     <label className={`flex items-start gap-2.5 py-1 text-[13px] ${bloqueo ? "cursor-not-allowed text-tinta-3" : "cursor-pointer text-tinta"}`}>
-      <input type="checkbox" checked={marcado} disabled={!!bloqueo} onChange={(e) => onCambio(e.target.checked)} className="mt-[3px] h-3.5 w-3.5 accent-[var(--color-acento)]" />
+      <input type="checkbox" checked={marcado} disabled={!!bloqueo} onChange={(e) => onCambio(e.target.checked)} className="mt-[3px] h-3.5 w-3.5 accent-[var(--color-pizarra)]" />
       <span>
         {etiqueta}
         {bloqueo ? <span className="block text-[11.5px] leading-snug text-tinta-3">{bloqueo}</span> : null}
@@ -132,7 +132,7 @@ function CampoNombre({ id, nombre }: { id: string; nombre: string }) {
   const anterior = useRef(nombre);
   return (
     <div>
-      <label htmlFor={`nombre-${id}`} className="mb-1.5 block text-[12px] font-semibold text-tinta-2">
+      <label htmlFor={`nombre-${id}`} className="mb-1.5 block text-[12.5px] font-medium text-tinta-2">
         Nombre
       </label>
       <input
@@ -273,10 +273,10 @@ function PanelRelacion({ nodo }: { nodo: NodoRelacionRF }) {
         ) : null}
       </div>
       {participaciones.map((a) => (
-        <section key={a.id} className="rounded-md border border-linea p-3">
+        <section key={a.id} className="rounded-md border border-linea bg-fondo/40 p-3">
           <header className="mb-2.5 flex items-center justify-between gap-2">
-            <span className="truncate text-[13px] font-semibold text-tinta">{porId.get(a.target)?.data.nombre}</span>
-            <span className="rounded bg-superficie-2 px-1.5 font-mono text-[12px] font-semibold text-tinta-2" title="Cardinalidad en el diagrama">
+            <span className="truncate text-[13px] font-medium text-tinta">{porId.get(a.target)?.data.nombre}</span>
+            <span className="rounded bg-superficie-2 px-1.5 font-mono text-[12.5px] font-medium text-tinta-2" title="Cardinalidad en el diagrama">
               {letras.get(a.id)}
             </span>
           </header>

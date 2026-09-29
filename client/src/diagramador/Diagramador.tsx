@@ -227,7 +227,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
   useAtajos(agregar, () => setMenu(null), !!menu, guardado?.onGuardar);
 
   return (
-    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie">
+    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
       <BarraHerramientas titulo={titulo} guardado={guardado} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />

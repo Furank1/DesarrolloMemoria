@@ -135,7 +135,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
               onBlur={() => {
                 if (!titulo.trim()) setTitulo(ejercicio.titulo);
               }}
-              className="-ml-1 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 text-[20px] font-semibold leading-tight tracking-tight outline-none hover:border-linea focus:border-acento focus:bg-superficie"
+              className="-ml-1 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] outline-none hover:border-linea focus:border-acento focus:bg-superficie"
             />
             {estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
           </div>
@@ -156,7 +156,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
       <div className="flex min-h-0 flex-1 gap-4">
         <section aria-label="Enunciado del ejercicio" className="flex w-[380px] shrink-0 flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="dificultad" className="text-[12.5px] font-semibold text-tinta-2">
+            <label htmlFor="dificultad" className="text-[13px] font-medium text-tinta">
               Dificultad
             </label>
             <select
@@ -167,7 +167,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
                 setDificultad(d);
                 cambiar({ dificultad: d });
               }}
-              className="rounded-md border border-linea-2 bg-superficie px-[10px] py-[8px] outline-none focus:border-acento"
+              className="h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
             >
               <option value="">Sin indicar</option>
               {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
@@ -177,9 +177,9 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
               ))}
             </select>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-linea bg-superficie">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
             <div className="flex items-baseline justify-between border-b border-linea px-4 py-2.5">
-              <label htmlFor="minimundo" className="text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">
+              <label htmlFor="minimundo" className="text-[12.5px] font-medium text-tinta-2">
                 Minimundo
               </label>
               <span className="font-mono text-[11px] tabular-nums text-tinta-3">{minimundo.length} caracteres</span>
@@ -200,7 +200,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
 
         <section aria-label="Diagrama de referencia" className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-[12.5px] font-semibold text-tinta-2">
+            <h2 className="text-[13px] font-medium text-tinta">
               Diagrama de referencia <span className="font-normal text-tinta-3">· no visible para los estudiantes</span>
             </h2>
             <button
@@ -223,8 +223,8 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
         </section>
       </div>
 
-      <footer aria-label="Para publicar" className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-lg border border-linea bg-superficie px-5 py-2.5 text-[13px]">
-        <span className="font-semibold">Para publicar</span>
+      <footer aria-label="Para publicar" className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-lg border border-linea bg-superficie px-5 py-3 text-[13px] shadow-hoja">
+        <span className="font-medium text-tinta">Para publicar</span>
         {requisitos.map((r) => (
           <span key={r.campo} className={`inline-flex items-center gap-1.5 ${r.cumple ? "text-ok" : "text-tinta-3"}`}>
             <span className={`grid h-4 w-4 place-items-center rounded-full border ${r.cumple ? "border-ok" : "border-linea-2"}`} aria-hidden="true">

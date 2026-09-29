@@ -2,50 +2,59 @@
 @import "@xyflow/react/dist/style.css";
 
 /*
- * Sistema visual de la plataforma. Los mismos tokens del prototipo navegable:
- * neutro frío, un solo acento índigo, semánticos aparte y tres tonos para la
+ * Sistema visual de la plataforma: neutros cálidos (marfil y pizarra), un
+ * solo acento arcilla, semánticos aparte y tres tonos apagados para la
  * notación de Chen. Tailwind los expone como utilidades (bg-superficie,
  * text-tinta-2, border-linea, etc.).
  */
 @theme {
-  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 
-  --color-fondo: #f5f6f8;
-  --color-superficie: #ffffff;
-  --color-superficie-2: #eef0f3;
-  --color-superficie-3: #e6e9ee;
-  --color-linea: #e2e5ea;
-  --color-linea-2: #cdd2da;
-  --color-tinta: #171a20;
-  --color-tinta-2: #5b6270;
-  --color-tinta-3: #8b93a1;
+  --color-fondo: #f5f4ee;
+  --color-superficie: #fffefb;
+  --color-superficie-2: #f0eee6;
+  --color-superficie-3: #e8e6dc;
+  --color-linea: #e6e1d6;
+  --color-linea-2: #d3cec2;
+  --color-tinta: #1f1e1d;
+  --color-tinta-2: #5e5d59;
+  --color-tinta-3: #73726c;
 
-  --color-acento: #3d56b2;
-  --color-acento-hover: #334a9c;
-  --color-acento-suave: #e8ecf9;
-  --color-acento-linea: #b9c4ec;
+  /* Pizarra: paneles oscuros y el botón principal. */
+  --color-pizarra: #1f1e1d;
+  --color-pizarra-hover: #3a3936;
+  --color-pizarra-2: #2b2a28;
+  --color-marfil: #faf9f5;
 
-  --color-ok: #2e7d5b;
-  --color-ok-suave: #e3f2ea;
-  --color-aviso: #b7791f;
-  --color-aviso-suave: #fbf1dc;
-  --color-error: #b23b3b;
-  --color-error-suave: #f9e3e3;
+  --color-acento: #ae5630;
+  --color-acento-hover: #97492a;
+  --color-acento-suave: #f6e9e1;
+  --color-acento-linea: #e7c3b1;
+  --color-arcilla: #d97757;
 
-  --color-entidad: #3d56b2;
-  --color-relacion: #1e7f86;
-  --color-atributo: #2e7d5b;
+  --color-ok: #4f7a4a;
+  --color-ok-suave: #ebf1e4;
+  --color-aviso: #9a6512;
+  --color-aviso-suave: #f8eed8;
+  --color-error: #b0413e;
+  --color-error-suave: #f8e5e1;
+
+  --color-entidad: #b8593a;
+  --color-relacion: #5b7b61;
+  --color-atributo: #4d6886;
   /* Rellenos opacos de las formas: tapan el tramo de línea que queda dentro de ellas. */
-  --color-entidad-fondo: #f3f5fb;
-  --color-relacion-fondo: #eff7f7;
-  --color-atributo-fondo: #f1f7f4;
-  --color-cuadricula: #d9dde4;
+  --color-entidad-fondo: #fbf1eb;
+  --color-relacion-fondo: #eef3ee;
+  --color-atributo-fondo: #edf1f5;
+  --color-cuadricula: #dcd7cb;
 
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-suave: 0 1px 2px rgba(23, 26, 32, 0.06), 0 8px 24px -12px rgba(23, 26, 32, 0.18);
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --shadow-suave: 0 1px 2px rgba(31, 30, 29, 0.05), 0 12px 32px -16px rgba(31, 30, 29, 0.22);
+  --shadow-hoja: 0 1px 2px rgba(31, 30, 29, 0.07);
 }
 
 html,
@@ -62,35 +71,107 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-acento);
-  outline-offset: 2px;
-  border-radius: 4px;
+::selection {
+  background: var(--color-acento-suave);
+  color: var(--color-tinta);
+}
+
+/* En la capa base, para que los campos (que usan su propio anillo) puedan anularlo con outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-acento);
+    outline-offset: 2px;
+  }
+}
+
+/* Botones: una leve compresión al presionar. */
+button:not(:disabled):active {
+  transform: scale(0.98);
 }
 
 /*
- * Fondo de las vistas de acceso: un patrón de figuras de la notación de Chen
- * (entidad, relación, atributo) y encima la tarjeta de vidrio, que lo
- * desenfoca.
+ * Vistas de acceso: panel pizarra con el motivo de Chen a la izquierda y el
+ * formulario sobre marfil a la derecha.
  */
 @layer components {
-.fondo-acceso {
+.panel-acceso {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: var(--color-fondo);
+  background: var(--color-pizarra);
+  color: var(--color-marfil);
 }
 
-.fondo-acceso__patron {
+/* Un resplandor arcilla muy leve en una esquina, para que el panel no se vea plano. */
+.panel-acceso::after {
+  content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke-width='1.3'%3E%3Cg stroke='%233d56b2'%3E%3Crect x='20' y='26' width='38' height='22' rx='2'/%3E%3Crect x='112' y='112' width='38' height='22' rx='2'/%3E%3C/g%3E%3Cg stroke='%231e7f86'%3E%3Cpath d='M112 37l18-13 18 13-18 13z'/%3E%3Cpath d='M40 123l16-11 16 11-16 11z'/%3E%3C/g%3E%3Cg stroke='%232e7d5b'%3E%3Cellipse cx='39' cy='84' rx='16' ry='8'/%3E%3Cellipse cx='131' cy='163' rx='14' ry='7'/%3E%3C/g%3E%3Cg stroke='%238b93a1' stroke-dasharray='2 3'%3E%3Cpath d='M58 37h54M39 48v28M130 50v62M72 123h40M131 134v22'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 200px 200px;
-  opacity: 0.3;
+  background: radial-gradient(90% 70% at 0% 100%, rgba(217, 119, 87, 0.18), transparent 65%);
 }
+}
+
+/*
+ * Entrada del contenido de cada vista. Con relleno "backwards" la
+ * transformación deja de aplicarse al terminar: si quedara activa, el
+ * contenedor atraparía a los diálogos (position: fixed) dentro de la página.
+ */
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.entrar {
+  animation: entrar 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* Diálogos: el fondo se oscurece y el panel sube apenas. */
+@keyframes velo {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes emerger {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.velo {
+  animation: velo 0.18s ease-out both;
+}
+.emerger {
+  animation: emerger 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* Trazo que se dibuja solo: el DER de las vistas de acceso y de los estados vacíos. */
+@keyframes trazar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.trazar {
+  stroke-dasharray: 1;
+  animation: trazar 1.6s cubic-bezier(0.6, 0, 0.2, 1) both;
 }
 
 /*
@@ -98,8 +179,18 @@ body {
  * React Flow, que se desplaza y escala con el diagrama.
  */
 .lienzo-der {
-  background-color: var(--color-superficie);
+  background-color: #fdfcf8;
   font-family: var(--font-sans);
+}
+
+.lienzo-der .react-flow__edge-path {
+  stroke-linecap: round;
+}
+
+.lienzo-der .react-flow__selection {
+  background: rgba(174, 86, 48, 0.05);
+  border: 1px dashed var(--color-acento);
+  border-radius: 4px;
 }
 
 .lienzo-der .react-flow__node {
@@ -125,9 +216,9 @@ body {
   cursor: crosshair;
   opacity: 0;
   transition:
-    opacity 0.12s,
-    transform 0.12s,
-    background-color 0.12s;
+    opacity 0.14s,
+    transform 0.14s,
+    background-color 0.14s;
 }
 .lienzo-der .react-flow__node:hover .react-flow__handle.conector,
 .lienzo-der .react-flow__node.selected .react-flow__handle.conector {
@@ -135,6 +226,7 @@ body {
 }
 .lienzo-der .react-flow__handle.conector:hover {
   background: var(--color-acento);
+  transform: scale(1.15);
 }
 
 /*
@@ -176,5 +268,18 @@ body {
   }
 }
 .aparecer {
-  animation: aparecer 0.14s ease-out;
+  animation: aparecer 0.16s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  button:not(:disabled):active {
+    transform: none;
+  }
 }

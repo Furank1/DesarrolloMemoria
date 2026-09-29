@@ -80,16 +80,45 @@ function Enlace({ item }: { item: Item }) {
       to={item.a}
       end={item.exacto}
       className={({ isActive }) =>
-        `flex items-center gap-2.5 rounded-md px-2.5 py-2 font-medium transition ${
-          isActive ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
+        `group flex items-center gap-2.5 rounded-md border px-2.5 py-[7px] text-[13.5px] transition ${
+          isActive
+            ? "border-linea bg-superficie font-medium text-tinta shadow-hoja"
+            : "border-transparent text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"
         }`
       }
     >
-      <svg viewBox="0 0 24 24" className="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {item.icono}
-      </svg>
-      {item.texto}
+      {({ isActive }) => (
+        <>
+          <svg
+            viewBox="0 0 24 24"
+            className={`h-[17px] w-[17px] shrink-0 transition ${isActive ? "text-acento" : "text-tinta-3 group-hover:text-tinta-2"}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            {item.icono}
+          </svg>
+          {item.texto}
+        </>
+      )}
     </NavLink>
+  );
+}
+
+function Iniciales({ nombre }: { nombre: string }) {
+  const letras = nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+  return (
+    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-acento-suave font-serif text-[14px] text-acento">
+      {letras}
+    </span>
   );
 }
 
@@ -99,6 +128,7 @@ export function Shell() {
   const salir = useSesion((s) => s.salir);
   const navegar = useNavigate();
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
+  const rotulo = usuario.rol === "docente" ? "Docente" : "Estudiante";
 
   async function cerrarSesion() {
     await salir();
@@ -106,37 +136,48 @@ export function Shell() {
   }
 
   return (
-    <div className="grid min-h-full grid-cols-[236px_1fr]">
-      <aside className="sticky top-0 flex h-screen flex-col gap-1.5 border-r border-linea bg-superficie px-3.5 py-5">
-        <Marca className="px-2 pb-4" />
-        <div className="mx-2 mb-3.5 inline-flex items-center gap-2 self-start rounded-full bg-superficie-2 px-2.5 py-1.5 text-xs font-semibold text-tinta-2">
-          <span className="h-2 w-2 rounded-full bg-acento" aria-hidden="true" />
-          {usuario.nombre} · {usuario.rol === "docente" ? "Docente" : "Estudiante"}
-        </div>
-        <nav aria-label="Principal" className="flex flex-col gap-1.5">
+    <div className="grid min-h-full grid-cols-[248px_1fr] bg-fondo">
+      <aside className="sticky top-0 flex h-screen flex-col gap-1 border-r border-linea bg-fondo px-3.5 pb-4 pt-6">
+        <Marca className="px-2 pb-7" />
+        <nav aria-label="Principal" className="flex flex-col gap-1">
           {menu.map((item) => (
             <Enlace key={item.a} item={item} />
           ))}
         </nav>
         <div className="flex-1" />
-        <div className="px-2.5 pb-1 pt-3.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-tinta-3">Cuenta</div>
-        <nav aria-label="Cuenta" className="flex flex-col gap-1.5">
+        <div className="px-2.5 pb-1.5 pt-4 text-[12px] font-medium text-tinta-3">Cuenta</div>
+        <nav aria-label="Cuenta" className="flex flex-col gap-1">
           {menuCuenta.map((item) => (
             <Enlace key={item.a} item={item} />
           ))}
           <button
             type="button"
             onClick={() => void cerrarSesion()}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left font-medium text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
+            className="group flex items-center gap-2.5 rounded-md border border-transparent px-2.5 py-[7px] text-left text-[13.5px] text-tinta-2 transition hover:bg-superficie-2/80 hover:text-tinta"
           >
-            <svg viewBox="0 0 24 24" className="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-[17px] w-[17px] shrink-0 text-tinta-3 transition group-hover:text-tinta-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {I.salir}
             </svg>
             Cerrar sesión
           </button>
         </nav>
+        <div className="mt-3 flex items-center gap-2.5 border-t border-linea px-1.5 pt-4">
+          <Iniciales nombre={usuario.nombre} />
+          <div className="min-w-0 leading-tight">
+            {/* Se ve en dos líneas; los lectores de pantalla lo leen como una sola. */}
+            <span className="sr-only">
+              {usuario.nombre} · {rotulo}
+            </span>
+            <p aria-hidden="true" className="truncate text-[13px] font-medium text-tinta">
+              {usuario.nombre}
+            </p>
+            <p aria-hidden="true" className="text-[12px] text-tinta-3">
+              {rotulo}
+            </p>
+          </div>
+        </div>
       </aside>
-      <main className="min-w-0">
+      <main className="min-w-0 bg-superficie/60">
         <Outlet />
       </main>
     </div>
@@ -146,13 +187,13 @@ export function Shell() {
 /** Cabecera de página con título y acciones a la derecha. */
 export function Pagina({ titulo, bajada, acciones, children, ancho = "normal" }: { titulo: string; bajada?: React.ReactNode; acciones?: React.ReactNode; children?: React.ReactNode; ancho?: "normal" | "completo" }) {
   return (
-    <div className={`px-9 pb-12 pt-7 ${ancho === "normal" ? "max-w-[1240px]" : ""}`}>
-      <header className="mb-5 flex items-end justify-between gap-5">
-        <div>
-          <h1 className="text-[22px] font-semibold leading-tight tracking-tight">{titulo}</h1>
-          {bajada ? <p className="mt-1 text-tinta-2">{bajada}</p> : null}
+    <div className={`entrar px-12 pb-16 pt-11 ${ancho === "normal" ? "max-w-[1180px]" : ""}`}>
+      <header className="mb-8 flex items-end justify-between gap-6">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[34px] font-normal leading-[1.1] tracking-[-0.02em] text-tinta">{titulo}</h1>
+          {bajada ? <p className="mt-2 max-w-[640px] text-[15px] leading-relaxed text-tinta-2">{bajada}</p> : null}
         </div>
-        {acciones ? <div className="flex items-center gap-2.5">{acciones}</div> : null}
+        {acciones ? <div className="flex shrink-0 items-center gap-2.5">{acciones}</div> : null}
       </header>
       {children}
     </div>

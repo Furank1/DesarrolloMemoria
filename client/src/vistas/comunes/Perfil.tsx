@@ -8,8 +8,8 @@ import { erroresPorCampo } from "../../utilidades/validacion";
 
 function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="mb-5 max-w-[720px] rounded-lg border border-linea bg-superficie p-5">
-      <h2 className="mb-4 text-[15px] font-semibold">{titulo}</h2>
+    <section className="mb-6 max-w-[720px] rounded-lg border border-linea bg-superficie p-7 shadow-hoja">
+      <h2 className="mb-5 font-serif text-[20px] font-normal tracking-[-0.01em] text-tinta">{titulo}</h2>
       {children}
     </section>
   );
@@ -85,8 +85,8 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
           />
         ) : null}
         <div className="mb-4 flex items-center gap-2 text-[13px]">
-          <span className="text-[12.5px] font-semibold text-tinta-2">Rol</span>
-          <span className="rounded-full bg-acento-suave px-2.5 py-0.5 text-xs font-semibold text-acento">
+          <span className="text-[13px] font-medium text-tinta">Rol</span>
+          <span className="rounded-full bg-acento-suave px-2.5 py-[3px] text-[12px] font-medium text-acento">
             {usuario.rol === "docente" ? "Docente" : "Estudiante"}
           </span>
           <span className="text-tinta-3">Se define al crear la cuenta y no se puede cambiar.</span>
