@@ -3,6 +3,7 @@ import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { EsqueletoTabla } from "../../componentes/Esqueletos";
 import { MiniDER } from "../../componentes/Accesos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
@@ -36,7 +37,7 @@ export function GruposDocente() {
     >
       {error ? <Aviso>{error}</Aviso> : null}
       {grupos === null ? (
-        <p className="text-tinta-3">Cargando…</p>
+        <EsqueletoTabla columnas={5} />
       ) : grupos.length === 0 ? (
         <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
           <MiniDER className="mb-6" />
@@ -69,7 +70,7 @@ export function GruposDocente() {
                   <td className="max-w-[360px] truncate px-5 py-3.5 text-tinta-2">{g.descripcion || <span className="text-tinta-3">Sin descripción</span>}</td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.integrantes}</td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.ejercicios}</td>
-                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(g.creadoEn)}</td>
+                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(g.creadoEn)}</td>
                 </m.tr>
               ))}
             </tbody>

@@ -3,10 +3,12 @@ import { Popover } from "radix-ui";
 import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useShallow } from "zustand/shallow";
 import type { Observacion } from "@der/shared";
+import { AnimatePresence, m } from "motion/react";
 import { Pista } from "../componentes/Pista";
+import { RESORTE, transicion } from "../movimiento";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useDiagrama } from "./contexto";
-import { Icono } from "./Iconos";
+import { Icono, type NombreIcono } from "./Iconos";
 import type { AristaDER, NodoDER } from "./modelo";
 import type { EstadoGuardado } from "./useGuardado";
 
@@ -227,21 +229,42 @@ const TEXTO_GUARDADO: Record<EstadoGuardado, string> = {
   error: "No se pudo guardar · Reintentar",
 };
 
-/** HU-09. El guardado es automático; el indicador permite forzarlo o reintentar. */
+/**
+ * HU-09. El guardado es automático; el indicador permite forzarlo o reintentar.
+ * El ícono cambia con una transición: nube (pendiente), giro (guardando),
+ * check que aparece con un pequeño resorte (guardado) o aviso (error).
+ */
 function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
-  const color = estado === "error" ? "text-error hover:bg-error-suave" : "text-tinta-3 hover:bg-superficie-2 hover:text-tinta";
+  const color = estado === "error" ? "text-error hover:bg-error-suave" : estado === "guardado" ? "text-tinta-3" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta";
+  const icono: NombreIcono = estado === "error" ? "aviso" : estado === "guardado" ? "check" : estado === "guardando" ? "girando" : "nube";
   return (
-    <button
-      type="button"
-      onClick={onGuardar}
-      disabled={estado === "guardado" || estado === "guardando"}
-      title={estado === "guardado" ? "Tus cambios se guardan solos" : "Guardar ahora (Ctrl+S)"}
-      aria-live="polite"
-      className={`mr-1 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12px] transition disabled:cursor-default disabled:hover:bg-transparent ${color}`}
-    >
-      <Icono nombre={estado === "error" ? "aviso" : estado === "guardado" ? "check" : "nube"} className="h-3.5 w-3.5" />
-      {TEXTO_GUARDADO[estado]}
-    </button>
+    <Pista texto={estado === "guardado" ? "Tus cambios se guardan solos" : "Guardar ahora"} atajo={estado === "guardado" ? undefined : "Ctrl+S"}>
+      <button
+        type="button"
+        onClick={onGuardar}
+        disabled={estado === "guardado" || estado === "guardando"}
+        aria-live="polite"
+        className={`mr-1 inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-md px-2 text-[12px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <m.span
+            key={icono}
+            initial={{ scale: 0.4, opacity: 0, rotate: estado === "guardado" ? -30 : 0 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            exit={{ scale: 0.4, opacity: 0 }}
+            transition={RESORTE.firme}
+            className="grid place-items-center"
+          >
+            <Icono nombre={icono} className={`h-3.5 w-3.5 ${estado === "guardando" ? "animate-spin" : ""} ${estado === "guardado" ? "text-ok" : ""}`} />
+          </m.span>
+        </AnimatePresence>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <m.span key={estado} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={transicion("rapida")}>
+            {TEXTO_GUARDADO[estado]}
+          </m.span>
+        </AnimatePresence>
+      </button>
+    </Pista>
   );
 }
 

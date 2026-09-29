@@ -1,6 +1,7 @@
 import { CambioContrasenaEntrada, PerfilEntrada, type UsuarioPublico } from "@der/shared";
 import { useState, type ReactNode } from "react";
 import { api, ErrorDeApi } from "../../api/cliente";
+import { avisar } from "../../componentes/Avisos";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { SelectorTema } from "../../componentes/SelectorTema";
 import { Pagina } from "../../componentes/Shell";
@@ -36,7 +37,6 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
   const [valores, setValores] = useState({ nombre: usuario.nombre, correo: usuario.correo, contrasenaActual: "" });
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
-  const [exito, setExito] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   const cambiaCorreo = valores.correo.trim().toLowerCase() !== usuario.correo;
@@ -44,7 +44,6 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
 
   function editar(campo: keyof typeof valores, valor: string) {
     setValores({ ...valores, [campo]: valor });
-    setExito(false);
   }
 
   async function enviar(e: React.FormEvent) {
@@ -61,7 +60,7 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
       const r = await api<{ usuario: UsuarioPublico }>("/perfil", { metodo: "PATCH", cuerpo: parseo.data });
       actualizarUsuario(r.usuario);
       setValores({ nombre: r.usuario.nombre, correo: r.usuario.correo, contrasenaActual: "" });
-      setExito(true);
+      avisar.exito("Datos actualizados.");
     } catch (err) {
       if (err instanceof ErrorDeApi && Object.keys(err.campos).length) setErrores(err.campos);
       else setErrorGeneral(err instanceof ErrorDeApi ? err.message : "No se pudieron guardar los cambios. Revisa tu conexión.");
@@ -72,7 +71,6 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
 
   return (
     <Tarjeta titulo="Datos de la cuenta">
-      {exito ? <Aviso tipo="ok">Datos actualizados.</Aviso> : null}
       {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
       <form onSubmit={(e) => void enviar(e)} noValidate>
         <Campo etiqueta="Nombre completo" name="nombre" autoComplete="name" value={valores.nombre} onChange={(e) => editar("nombre", e.target.value)} error={errores.nombre} />
@@ -110,12 +108,10 @@ function CambioContrasena() {
   const [valores, setValores] = useState(contrasenasVacias);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
-  const [exito, setExito] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   function editar(campo: keyof typeof valores, valor: string) {
     setValores({ ...valores, [campo]: valor });
-    setExito(false);
   }
 
   async function enviar(e: React.FormEvent) {
@@ -130,7 +126,7 @@ function CambioContrasena() {
     try {
       await api<void>("/perfil/contrasena", { metodo: "PUT", cuerpo: parseo.data });
       setValores(contrasenasVacias);
-      setExito(true);
+      avisar.exito("Contraseña actualizada.");
     } catch (err) {
       if (err instanceof ErrorDeApi && Object.keys(err.campos).length) setErrores(err.campos);
       else setErrorGeneral(err instanceof ErrorDeApi ? err.message : "No se pudo cambiar la contraseña. Revisa tu conexión.");
@@ -141,7 +137,6 @@ function CambioContrasena() {
 
   return (
     <Tarjeta titulo="Cambiar contraseña">
-      {exito ? <Aviso tipo="ok">Contraseña actualizada.</Aviso> : null}
       {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
       <form onSubmit={(e) => void enviar(e)} noValidate>
         <Campo etiqueta="Contraseña actual" name="actual" type="password" autoComplete="current-password" value={valores.actual} onChange={(e) => editar("actual", e.target.value)} error={errores.actual} />

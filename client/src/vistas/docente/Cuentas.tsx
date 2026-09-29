@@ -2,6 +2,8 @@ import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacio
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../api/cliente";
+import { FilasEsqueleto } from "../../componentes/Esqueletos";
+import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -51,12 +53,17 @@ export function CuentasDocente() {
     );
   }, [cuentas, busqueda, filtro]);
 
+  /** Activar o desactivar: la fila cambia al instante; luego se recargan los grupos, que el servidor ajusta. */
   async function cambiarEstado(cuenta: CuentaEstudiante, estado: EstadoCuenta) {
+    const fijar = (e: EstadoCuenta) => setCuentas((lista) => lista?.map((c) => (c.id === cuenta.id ? { ...c, estado: e } : c)) ?? lista);
+    setAviso(null);
+    fijar(estado);
     try {
       await api(`/cuentas/${cuenta.id}/estado`, { metodo: "PATCH", cuerpo: { estado } });
-      setAviso({ tipo: "ok", texto: estado === "activa" ? `Se reactivó la cuenta de ${cuenta.nombre}.` : `Se desactivó la cuenta de ${cuenta.nombre}.` });
-      await cargar();
+      avisar.exito(estado === "activa" ? `Se reactivó la cuenta de ${cuenta.nombre}.` : `Se desactivó la cuenta de ${cuenta.nombre}.`);
+      void cargar();
     } catch (err) {
+      fijar(cuenta.estado);
       setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo cambiar el estado de la cuenta.") });
     }
   }
@@ -105,7 +112,7 @@ export function CuentasDocente() {
           </thead>
           <tbody>
             {cuentas === null ? (
-              <FilaMensaje>Cargando…</FilaMensaje>
+              <FilasEsqueleto columnas={6} />
             ) : cuentas.length === 0 ? (
               <FilaMensaje>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
             ) : visibles.length === 0 ? (
@@ -138,7 +145,7 @@ export function CuentasDocente() {
                       </>
                     )}
                   </td>
-                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
+                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       {c.estado === "activa" ? (
@@ -211,7 +218,7 @@ export function CuentasDocente() {
           onCerrar={cerrarEliminar}
           onEliminada={async () => {
             setAEliminar(null);
-            setAviso({ tipo: "ok", texto: `Se eliminó la cuenta de ${aEliminar.nombre}.` });
+            avisar.exito(`Se eliminó la cuenta de ${aEliminar.nombre}.`);
             await cargar();
           }}
         />

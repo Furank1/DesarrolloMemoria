@@ -42,6 +42,35 @@ export function EsqueletoTabla({ filas = 4, columnas = 4, texto = "Cargando…" 
   );
 }
 
+/** Filas de esqueleto dentro de una tabla ya dibujada (su encabezado es el real). */
+export function FilasEsqueleto({ columnas, filas = 4, texto = "Cargando…" }: { columnas: number; filas?: number; texto?: string }) {
+  return (
+    <>
+      {Array.from({ length: filas }, (_, f) => (
+        <tr key={f} className="border-t border-linea" style={{ opacity: 1 - f * 0.16 }}>
+          {Array.from({ length: columnas }, (_, c) => (
+            <td key={c} className="px-5 py-[17px]">
+              {f === 0 && c === 0 ? <Anuncio>{texto}</Anuncio> : null}
+              {c === columnas - 1 ? <Hueso className="ml-auto h-8 w-24" /> : <Hueso className="h-3.5" style={{ width: c === 0 ? 140 + ((f * 37) % 80) : 48 + ((f + c) * 19) % 40 }} />}
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
+  );
+}
+
+/** Página que se está abriendo: título, bajada y una tabla. */
+export function EsqueletoPagina({ texto }: { texto: string }) {
+  return (
+    <div className="max-w-[1180px] px-12 pb-16 pt-11">
+      <Hueso className="h-9 w-72" />
+      <Hueso className="mb-8 mt-3 h-4 w-[420px]" />
+      <EsqueletoTabla texto={texto} filas={3} />
+    </div>
+  );
+}
+
 /**
  * Editor que se está abriendo. Muestra ya el título si se conoce (llega desde
  * la lista), con el mismo nombre de transición, para que la transición de

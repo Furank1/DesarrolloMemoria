@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { Avisos } from "./componentes/Avisos";
+import { Marca } from "./componentes/Marca";
 import { Proveedores } from "./componentes/Proveedores";
 import { RutaProtegida, RutaPublica } from "./componentes/RutaProtegida";
 import { Shell } from "./componentes/Shell";
@@ -25,6 +27,7 @@ export function App() {
   return (
     <Proveedores>
       <Rutas />
+      <Avisos />
     </Proveedores>
   );
 }
@@ -37,7 +40,15 @@ function Rutas() {
   }, [restaurar]);
 
   if (cargando) {
-    return <div className="grid h-full place-items-center text-tinta-3">Cargando…</div>;
+    // Mientras se recupera la sesión: la marca, apenas latiendo.
+    return (
+      <div className="grid h-full place-items-center">
+        <Marca className="animate-pulse opacity-80" />
+        <span role="status" className="sr-only">
+          Cargando…
+        </span>
+      </div>
+    );
   }
 
   return (

@@ -3,6 +3,8 @@ import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { EsqueletoTabla } from "../../componentes/Esqueletos";
+import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { MiniDER } from "../../componentes/Accesos";
 import { AreaTexto, Aviso, Boton, Campo, clasesBoton } from "../../componentes/Formulario";
@@ -36,6 +38,7 @@ export function PracticaLibre() {
     setAEliminar(null);
     try {
       await api<void>(`/diagramas/${d.id}`, { metodo: "DELETE" });
+      avisar.exito(`Se eliminó «${d.titulo}».`);
       await cargar();
     } catch (err) {
       setError(mensajeDe(err, "No se pudo eliminar el diagrama."));
@@ -54,7 +57,7 @@ export function PracticaLibre() {
       {error ? <Aviso>{error}</Aviso> : null}
 
       {diagramas === null ? (
-        <p className="text-tinta-3">Cargando…</p>
+        <EsqueletoTabla columnas={3} />
       ) : diagramas.length === 0 ? (
         <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
           <MiniDER className="mb-6" />
@@ -93,7 +96,7 @@ export function PracticaLibre() {
                     </Link>
                   </td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{d.elementos}</td>
-                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(d.actualizadoEn)}</td>
+                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(d.actualizadoEn)}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       <Link

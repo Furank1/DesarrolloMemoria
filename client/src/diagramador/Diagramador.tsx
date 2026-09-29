@@ -16,6 +16,7 @@ import {
   type OnBeforeDelete,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { avisar } from "../componentes/Avisos";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
@@ -301,6 +302,32 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
     }
   }, [almacen, ordenando, rf]);
 
+  /**
+   * Tras eliminar, un aviso lo confirma y ofrece deshacer. Solo deshace si la
+   * eliminación sigue siendo el último paso (si después se hizo otra cosa, el
+   * botón ya no aplica y se ignora).
+   */
+  const alEliminar = useCallback(
+    ({ nodes, edges }: { nodes: NodoDER[]; edges: AristaDER[] }) => {
+      const paso = almacen.getState().pasado.length;
+      const texto =
+        nodes.length === 1
+          ? `Se eliminó «${nodes[0]!.data.nombre}».`
+          : nodes.length > 1
+            ? `Se eliminaron ${nodes.length} elementos.`
+            : edges.length === 1
+              ? "Se eliminó una conexión."
+              : `Se eliminaron ${edges.length} conexiones.`;
+      avisar.conAccion(texto, {
+        etiqueta: "Deshacer",
+        alElegir: () => {
+          if (almacen.getState().pasado.length === paso) almacen.getState().deshacer();
+        },
+      });
+    },
+    [almacen],
+  );
+
   /** HU-07. Pide confirmación solo cuando se pierde más de lo seleccionado. */
   const antesDeEliminar: OnBeforeDelete<NodoDER, AristaDER> = useCallback(({ nodes, edges }) => {
     const mensaje = confirmacionEliminar(nodes, edges);
@@ -338,6 +365,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio }: PropsMarco) {
               onConnect={alConectar}
               onConnectEnd={alTerminarConexion}
               onBeforeDelete={antesDeEliminar}
+              onDelete={alEliminar}
               isValidConnection={esConexionValida}
               onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
               onDoubleClick={(e) => {

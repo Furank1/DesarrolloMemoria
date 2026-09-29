@@ -3,6 +3,8 @@ import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { EsqueletoPagina } from "../../componentes/Esqueletos";
+import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -55,18 +57,22 @@ export function GrupoDetalle() {
     try {
       const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id } });
       setGrupo(r.grupo);
-      setAviso({ tipo: "ok", texto: `${c.nombre} se agregó al grupo.` });
+      avisar.exito(`${c.nombre} se agregó al grupo.`);
     } catch (err) {
       setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo agregar al estudiante.") });
     }
   }
 
+  /** Quitar a un integrante: la fila sale al instante y vuelve si el servidor falla. */
   async function quitar(usuarioId: number, nombre: string) {
+    const previo = grupo;
+    setGrupo((g) => (g ? { ...g, integrantes: g.integrantes.filter((i) => i.id !== usuarioId) } : g));
     try {
       const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes/${usuarioId}`, { metodo: "DELETE" });
       setGrupo(r.grupo);
-      setAviso({ tipo: "ok", texto: `${nombre} salió del grupo. Sus soluciones y retroalimentaciones se conservan.` });
+      avisar.exito(`${nombre} salió del grupo. Sus soluciones y retroalimentaciones se conservan.`);
     } catch (err) {
+      setGrupo(previo);
       setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo quitar al estudiante.") });
     }
   }
@@ -74,6 +80,7 @@ export function GrupoDetalle() {
   async function eliminar() {
     try {
       await api<void>(`/grupos/${id}`, { metodo: "DELETE" });
+      avisar.exito(`Se eliminó el grupo «${grupo?.nombre ?? ""}».`);
       navegar("/docente/grupos");
     } catch (err) {
       setEliminando(false);
@@ -94,7 +101,7 @@ export function GrupoDetalle() {
       </Pagina>
     );
   }
-  if (!grupo) return <div className="grid h-full place-items-center text-tinta-3">Abriendo el grupo…</div>;
+  if (!grupo) return <EsqueletoPagina texto="Abriendo el grupo…" />;
 
   return (
     <Pagina
@@ -181,7 +188,7 @@ export function GrupoDetalle() {
                   <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                     <td className="px-5 py-3.5 font-medium">{i.nombre}</td>
                     <td className="px-5 py-3.5 text-tinta-2">{i.correo}</td>
-                    <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
                     <td className="px-5 py-3.5 text-right">
                       <Boton variante="peligroSilencioso" onClick={() => void quitar(i.id, i.nombre)} aria-label={`Quitar a ${i.nombre}`}>
                         Quitar

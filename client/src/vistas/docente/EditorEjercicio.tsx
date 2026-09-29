@@ -2,6 +2,7 @@ import { ETIQUETA_DIFICULTAD, requisitosPublicacion, type Diagrama, type Dificul
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { avisar } from "../../componentes/Avisos";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
@@ -110,7 +111,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
     try {
       const r = await api<{ ejercicio: Ejercicio }>(`/ejercicios/${ejercicio.id}/estado`, { metodo: "PATCH", cuerpo: { estado: nuevo } });
       setEstado(r.ejercicio.estado);
-      setAviso({ tipo: "ok", texto: nuevo === "publicado" ? "El ejercicio quedó publicado y visible para los estudiantes." : "El ejercicio volvió a borrador." });
+      avisar.exito(nuevo === "publicado" ? "El ejercicio quedó publicado y visible para los estudiantes." : "El ejercicio volvió a borrador.");
     } catch (err) {
       const faltas = err instanceof ErrorDeApi ? Object.values(err.campos) : [];
       setAviso({ tipo: "error", texto: [mensajeDe(err, "No se pudo cambiar el estado."), ...faltas].join(" ") });

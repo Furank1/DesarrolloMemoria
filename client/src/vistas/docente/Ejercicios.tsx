@@ -11,6 +11,8 @@ import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { FilasEsqueleto } from "../../componentes/Esqueletos";
+import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
@@ -57,12 +59,16 @@ export function EjerciciosDocente() {
     );
   }, [ejercicios, busqueda, dificultad, estado]);
 
+  /** Publicar o despublicar: la fila cambia al instante y vuelve atrás si el servidor lo rechaza. */
   async function cambiarEstado(e: EjercicioResumen, nuevo: EstadoEjercicio) {
+    const fijar = (estado: EstadoEjercicio) => setEjercicios((lista) => lista?.map((x) => (x.id === e.id ? { ...x, estado } : x)) ?? lista);
+    setAviso(null);
+    fijar(nuevo);
     try {
       await api(`/ejercicios/${e.id}/estado`, { metodo: "PATCH", cuerpo: { estado: nuevo } });
-      setAviso({ tipo: "ok", texto: nuevo === "publicado" ? `«${e.titulo}» quedó publicado.` : `«${e.titulo}» volvió a borrador.` });
-      await cargar();
+      avisar.exito(nuevo === "publicado" ? `«${e.titulo}» quedó publicado.` : `«${e.titulo}» volvió a borrador.`);
     } catch (err) {
+      fijar(e.estado);
       // Si falta algo para publicar, se dice qué.
       const faltas = err instanceof ErrorDeApi ? Object.values(err.campos) : [];
       setAviso({ tipo: "error", texto: [mensajeDe(err, "No se pudo cambiar el estado del ejercicio."), ...faltas].join(" ") });
@@ -123,7 +129,7 @@ export function EjerciciosDocente() {
           </thead>
           <tbody>
             {ejercicios === null ? (
-              <FilaMensaje>Cargando…</FilaMensaje>
+              <FilasEsqueleto columnas={7} />
             ) : ejercicios.length === 0 ? (
               <FilaMensaje>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
             ) : visibles.length === 0 ? (
@@ -147,7 +153,7 @@ export function EjerciciosDocente() {
                   </td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.grupos}</td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.soluciones}</td>
-                  <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
+                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex justify-end gap-1.5">
                       {e.estado === "borrador" ? (
@@ -178,7 +184,7 @@ export function EjerciciosDocente() {
           onCerrar={cerrarEliminar}
           onEliminado={async () => {
             setAEliminar(null);
-            setAviso({ tipo: "ok", texto: `Se eliminó «${aEliminar.titulo}».` });
+            avisar.exito(`Se eliminó «${aEliminar.titulo}».`);
             await cargar();
           }}
         />
