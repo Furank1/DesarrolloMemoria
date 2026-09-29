@@ -29,6 +29,16 @@ export const transicion = (duracion: keyof typeof DURACION = "normal", retraso =
   delay: retraso,
 });
 
+/**
+ * Fila de una lista: entra con un leve escalonado y, si cambia de lugar (al
+ * filtrar, crear o eliminar), se desliza a su nueva posición.
+ */
+export const filaAnimada = (indice: number) => ({
+  initial: { opacity: 0, y: 4 },
+  animate: { opacity: 1, y: 0 },
+  transition: { ...transicion("normal", Math.min(indice, 12) * 0.025), layout: RESORTE.suave },
+});
+
 /** Entrada estándar de un bloque: aparece y sube 6 px. */
 export const ENTRADA = {
   initial: { opacity: 0, y: 6 },

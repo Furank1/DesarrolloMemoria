@@ -1,12 +1,14 @@
 import { ETIQUETA_DIFICULTAD, requisitosPublicacion, type Diagrama, type Dificultad, type Ejercicio, type EstadoEjercicio } from "@der/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { Icono } from "../../diagramador/Iconos";
 import { useGuardado } from "../../diagramador/useGuardado";
+import { nombreTransicionTitulo } from "../../utilidades/transiciones";
 
 /** Lo que se guarda de un ejercicio mientras se edita. */
 interface Borrador {
@@ -19,6 +21,7 @@ interface Borrador {
 /** HU-11. Editor de un ejercicio: minimundo, dificultad y diagrama de referencia, con guardado automático. */
 export function EditorEjercicio() {
   const { id } = useParams();
+  const ubicacion = useLocation();
   const [ejercicio, setEjercicio] = useState<Ejercicio | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +43,10 @@ export function EditorEjercicio() {
       </div>
     );
   }
-  if (!ejercicio) return <div className="grid h-full place-items-center text-tinta-3">Abriendo el ejercicio…</div>;
+  if (!ejercicio) {
+    const titulo = (ubicacion.state as { titulo?: string } | null)?.titulo;
+    return <EsqueletoEditor migas="Ejercicios" titulo={titulo} nombreTransicion={nombreTransicionTitulo("ejercicio", id ?? "")} texto="Abriendo el ejercicio…" />;
+  }
   return <Editor key={ejercicio.id} ejercicio={ejercicio} />;
 }
 
@@ -126,6 +132,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
           <div className="flex items-center gap-3">
             <input
               aria-label="Título del ejercicio"
+              style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", ejercicio.id) }}
               value={titulo}
               maxLength={120}
               onChange={(e) => {

@@ -1,8 +1,9 @@
 import { FileText, House, KeyRound, LogOut, Shapes, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { m } from "motion/react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
-import { RESORTE } from "../movimiento";
+import { ENTRADA, RESORTE, transicion } from "../movimiento";
+import { hayTransicionEnCurso } from "../utilidades/transiciones";
 import { Marca } from "./Marca";
 import { SelectorTema } from "./SelectorTema";
 
@@ -83,6 +84,7 @@ export function Shell() {
   const usuario = useSesion((s) => s.usuario)!;
   const salir = useSesion((s) => s.salir);
   const navegar = useNavigate();
+  const ubicacion = useLocation();
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
   const rotulo = usuario.rol === "docente" ? "Docente" : "Estudiante";
 
@@ -133,7 +135,16 @@ export function Shell() {
         <SelectorTema className="mx-1.5 mt-3" />
       </aside>
       <main className="min-w-0 bg-superficie/60">
-        <Outlet />
+        {/* Cada vista entra con un fundido breve; si llega por una transición de vista, esa ya la anima. */}
+        <m.div
+          key={ubicacion.pathname}
+          initial={hayTransicionEnCurso() ? false : ENTRADA.initial}
+          animate={ENTRADA.animate}
+          transition={transicion("normal")}
+          className="min-h-full"
+        >
+          <Outlet />
+        </m.div>
       </main>
     </div>
   );
@@ -142,7 +153,7 @@ export function Shell() {
 /** Cabecera de página con título y acciones a la derecha. */
 export function Pagina({ titulo, bajada, acciones, children, ancho = "normal" }: { titulo: string; bajada?: React.ReactNode; acciones?: React.ReactNode; children?: React.ReactNode; ancho?: "normal" | "completo" }) {
   return (
-    <div className={`entrar px-12 pb-16 pt-11 ${ancho === "normal" ? "max-w-[1180px]" : ""}`}>
+    <div className={`px-12 pb-16 pt-11 ${ancho === "normal" ? "max-w-[1180px]" : ""}`}>
       <header className="mb-8 flex items-end justify-between gap-6">
         <div className="min-w-0">
           <h1 className="font-serif text-[34px] font-normal leading-[1.1] tracking-[-0.02em] text-tinta">{titulo}</h1>

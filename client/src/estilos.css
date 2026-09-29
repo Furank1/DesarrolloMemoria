@@ -303,6 +303,21 @@ button:not(:disabled):active {
   animation: flotar-salida var(--dur-rapida) ease-in forwards;
 }
 
+/* Esqueletos de carga: un brillo suave que recorre el bloque. */
+@keyframes brillo {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.hueso {
+  background: linear-gradient(90deg, var(--color-superficie-2) 25%, var(--color-superficie-3) 50%, var(--color-superficie-2) 75%);
+  background-size: 200% 100%;
+  animation: brillo 1.6s ease-in-out infinite;
+}
+
 /* Trazo que se dibuja solo: el DER de las vistas de acceso y de los estados vacíos. */
 @keyframes trazar {
   from {

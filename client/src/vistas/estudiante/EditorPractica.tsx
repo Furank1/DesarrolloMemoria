@@ -1,10 +1,12 @@
 import type { Diagrama, DiagramaGuardado } from "@der/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Aviso } from "../../componentes/Formulario";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { useGuardado } from "../../diagramador/useGuardado";
+import { nombreTransicionTitulo } from "../../utilidades/transiciones";
 
 /** Lo que se guarda de un diagrama de práctica libre. */
 interface Practica {
@@ -16,6 +18,7 @@ interface Practica {
 /** HU-09 y HU-10. Un diagrama de práctica libre, con su enunciado y guardado automático. */
 export function EditorPractica() {
   const { id } = useParams();
+  const ubicacion = useLocation();
   const [diagrama, setDiagrama] = useState<DiagramaGuardado | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +40,10 @@ export function EditorPractica() {
       </div>
     );
   }
-  if (!diagrama) return <div className="grid h-full place-items-center text-tinta-3">Abriendo el diagrama…</div>;
+  if (!diagrama) {
+    const titulo = (ubicacion.state as { titulo?: string } | null)?.titulo;
+    return <EsqueletoEditor migas="Práctica libre" titulo={titulo} nombreTransicion={nombreTransicionTitulo("diagrama", id ?? "")} texto="Abriendo el diagrama…" />;
+  }
   // La clave reinicia el editor si se navega a otro diagrama sin salir de la vista.
   return <Editor key={diagrama.id} diagrama={diagrama} />;
 }
@@ -80,6 +86,7 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
           </nav>
           <input
             aria-label="Título del diagrama"
+            style={{ viewTransitionName: nombreTransicionTitulo("diagrama", diagrama.id) }}
             value={titulo}
             maxLength={120}
             onChange={(e) => {

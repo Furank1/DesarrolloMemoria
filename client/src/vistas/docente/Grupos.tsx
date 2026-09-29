@@ -1,4 +1,5 @@
 import { GrupoEntrada, type GrupoResumen } from "@der/shared";
+import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
@@ -6,6 +7,7 @@ import { MiniDER } from "../../componentes/Accesos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { AreaTexto, Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { erroresPorCampo } from "../../utilidades/validacion";
 
@@ -45,7 +47,7 @@ export function GruposDocente() {
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
           <table className="w-full border-collapse text-left text-[13.5px]">
             <thead className="text-[12px] text-tinta-3">
               <tr>
@@ -57,8 +59,8 @@ export function GruposDocente() {
               </tr>
             </thead>
             <tbody>
-              {grupos.map((g) => (
-                <tr key={g.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+              {grupos.map((g, i) => (
+                <m.tr key={g.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                   <td className="px-5 py-3.5 font-medium">
                     <Link to={`/docente/grupos/${g.id}`} className="hover:text-acento hover:underline">
                       {g.nombre}
@@ -68,7 +70,7 @@ export function GruposDocente() {
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.integrantes}</td>
                   <td className="px-5 py-3.5 tabular-nums text-tinta-2">{g.ejercicios}</td>
                   <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(g.creadoEn)}</td>
-                </tr>
+                </m.tr>
               ))}
             </tbody>
           </table>

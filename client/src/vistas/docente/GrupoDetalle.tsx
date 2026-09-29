@@ -1,10 +1,12 @@
 import type { CuentaEstudiante, GrupoDetalle as Grupo } from "@der/shared";
+import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 import { DialogoGrupo } from "./Grupos";
@@ -155,7 +157,7 @@ export function GrupoDetalle() {
           ) : null}
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
           <table className="w-full border-collapse text-left text-[13.5px]">
             <thead className="text-[12px] text-tinta-3">
               <tr>
@@ -175,8 +177,8 @@ export function GrupoDetalle() {
                   </td>
                 </tr>
               ) : (
-                grupo.integrantes.map((i) => (
-                  <tr key={i.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+                grupo.integrantes.map((i, n) => (
+                  <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                     <td className="px-5 py-3.5 font-medium">{i.nombre}</td>
                     <td className="px-5 py-3.5 text-tinta-2">{i.correo}</td>
                     <td className="px-5 py-3.5 text-tinta-2">{formatearFecha(i.agregadoEn)}</td>
@@ -185,7 +187,7 @@ export function GrupoDetalle() {
                         Quitar
                       </Boton>
                     </td>
-                  </tr>
+                  </m.tr>
                 ))
               )}
             </tbody>

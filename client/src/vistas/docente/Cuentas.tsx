@@ -1,9 +1,11 @@
 import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacion } from "@der/shared";
+import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 
 type Filtro = "todas" | EstadoCuenta;
@@ -87,7 +89,7 @@ export function CuentasDocente() {
         {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
         <table className="w-full border-collapse text-left text-[13.5px]">
           <thead className="text-[12px] text-tinta-3">
             <tr>
@@ -109,8 +111,8 @@ export function CuentasDocente() {
             ) : visibles.length === 0 ? (
               <FilaMensaje>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
             ) : (
-              visibles.map((c) => (
-                <tr key={c.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+              visibles.map((c, i) => (
+                <m.tr key={c.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                   <td className="px-5 py-3.5 font-medium">{c.nombre}</td>
                   <td className="px-5 py-3.5 text-tinta-2">{c.correo}</td>
                   <td className="px-5 py-3.5">
@@ -153,7 +155,7 @@ export function CuentasDocente() {
                       </Boton>
                     </div>
                   </td>
-                </tr>
+                </m.tr>
               ))
             )}
           </tbody>

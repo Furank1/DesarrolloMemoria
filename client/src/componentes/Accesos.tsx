@@ -1,5 +1,7 @@
 import { ArrowRight } from "lucide-react";
+import { m } from "motion/react";
 import { Link } from "react-router-dom";
+import { RESORTE, transicion } from "../movimiento";
 
 export type FiguraChen = "entidad" | "relacion" | "atributo";
 
@@ -46,21 +48,28 @@ export function Accesos({ accesos }: { accesos: Acceso[] }) {
   return (
     <div className={`grid gap-4 ${accesos.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
       {accesos.map((x, i) => (
-        <Link
+        <m.div
           key={x.a}
-          to={x.a}
-          style={{ animationDelay: `${60 + i * 50}ms` }}
-          className="entrar group flex min-h-[188px] flex-col rounded-lg border border-linea bg-superficie p-6 shadow-hoja transition duration-200 hover:-translate-y-0.5 hover:border-linea-2 hover:shadow-suave"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={transicion("lenta", 0.05 + i * 0.06)}
+          whileHover={{ y: -3, transition: RESORTE.firme }}
+          className="flex"
         >
-          <GlifoChen figura={x.figura} />
-          <h2 className="mt-5 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{x.titulo}</h2>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-tinta-2">{x.descripcion}</p>
-          <div className="flex-1" />
-          <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-tinta-3 transition group-hover:text-acento">
-            Abrir
-            <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-          </span>
-        </Link>
+          <Link
+            to={x.a}
+            className="group flex min-h-[188px] w-full flex-col rounded-lg border border-linea bg-superficie p-6 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+          >
+            <GlifoChen figura={x.figura} className="transition-transform duration-300 group-hover:scale-110" />
+            <h2 className="mt-5 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{x.titulo}</h2>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-tinta-2">{x.descripcion}</p>
+            <div className="flex-1" />
+            <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-tinta-3 transition group-hover:text-acento">
+              Abrir
+              <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+            </span>
+          </Link>
+        </m.div>
       ))}
     </div>
   );

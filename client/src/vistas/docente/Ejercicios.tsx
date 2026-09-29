@@ -7,6 +7,7 @@ import {
   type EstadoEjercicio,
   type ImpactoEjercicio,
 } from "@der/shared";
+import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
@@ -14,7 +15,9 @@ import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
+import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 import { plural } from "../../utilidades/texto";
 
 type FiltroDificultad = "todas" | Dificultad | "sin";
@@ -29,6 +32,7 @@ export function EjerciciosDocente() {
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [creando, setCreando] = useState(false);
   const [aEliminar, setAEliminar] = useState<EjercicioResumen | null>(null);
+  const abrirConTransicion = useNavegarConTransicion();
 
   const cargar = useCallback(async () => {
     try {
@@ -102,7 +106,7 @@ export function EjerciciosDocente() {
         {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
         <table className="w-full border-collapse text-left text-[13.5px]">
           <thead className="text-[12px] text-tinta-3">
             <tr>
@@ -125,10 +129,15 @@ export function EjerciciosDocente() {
             ) : visibles.length === 0 ? (
               <FilaMensaje>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
             ) : (
-              visibles.map((e) => (
-                <tr key={e.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+              visibles.map((e, i) => (
+                <m.tr key={e.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                   <td className="px-5 py-3.5 font-medium">
-                    <Link to={`/docente/ejercicios/${e.id}`} className="hover:text-acento hover:underline">
+                    <Link
+                      to={`/docente/ejercicios/${e.id}`}
+                      onClick={(ev) => abrirConTransicion(ev, `/docente/ejercicios/${e.id}`, { state: { titulo: e.titulo } })}
+                      style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
+                      className="hover:text-acento hover:underline"
+                    >
                       {e.titulo}
                     </Link>
                   </td>
@@ -155,7 +164,7 @@ export function EjerciciosDocente() {
                       </Boton>
                     </div>
                   </td>
-                </tr>
+                </m.tr>
               ))
             )}
           </tbody>
@@ -204,7 +213,7 @@ function DialogoCrear({ onCerrar }: { onCerrar: () => void }) {
     setEnviando(true);
     try {
       const { ejercicio } = await api<{ ejercicio: Ejercicio }>("/ejercicios", { metodo: "POST", cuerpo: { titulo: t.data } });
-      navegar(`/docente/ejercicios/${ejercicio.id}`);
+      navegar(`/docente/ejercicios/${ejercicio.id}`, { state: { titulo: ejercicio.titulo } });
     } catch (err) {
       setError(mensajeDe(err, "No se pudo crear el ejercicio."));
       setEnviando(false);

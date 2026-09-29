@@ -1,4 +1,5 @@
 import { TituloDiagrama, type DiagramaGuardado, type DiagramaResumen } from "@der/shared";
+import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
@@ -6,7 +7,9 @@ import { Dialogo } from "../../componentes/Dialogo";
 import { MiniDER } from "../../componentes/Accesos";
 import { AreaTexto, Aviso, Boton, Campo, clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
+import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 
 /** HU-10. Diagramas propios, sin ejercicio y sin retroalimentación automática. */
 export function PracticaLibre() {
@@ -14,6 +17,7 @@ export function PracticaLibre() {
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [aEliminar, setAEliminar] = useState<DiagramaResumen | null>(null);
+  const abrirConTransicion = useNavegarConTransicion();
 
   const cargar = useCallback(async () => {
     try {
@@ -63,7 +67,7 @@ export function PracticaLibre() {
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
           <table className="w-full border-collapse text-left text-[13.5px]">
             <thead className="text-[12px] text-tinta-3">
               <tr>
@@ -76,10 +80,15 @@ export function PracticaLibre() {
               </tr>
             </thead>
             <tbody>
-              {diagramas.map((d) => (
-                <tr key={d.id} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
+              {diagramas.map((d, i) => (
+                <m.tr key={d.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                   <td className="px-5 py-3.5 font-medium">
-                    <Link to={`/estudiante/practica/${d.id}`} className="hover:text-acento hover:underline">
+                    <Link
+                      to={`/estudiante/practica/${d.id}`}
+                      onClick={(e) => abrirConTransicion(e, `/estudiante/practica/${d.id}`, { state: { titulo: d.titulo } })}
+                      style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }}
+                      className="hover:text-acento hover:underline"
+                    >
                       {d.titulo}
                     </Link>
                   </td>
@@ -89,6 +98,7 @@ export function PracticaLibre() {
                     <div className="flex justify-end gap-1.5">
                       <Link
                         to={`/estudiante/practica/${d.id}`}
+                        onClick={(e) => abrirConTransicion(e, `/estudiante/practica/${d.id}`, { state: { titulo: d.titulo } })}
                         className={clasesBoton("normal")}
                       >
                         Abrir
@@ -98,7 +108,7 @@ export function PracticaLibre() {
                       </Boton>
                     </div>
                   </td>
-                </tr>
+                </m.tr>
               ))}
             </tbody>
           </table>
@@ -146,7 +156,7 @@ function DialogoCrear({ onCerrar }: { onCerrar: () => void }) {
     setEnviando(true);
     try {
       const { diagrama } = await api<{ diagrama: DiagramaGuardado }>("/diagramas", { metodo: "POST", cuerpo: { titulo: t.data, enunciado } });
-      navegar(`/estudiante/practica/${diagrama.id}`);
+      navegar(`/estudiante/practica/${diagrama.id}`, { state: { titulo: diagrama.titulo } });
     } catch (err) {
       setErrores({ _: mensajeDe(err, "No se pudo crear el diagrama.") });
       setEnviando(false);
