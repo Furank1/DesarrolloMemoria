@@ -2,7 +2,7 @@ import { LoginEntrada } from "@der/shared";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ErrorDeApi } from "../../api/cliente";
-import { inicioDe } from "../../App";
+import { inicioDe } from "../../utilidades/rutas";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { TarjetaAcceso } from "../../componentes/TarjetaAcceso";
 import { useSesion } from "../../estado/sesion";

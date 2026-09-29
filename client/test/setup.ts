@@ -1,4 +1,39 @@
 import "@testing-library/jest-dom/vitest";
+import { MotionGlobalConfig } from "motion/react";
+
+/*
+ * Las animaciones no aportan nada a las pruebas y harían esperar a que termine
+ * cada salida antes de retirar un elemento: se resuelven al instante.
+ */
+MotionGlobalConfig.skipAnimations = true;
+
+/* jsdom no implementa estas API del navegador; Radix y Motion las consultan. */
+if (!window.matchMedia) {
+  window.matchMedia = (consulta: string) =>
+    ({
+      matches: false,
+      media: consulta,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
+}
+Element.prototype.scrollIntoView ??= function () {};
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.setPointerCapture ??= function () {};
+Element.prototype.releasePointerCapture ??= function () {};
+class IntersectionObserverSimulado {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+globalThis.IntersectionObserver ??= IntersectionObserverSimulado as unknown as typeof IntersectionObserver;
 
 /*
  * jsdom no mide ni observa elementos. React Flow lo necesita para ubicar nodos

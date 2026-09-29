@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { Proveedores } from "./componentes/Proveedores";
 import { RutaProtegida, RutaPublica } from "./componentes/RutaProtegida";
 import { Shell } from "./componentes/Shell";
 import { useSesion } from "./estado/sesion";
@@ -20,12 +21,15 @@ import { InicioEstudiante } from "./vistas/estudiante/Inicio";
 import { EditorPractica } from "./vistas/estudiante/EditorPractica";
 import { PracticaLibre } from "./vistas/estudiante/PracticaLibre";
 
-/** Adónde va cada rol después de entrar (HU-02: dirige a la vista de su rol). */
-export function inicioDe(rol: "estudiante" | "docente"): string {
-  return rol === "docente" ? "/docente" : "/estudiante";
+export function App() {
+  return (
+    <Proveedores>
+      <Rutas />
+    </Proveedores>
+  );
 }
 
-export function App() {
+function Rutas() {
   const restaurar = useSesion((s) => s.restaurar);
   const cargando = useSesion((s) => s.cargando);
   useEffect(() => {

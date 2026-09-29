@@ -1,6 +1,6 @@
 import type { Rol } from "@der/shared";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { inicioDe } from "../App";
+import { inicioDe } from "../utilidades/rutas";
 import { useSesion } from "../estado/sesion";
 
 /** Exige sesión y uno de los roles indicados. Sin sesión, va al acceso (HU-02). */

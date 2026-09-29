@@ -57,6 +57,14 @@
   --shadow-hoja: 0 1px 2px rgba(31, 30, 29, 0.07);
 }
 
+/* Sistema de movimiento: los mismos valores de src/movimiento.ts, para las animaciones solo con CSS. */
+:root {
+  --dur-rapida: 140ms;
+  --dur-normal: 240ms;
+  --dur-lenta: 400ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 html,
 body,
 #raiz {
