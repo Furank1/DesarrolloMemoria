@@ -20,6 +20,7 @@ import { Pagina } from "../../componentes/Shell";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
+import { precargar } from "../../vistasDiferidas";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 import { plural } from "../../utilidades/texto";
 
@@ -144,6 +145,8 @@ export function EjerciciosDocente() {
                     <Link
                       to={`/docente/ejercicios/${e.id}`}
                       onClick={(ev) => abrirConTransicion(ev, `/docente/ejercicios/${e.id}`, { state: { titulo: e.titulo } })}
+                      onMouseEnter={() => precargar("/docente/ejercicios/1")}
+                      onFocus={() => precargar("/docente/ejercicios/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
                       className="hover:text-acento hover:underline"
                     >

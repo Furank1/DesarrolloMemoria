@@ -51,9 +51,16 @@ function diagramaBiblioteca() {
   };
 }
 
+const docente = await entrar(DOCENTE);
+// Idempotente: si la base ya tiene los datos (otra corrida), no los duplica.
+const existentes = await pedir("/ejercicios", { token: docente });
+if (existentes.ejercicios.length > 0) {
+  console.log("Los datos de verificación ya estaban cargados.");
+  process.exit(0);
+}
+
 for (const e of ESTUDIANTES) await pedir("/auth/registro", { metodo: "POST", cuerpo: e });
 
-const docente = await entrar(DOCENTE);
 const ejercicios = [
   {
     titulo: "Biblioteca universitaria",

@@ -56,6 +56,8 @@ export interface EstadoDiagrama {
   recientes: ReadonlySet<string>;
   /** Elementos señalados por un momento, por ejemplo al elegir una observación. */
   resaltados: ReadonlySet<string>;
+  /** Último cambio para anunciar a lectores de pantalla (deshacer, rehacer). */
+  anuncio: { id: number; texto: string } | null;
 
   aplicarCambiosNodos: (cambios: NodeChange<NodoDER>[]) => void;
   aplicarCambiosAristas: (cambios: EdgeChange<AristaDER>[]) => void;
@@ -131,6 +133,7 @@ export function crearEstado(inicial?: Diagrama) {
       futuro: [],
       recientes: new Set(),
       resaltados: new Set(),
+      anuncio: null,
 
       aplicarCambiosNodos: (cambios) => {
         if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
@@ -252,7 +255,7 @@ export function crearEstado(inicial?: Diagrama) {
         if (!anterior) return;
         const actual = instantanea();
         restaurar(anterior);
-        set({ pasado: pasado.slice(0, -1), futuro: [actual, ...futuro] });
+        set({ pasado: pasado.slice(0, -1), futuro: [actual, ...futuro], anuncio: { id: Date.now(), texto: "Se deshizo el último cambio." } });
       },
 
       rehacer: () => {
@@ -261,7 +264,7 @@ export function crearEstado(inicial?: Diagrama) {
         if (!siguiente) return;
         const actual = instantanea();
         restaurar(siguiente);
-        set({ pasado: [...pasado, actual], futuro: futuro.slice(1) });
+        set({ pasado: [...pasado, actual], futuro: futuro.slice(1), anuncio: { id: Date.now(), texto: "Se rehízo el cambio." } });
       },
 
       reubicar: (posiciones, { registrar: conHistorial = false } = {}) => {

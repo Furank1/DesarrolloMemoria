@@ -1,5 +1,13 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
+
+/*
+ * Las vistas pesadas se cargan de forma diferida (vistasDiferidas.ts): la
+ * primera vez, compilar el diagramador en el entorno de pruebas toma más que
+ * el segundo que testing-library espera por defecto.
+ */
+configure({ asyncUtilTimeout: 5000 });
 
 /*
  * Las animaciones no aportan nada a las pruebas y harían esperar a que termine

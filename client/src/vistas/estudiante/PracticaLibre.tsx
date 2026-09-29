@@ -12,6 +12,7 @@ import { Pagina } from "../../componentes/Shell";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
+import { precargar } from "../../vistasDiferidas";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 
 /** HU-10. Diagramas propios, sin ejercicio y sin retroalimentación automática. */
@@ -92,6 +93,8 @@ export function PracticaLibre() {
                     <Link
                       to={`/estudiante/practica/${d.id}`}
                       onClick={(e) => abrirConTransicion(e, `/estudiante/practica/${d.id}`, { state: { titulo: d.titulo } })}
+                      onMouseEnter={() => precargar("/estudiante/practica/1")}
+                      onFocus={() => precargar("/estudiante/practica/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }}
                       className="hover:text-acento hover:underline"
                     >

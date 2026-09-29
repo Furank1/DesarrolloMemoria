@@ -10,3 +10,7 @@ server/data/
 .DS_Store
 Thumbs.db
 coverage/
+
+# Playwright
+client/test-results/
+client/playwright-report/

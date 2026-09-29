@@ -73,6 +73,18 @@ export function Diagramador({ inicial, onCambio, titulo, guardado, recorrido }: 
   );
 }
 
+/** Textos accesibles de React Flow, en español. */
+const DIRECCIONES: Record<string, string> = { left: "izquierda", right: "derecha", up: "arriba", down: "abajo" };
+const ETIQUETAS_ACCESIBLES = {
+  "node.a11yDescription.default": "Enter o Espacio para seleccionar la figura. Supr para eliminarla. Con las flechas se mueve.",
+  "node.a11yDescription.keyboardDisabled": "Enter o Espacio para seleccionar la figura. Supr para eliminarla.",
+  "node.a11yDescription.ariaLiveMessage": ({ direction, x, y }: { direction: string; x: number; y: number }) =>
+    `Figura movida hacia ${DIRECCIONES[direction] ?? direction}. Nueva posición: x ${Math.round(x)}, y ${Math.round(y)}.`,
+  "edge.a11yDescription.default": "Enter o Espacio para seleccionar la conexión. Supr para eliminarla.",
+  "minimap.ariaLabel": "Minimapa del diagrama",
+  "handle.ariaLabel": "Punto de conexión",
+};
+
 /** Los cuatro pasos del recorrido guiado por el diagramador. */
 const PASOS_RECORRIDO: PasoRecorrido[] = [
   {
@@ -120,6 +132,16 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
   const aplicarCambiosNodos = useDiagrama((s) => s.aplicarCambiosNodos);
   const aplicarCambiosAristas = useDiagrama((s) => s.aplicarCambiosAristas);
   const aristasVisibles = useMemo(() => decorarAristas(aristas), [aristas]);
+  const anuncio = useDiagrama((s) => s.anuncio);
+  // Cada figura se anuncia por su tipo y su nombre al recorrerlas con Tab.
+  const nodosAccesibles = useMemo(
+    () =>
+      nodos.map((n) => {
+        const etiqueta = `${n.type === "entidad" ? "Entidad" : n.type === "relacion" ? "Relación" : "Atributo"} «${n.data.nombre}»`;
+        return n.ariaLabel === etiqueta ? n : { ...n, ariaLabel: etiqueta };
+      }),
+    [nodos],
+  );
   const rf = useReactFlow<NodoDER, AristaDER>();
   const tema = useTema((s) => s.tema);
   const lienzo = useRef<HTMLDivElement>(null);
@@ -442,7 +464,8 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
         <div ref={lienzo} data-recorrido="lienzo" className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
           <ContextoObservaciones.Provider value={observacionesPorElemento}>
             <ReactFlow<NodoDER, AristaDER>
-              nodes={nodos}
+              nodes={nodosAccesibles}
+              ariaLabelConfig={ETIQUETAS_ACCESIBLES}
               edges={aristasVisibles}
               onNodesChange={alCambiarNodos}
               onEdgesChange={aplicarCambiosAristas}
@@ -517,6 +540,9 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       </div>
       <BarraEstado observaciones={observaciones} onIrA={irA} />
       {enRecorrido ? <Recorrido pasos={PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
+      <div role="status" aria-live="polite" className="sr-only">
+        {anuncio ? <span key={anuncio.id}>{anuncio.texto}</span> : null}
+      </div>
       {confirmacion ? (
         <Dialogo
           titulo="¿Eliminar?"

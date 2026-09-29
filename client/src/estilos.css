@@ -22,7 +22,7 @@
   --color-linea-2: #d3cec2;
   --color-tinta: #1f1e1d;
   --color-tinta-2: #5e5d59;
-  --color-tinta-3: #73726c;
+  --color-tinta-3: #6b6a64;
 
   /* Botón principal: pizarra con texto marfil (en modo oscuro se invierte). */
   --color-pizarra: #1f1e1d;
@@ -43,15 +43,15 @@
   --color-velo: rgb(31 30 29 / 0.35);
   --color-lienzo: #fdfcf8;
 
-  --color-acento: #ae5630;
-  --color-acento-hover: #97492a;
+  --color-acento: #a4502c;
+  --color-acento-hover: #8e4526;
   --color-acento-suave: #f6e9e1;
   --color-acento-linea: #e7c3b1;
   --color-arcilla: #d97757;
 
-  --color-ok: #4f7a4a;
+  --color-ok: #45703f;
   --color-ok-suave: #ebf1e4;
-  --color-aviso: #9a6512;
+  --color-aviso: #8a5a0f;
   --color-aviso-suave: #f8eed8;
   --color-error: #b0413e;
   --color-error-suave: #f8e5e1;
@@ -430,9 +430,20 @@ button:not(:disabled):active {
 .lienzo-der .react-flow__node.dragging {
   cursor: grabbing;
 }
-/* La selección se muestra con el halo de cada forma, no con el contorno por defecto. */
+/*
+ * La selección se muestra con el halo de cada forma. El foco de teclado (al
+ * recorrer las figuras con Tab) se marca con un anillo arcilla alrededor.
+ */
 .lienzo-der .react-flow__node:focus-visible {
   outline: none;
+}
+.lienzo-der .react-flow__node:focus-visible > :first-child {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+.lienzo-der .react-flow__edge:focus-visible path:not(.react-flow__edge-interaction) {
+  stroke: var(--color-acento);
 }
 
 /* Puntos de conexión: aparecen al pasar el cursor o al seleccionar el elemento. */

@@ -1,11 +1,13 @@
 import { FileText, House, KeyRound, LogOut, Search, Shapes, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { m } from "motion/react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
 import { ENTRADA, RESORTE, transicion } from "../movimiento";
 import { hayTransicionEnCurso } from "../utilidades/transiciones";
 import { ProveedorComandos } from "./Comandos";
+import { precargar } from "../vistasDiferidas";
+import { EsqueletoPagina } from "./Esqueletos";
 import { Marca } from "./Marca";
 import { PaletaComandos } from "./PaletaComandos";
 import { SelectorTema } from "./SelectorTema";
@@ -45,6 +47,8 @@ function Enlace({ item }: { item: Item }) {
     <NavLink
       to={item.a}
       end={item.exacto}
+      onMouseEnter={() => precargar(item.a)}
+      onFocus={() => precargar(item.a)}
       className={({ isActive }) =>
         `group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] transition-colors ${
           isActive ? "font-medium text-tinta" : "text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"
@@ -157,7 +161,10 @@ export function Shell() {
           transition={transicion("normal")}
           className="min-h-full"
         >
-          <Outlet />
+          {/* Las vistas diferidas muestran un esqueleto mientras llegan. */}
+          <Suspense fallback={<EsqueletoPagina texto="Cargando la vista…" />}>
+            <Outlet />
+          </Suspense>
         </m.div>
       </main>
       <PaletaComandos abierta={paleta} onCambio={setPaleta} />
