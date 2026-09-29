@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export type FiguraChen = "entidad" | "relacion" | "atributo";
@@ -57,9 +58,7 @@ export function Accesos({ accesos }: { accesos: Acceso[] }) {
           <div className="flex-1" />
           <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-tinta-3 transition group-hover:text-acento">
             Abrir
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
-            </svg>
+            <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
           </span>
         </Link>
       ))}

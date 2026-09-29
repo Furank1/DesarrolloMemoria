@@ -1,7 +1,12 @@
 import type { Cardinalidad, Participacion, TipoClave } from "@der/shared";
 import { useReactFlow } from "@xyflow/react";
-import { useMemo, useRef, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { m } from "motion/react";
+import { Checkbox } from "radix-ui";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 import { useShallow } from "zustand/shallow";
+import { Pista } from "../componentes/Pista";
+import { RESORTE } from "../movimiento";
 import { useDiagrama } from "./contexto";
 import { Icono } from "./Iconos";
 import { decorarAristas, type AristaDER, type NodoAtributoRF, type NodoDER, type NodoEntidadRF, type NodoRelacionRF } from "./modelo";
@@ -87,26 +92,36 @@ interface Opcion<T extends string> {
 }
 
 function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, compacto }: { etiqueta: string; valor: T; opciones: Opcion<T>[]; onCambio: (v: T) => void; compacto?: boolean }) {
+  // El indicador se desliza entre opciones; cada grupo tiene el suyo.
+  const grupo = useId();
   return (
     <div>
       {compacto ? null : <Etiqueta>{etiqueta}</Etiqueta>}
       <div role="group" aria-label={etiqueta} className="flex rounded-md bg-superficie-2 p-[3px]">
         {opciones.map((o) => {
           const activo = o.valor === valor;
-          return (
+          const boton = (
             <button
               key={o.valor}
               type="button"
               aria-pressed={activo}
               disabled={!!o.bloqueo && !activo}
-              title={o.bloqueo}
               onClick={() => onCambio(o.valor)}
-              className={`flex-1 rounded-[5px] px-2 py-[5px] text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                activo ? "bg-superficie text-tinta shadow-hoja" : "text-tinta-2 hover:text-tinta"
+              className={`relative flex-1 rounded-[7px] px-2 py-[5px] text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                activo ? "text-tinta" : "text-tinta-2 hover:text-tinta"
               }`}
             >
-              {o.texto}
+              {activo ? <m.span layoutId={`segmento-${grupo}`} transition={RESORTE.firme} className="absolute inset-0 rounded-[7px] bg-superficie shadow-hoja" /> : null}
+              <span className="relative">{o.texto}</span>
             </button>
+          );
+          return o.bloqueo && !activo ? (
+            <Pista key={o.valor} texto={o.bloqueo}>
+              {/* Un botón deshabilitado no recibe el puntero: la pista se ancla a su contenedor. */}
+              <span className="flex flex-1">{boton}</span>
+            </Pista>
+          ) : (
+            boton
           );
         })}
       </div>
@@ -115,14 +130,27 @@ function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, com
 }
 
 function Casilla({ etiqueta, marcado, onCambio, bloqueo }: { etiqueta: string; marcado: boolean; onCambio: (v: boolean) => void; bloqueo?: string }) {
+  const id = useId();
   return (
-    <label className={`flex items-start gap-2.5 py-1 text-[13px] ${bloqueo ? "cursor-not-allowed text-tinta-3" : "cursor-pointer text-tinta"}`}>
-      <input type="checkbox" checked={marcado} disabled={!!bloqueo} onChange={(e) => onCambio(e.target.checked)} className="mt-[3px] h-3.5 w-3.5 accent-[var(--color-pizarra)]" />
-      <span>
+    <div className="flex items-start gap-2.5 py-1 text-[13px]">
+      <Checkbox.Root
+        id={id}
+        checked={marcado}
+        disabled={!!bloqueo}
+        onCheckedChange={(v) => onCambio(v === true)}
+        className="mt-[2px] grid h-4 w-4 shrink-0 place-items-center rounded-[5px] border border-linea-2 bg-superficie transition-colors hover:border-tinta-3 disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:border-pizarra data-[state=checked]:bg-pizarra"
+      >
+        <Checkbox.Indicator asChild>
+          <m.span initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={RESORTE.firme} className="grid place-items-center text-marfil">
+            <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
+          </m.span>
+        </Checkbox.Indicator>
+      </Checkbox.Root>
+      <label htmlFor={id} className={bloqueo ? "cursor-not-allowed text-tinta-3" : "cursor-pointer text-tinta"}>
         {etiqueta}
         {bloqueo ? <span className="block text-[11.5px] leading-snug text-tinta-3">{bloqueo}</span> : null}
-      </span>
-    </label>
+      </label>
+    </div>
   );
 }
 

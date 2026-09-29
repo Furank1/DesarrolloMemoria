@@ -1,41 +1,49 @@
 import { useReactFlow, useViewport } from "@xyflow/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Popover } from "radix-ui";
+import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useShallow } from "zustand/shallow";
 import type { Observacion } from "@der/shared";
+import { Pista } from "../componentes/Pista";
 import { useDiagrama } from "./contexto";
 import { Icono } from "./Iconos";
 import type { AristaDER, NodoDER } from "./modelo";
 import type { EstadoGuardado } from "./useGuardado";
 
-function BotonHerramienta({
-  etiqueta,
-  onClick,
-  children,
-  activo,
-  deshabilitado,
-}: {
+type PropsBoton = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+  /** Nombre accesible del botón. */
   etiqueta: string;
-  onClick: () => void;
+  /** Texto de la pista flotante, si difiere de la etiqueta (sin el atajo). */
+  pista?: string;
+  atajo?: string;
+  onClick?: () => void;
   children: ReactNode;
   activo?: boolean;
   deshabilitado?: boolean;
-}) {
+};
+
+/** Botón de la barra con su pista flotante. Reenvía la referencia para usarse como disparador de Radix. */
+export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(function BotonHerramienta(
+  { etiqueta, pista, atajo, onClick, children, activo, deshabilitado, className = "", ...resto },
+  ref,
+) {
   return (
-    <button
-      type="button"
-      aria-label={etiqueta}
-      title={etiqueta}
-      aria-expanded={activo}
-      disabled={deshabilitado}
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
-        activo ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
-      }`}
-    >
-      {children}
-    </button>
+    <Pista texto={pista ?? etiqueta} atajo={atajo}>
+      <button
+        ref={ref}
+        type="button"
+        aria-label={etiqueta}
+        disabled={deshabilitado}
+        onClick={onClick}
+        {...resto}
+        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
+          activo ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
+        } ${className}`}
+      >
+        {children}
+      </button>
+    </Pista>
   );
-}
+});
 
 /** Guardado automático (HU-09): qué mostrar y cómo forzarlo. */
 export interface IndicadorGuardado {
@@ -58,40 +66,56 @@ export function BarraHerramientas({ titulo, guardado }: { titulo?: ReactNode; gu
       <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{titulo}</div>
       {guardado ? <EstadoDelGuardado {...guardado} /> : null}
       <div className="flex items-center gap-0.5">
-        <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" onClick={deshacer} deshabilitado={!puedeDeshacer}>
+        <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" pista="Deshacer" atajo="Ctrl+Z" onClick={deshacer} deshabilitado={!puedeDeshacer}>
           <Icono nombre="deshacer" />
         </BotonHerramienta>
-        <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" onClick={rehacer} deshabilitado={!puedeRehacer}>
+        <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" pista="Rehacer" atajo="Ctrl+Y" onClick={rehacer} deshabilitado={!puedeRehacer}>
           <Icono nombre="rehacer" />
         </BotonHerramienta>
       </div>
       <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
       <div className="flex items-center gap-0.5 rounded-md border border-linea p-0.5">
-        <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 150 })}>
+        <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 200 })}>
           <Icono nombre="menos" />
         </BotonHerramienta>
-        <button
-          type="button"
-          title="Volver al 100 %"
-          onClick={() => void zoomTo(1, { duration: 150 })}
-          className="h-8 w-[52px] rounded-md font-mono text-[12px] tabular-nums text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <BotonHerramienta etiqueta="Acercar" onClick={() => void zoomIn({ duration: 150 })}>
+        <Pista texto="Volver al 100 %">
+          <button
+            type="button"
+            aria-label={`Zoom ${Math.round(zoom * 100)} %. Volver al 100 %`}
+            onClick={() => void zoomTo(1, { duration: 200 })}
+            className="h-8 w-[52px] rounded-md font-mono text-[12px] tabular-nums text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+        </Pista>
+        <BotonHerramienta etiqueta="Acercar" onClick={() => void zoomIn({ duration: 200 })}>
           <Icono nombre="mas" />
         </BotonHerramienta>
       </div>
-      <BotonHerramienta etiqueta="Ajustar a la vista" onClick={() => void fitView({ padding: 0.2, maxZoom: 1.2, duration: 250 })}>
+      <BotonHerramienta etiqueta="Ajustar a la vista" onClick={() => void fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 })}>
         <Icono nombre="ajustar" />
         Ajustar
       </BotonHerramienta>
       <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
-      <BotonHerramienta etiqueta="Guía de uso" onClick={() => setGuia((g) => !g)} activo={guia}>
-        <Icono nombre="ayuda" />
-        Guía
-      </BotonHerramienta>
-      {guia ? <Guia onCerrar={() => setGuia(false)} /> : null}
+      <Popover.Root open={guia} onOpenChange={setGuia}>
+        <Popover.Trigger asChild>
+          <BotonHerramienta etiqueta="Guía de uso" activo={guia}>
+            <Icono nombre="ayuda" />
+            Guía
+          </BotonHerramienta>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            align="end"
+            sideOffset={8}
+            collisionPadding={12}
+            aria-label="Guía de uso del diagramador"
+            className="flotante z-40 w-[400px] rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
+          >
+            <Guia />
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
   );
 }
@@ -118,25 +142,9 @@ const ATAJOS: [string, string][] = [
   ["Esc", "Cancelar"],
 ];
 
-function Guia({ onCerrar }: { onCerrar: () => void }) {
-  const caja = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    function fuera(e: PointerEvent) {
-      if (caja.current && !caja.current.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-label="Guía de uso"]')) onCerrar();
-    }
-    function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
-    }
-    document.addEventListener("pointerdown", fuera);
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("pointerdown", fuera);
-      document.removeEventListener("keydown", tecla);
-    };
-  }, [onCerrar]);
-
+function Guia() {
   return (
-    <div ref={caja} role="dialog" aria-label="Guía de uso del diagramador" className="aparecer absolute right-3 top-[calc(100%+6px)] z-30 w-[400px] rounded-xl border border-linea bg-superficie p-5 shadow-suave">
+    <>
       <h2 className="mb-4 font-serif text-[19px] font-normal tracking-[-0.01em]">Cómo construir tu diagrama</h2>
       <dl className="flex flex-col gap-2.5 text-[12.5px] leading-snug">
         {PASOS.map(([t, d]) => (
@@ -157,7 +165,7 @@ function Guia({ onCerrar }: { onCerrar: () => void }) {
           ))}
         </ul>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -225,24 +233,7 @@ function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
  */
 function Observaciones({ observaciones, onIrA }: { observaciones: readonly Observacion[]; onIrA: (ids: string[]) => void }) {
   const [abierto, setAbierto] = useState(false);
-  const caja = useRef<HTMLDivElement>(null);
   const hay = observaciones.length > 0;
-
-  useEffect(() => {
-    if (!abierto) return;
-    function fuera(e: PointerEvent) {
-      if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false);
-    }
-    function tecla(e: KeyboardEvent) {
-      if (e.key === "Escape") setAbierto(false);
-    }
-    document.addEventListener("pointerdown", fuera);
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("pointerdown", fuera);
-      document.removeEventListener("keydown", tecla);
-    };
-  }, [abierto]);
 
   useEffect(() => {
     if (!hay) setAbierto(false);
@@ -258,21 +249,22 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
   }
 
   return (
-    <div ref={caja}>
-      <button
-        type="button"
-        onClick={() => setAbierto((a) => !a)}
-        aria-expanded={abierto}
-        className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-aviso transition hover:bg-aviso-suave"
-      >
-        <Icono nombre="aviso" className="h-3.5 w-3.5" />
-        {plural(observaciones.length, "observación", "observaciones")}
-      </button>
-      {abierto ? (
-        <div
-          role="dialog"
+    <Popover.Root open={abierto} onOpenChange={setAbierto}>
+      <Popover.Trigger asChild>
+        <button type="button" className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-aviso transition hover:bg-aviso-suave">
+          <Icono nombre="aviso" className="h-3.5 w-3.5" />
+          {plural(observaciones.length, "observación", "observaciones")}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="top"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
           aria-label="Observaciones de notación"
-          className="aparecer absolute bottom-[calc(100%+6px)] left-3 z-30 flex max-h-[320px] w-[380px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-suave"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="flotante z-40 flex max-h-[320px] w-[380px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-suave focus:outline-none"
         >
           <header className="border-b border-linea px-4 py-2.5">
             <h2 className="text-[12.5px] font-medium text-tinta-2">Observaciones de notación</h2>
@@ -284,7 +276,7 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
                 <button
                   type="button"
                   onClick={() => onIrA(o.elementos)}
-                  className="flex w-full items-start gap-2.5 px-4 py-2 text-left text-[12.5px] leading-snug text-tinta hover:bg-superficie-2"
+                  className="flex w-full items-start gap-2.5 px-4 py-2 text-left text-[12.5px] leading-snug text-tinta transition-colors hover:bg-superficie-2 focus-visible:bg-superficie-2 focus-visible:outline-none"
                 >
                   <Icono nombre="aviso" className="mt-[1px] h-3.5 w-3.5 text-aviso" />
                   <span>{o.mensaje}</span>
@@ -292,8 +284,8 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
               </li>
             ))}
           </ul>
-        </div>
-      ) : null}
-    </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

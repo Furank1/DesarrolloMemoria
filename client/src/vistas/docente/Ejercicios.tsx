@@ -12,15 +12,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
-import { Aviso, Boton, Campo } from "../../componentes/Formulario";
+import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { formatearFecha } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 
 type FiltroDificultad = "todas" | Dificultad | "sin";
 type FiltroEstado = "todos" | EstadoEjercicio;
-
-const CLASE_FILTRO = "h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave";
 
 /** HU-12. Listado de ejercicios del docente, con búsqueda, filtros y publicación. */
 export function EjerciciosDocente() {
@@ -87,7 +85,7 @@ export function EjerciciosDocente() {
           onChange={(e) => setBusqueda(e.target.value)}
           className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         />
-        <select aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)} className={CLASE_FILTRO}>
+        <Seleccion aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)}>
           <option value="todas">Toda dificultad</option>
           {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
             <option key={d} value={d}>
@@ -95,12 +93,12 @@ export function EjerciciosDocente() {
             </option>
           ))}
           <option value="sin">Sin dificultad</option>
-        </select>
-        <select aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)} className={CLASE_FILTRO}>
+        </Seleccion>
+        <Seleccion aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)}>
           <option value="todos">Todos los estados</option>
           <option value="borrador">Borradores</option>
           <option value="publicado">Publicados</option>
-        </select>
+        </Seleccion>
         {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
       </div>
 

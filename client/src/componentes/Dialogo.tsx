@@ -1,8 +1,11 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { Dialog } from "radix-ui";
+import type { ReactNode } from "react";
 
 /**
- * Ventana modal sencilla. No usa <dialog>.showModal() porque jsdom no lo
- * implementa y las pruebas no podrían abrirla.
+ * Ventana modal. Radix se encarga del foco (lo atrapa dentro y lo devuelve al
+ * cerrar), de Escape, del clic fuera y de ocultar el resto de la página a los
+ * lectores de pantalla. Se monta abierta: la vista la muestra u oculta
+ * renderizándola o no, como antes.
  */
 export function Dialogo({
   titulo,
@@ -15,33 +18,21 @@ export function Dialogo({
   acciones: ReactNode;
   onCerrar: () => void;
 }) {
-  const idTitulo = useId();
-
-  useEffect(() => {
-    function alPresionar(e: KeyboardEvent) {
-      if (e.key === "Escape") onCerrar();
-    }
-    document.addEventListener("keydown", alPresionar);
-    return () => document.removeEventListener("keydown", alPresionar);
-  }, [onCerrar]);
-
   return (
-    <div
-      className="velo fixed inset-0 z-50 flex items-center justify-center bg-velo px-5 backdrop-blur-[2px]"
-      onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitulo}
-        className="emerger w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[var(--sombra-dialogo)]"
-      >
-        <h2 id={idTitulo} className="mb-3 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">
-          {titulo}
-        </h2>
-        <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>
-        <div className="mt-6 flex justify-end gap-2.5">{acciones}</div>
-      </div>
-    </div>
+    <Dialog.Root open onOpenChange={(abierto) => !abierto && onCerrar()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="velo fixed inset-0 z-50 bg-velo backdrop-blur-[2px]" />
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-5">
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="emerger pointer-events-auto w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[var(--sombra-dialogo)] focus:outline-none"
+          >
+            <Dialog.Title className="mb-3 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{titulo}</Dialog.Title>
+            <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>
+            <div className="mt-6 flex justify-end gap-2.5">{acciones}</div>
+          </Dialog.Content>
+        </div>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

@@ -2,7 +2,7 @@ import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacio
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../api/cliente";
 import { Dialogo } from "../../componentes/Dialogo";
-import { Aviso, Boton } from "../../componentes/Formulario";
+import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { formatearFecha } from "../../utilidades/fechas";
 
@@ -75,16 +75,15 @@ export function CuentasDocente() {
           onChange={(e) => setBusqueda(e.target.value)}
           className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         />
-        <select
+        <Seleccion
           aria-label="Filtrar por estado"
           value={filtro}
           onChange={(e) => setFiltro(e.target.value as Filtro)}
-          className="h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         >
           <option value="todas">Todas</option>
           <option value="activa">Activas</option>
           <option value="desactivada">Desactivadas</option>
-        </select>
+        </Seleccion>
         {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
       </div>
 

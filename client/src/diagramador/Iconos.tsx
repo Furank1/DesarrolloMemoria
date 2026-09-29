@@ -1,3 +1,4 @@
+import { Check, CircleHelp, Cloud, LoaderCircle, Map, Minus, PenLine, Plus, Redo2, Scan, Trash2, TriangleAlert, Undo2, Workflow, X } from "lucide-react";
 import type { Variante } from "./modelo";
 
 const E = "var(--color-entidad)";
@@ -69,34 +70,28 @@ export function IconoVariante({ variante, className = "h-4 w-[26px]" }: { varian
   );
 }
 
-/** Íconos de trazo para la barra de herramientas. */
-export function Icono({ nombre, className = "h-4 w-4" }: { nombre: "menos" | "mas" | "ajustar" | "ayuda" | "cerrar" | "papelera" | "aviso" | "deshacer" | "rehacer" | "check" | "nube"; className?: string }) {
-  const trazos = {
-    menos: <path d="M5 12h14" />,
-    mas: <path d="M12 5v14M5 12h14" />,
-    ajustar: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
-    ayuda: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M9.6 9.3a2.5 2.5 0 014.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17h.01" />
-      </>
-    ),
-    cerrar: <path d="M6 6l12 12M18 6L6 18" />,
-    papelera: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
-    aviso: (
-      <>
-        <path d="M12 3l9.5 17H2.5z" />
-        <path d="M12 10v4M12 17h.01" />
-      </>
-    ),
-    deshacer: <path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />,
-    rehacer: <path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13" />,
-    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-    nube: <path d="M7 18.5h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.75 4.75 0 007 18.5z" />,
-  }[nombre];
-  return (
-    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {trazos}
-    </svg>
-  );
+const ICONOS = {
+  menos: Minus,
+  mas: Plus,
+  ajustar: Scan,
+  ayuda: CircleHelp,
+  cerrar: X,
+  papelera: Trash2,
+  aviso: TriangleAlert,
+  deshacer: Undo2,
+  rehacer: Redo2,
+  check: Check,
+  nube: Cloud,
+  girando: LoaderCircle,
+  mapa: Map,
+  ordenar: Workflow,
+  trazo: PenLine,
+} as const;
+
+export type NombreIcono = keyof typeof ICONOS;
+
+/** Íconos de interfaz (Lucide), con el mismo grosor de trazo en toda la plataforma. */
+export function Icono({ nombre, className = "h-4 w-4" }: { nombre: NombreIcono; className?: string }) {
+  const Componente = ICONOS[nombre];
+  return <Componente aria-hidden="true" className={`shrink-0 ${className}`} strokeWidth={1.75} />;
 }

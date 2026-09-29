@@ -252,6 +252,57 @@ button:not(:disabled):active {
   animation: emerger 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
+/*
+ * Pistas (tooltips) y paneles flotantes de Radix: aparecen desde el lado del
+ * disparador y se retiran con un fundido corto. Radix espera a que termine la
+ * animación de salida antes de desmontarlos.
+ */
+@keyframes flotar-entrada {
+  from {
+    opacity: 0;
+    transform: translate(var(--desde-x, 0), var(--desde-y, 0)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes flotar-salida {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.pista,
+.flotante {
+  transform-origin: var(--radix-tooltip-content-transform-origin, var(--radix-popover-content-transform-origin, center));
+}
+.pista[data-side="bottom"],
+.flotante[data-side="bottom"] {
+  --desde-y: -4px;
+}
+.pista[data-side="top"],
+.flotante[data-side="top"] {
+  --desde-y: 4px;
+}
+.pista[data-side="right"],
+.flotante[data-side="right"] {
+  --desde-x: -4px;
+}
+.pista[data-side="left"],
+.flotante[data-side="left"] {
+  --desde-x: 4px;
+}
+.pista[data-state="delayed-open"],
+.pista[data-state="instant-open"],
+.flotante[data-state="open"] {
+  animation: flotar-entrada var(--dur-normal) var(--curva);
+}
+.pista[data-state="closed"],
+.flotante[data-state="closed"] {
+  animation: flotar-salida var(--dur-rapida) ease-in forwards;
+}
+
 /* Trazo que se dibuja solo: el DER de las vistas de acceso y de los estados vacíos. */
 @keyframes trazar {
   from {

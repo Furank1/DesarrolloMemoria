@@ -1,4 +1,5 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { ChevronDown, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
 interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
   etiqueta: string;
@@ -38,6 +39,24 @@ export function Campo({ etiqueta, error, ayuda, id, className = "", ...resto }: 
   );
 }
 
+/**
+ * Lista desplegable nativa (accesible y cómoda en cualquier dispositivo) con la
+ * apariencia de los campos: sin la flecha del sistema y con un chevron propio.
+ */
+export function Seleccion({ className = "", children, ...resto }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className="relative inline-flex">
+      <select
+        {...resto}
+        className={`h-9 w-full cursor-pointer appearance-none rounded-md border border-linea-2 bg-superficie pl-3 pr-9 text-[14px] text-tinta outline-none transition hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave ${className}`}
+      >
+        {children}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.75} />
+    </span>
+  );
+}
+
 export type VarianteBoton = "primario" | "normal" | "silencioso" | "peligro" | "peligroSilencioso";
 
 /** Clases de un botón; también las usan los enlaces con aspecto de botón. */
@@ -70,21 +89,10 @@ export function Aviso({ tipo = "error", children }: { tipo?: "error" | "ok" | "i
     ok: "bg-ok-suave text-ok",
     info: "bg-superficie-2 text-tinta-2",
   }[tipo];
-  const icono = {
-    error: <path d="M12 8v5M12 16.5v.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />,
-    ok: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-    info: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5M12 8v.01" />
-      </>
-    ),
-  }[tipo];
+  const Icono = { error: TriangleAlert, ok: CircleCheck, info: Info }[tipo];
   return (
     <div role={tipo === "error" ? "alert" : "status"} className={`aparecer mb-4 flex items-start gap-2.5 rounded-md px-3.5 py-3 text-[13.5px] leading-snug ${estilos}`}>
-      <svg viewBox="0 0 24 24" className="mt-[1px] h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {icono}
-      </svg>
+      <Icono aria-hidden="true" className="mt-[1px] h-4 w-4 shrink-0" strokeWidth={1.75} />
       <div className="min-w-0">{children}</div>
     </div>
   );

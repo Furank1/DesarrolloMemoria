@@ -1,108 +1,63 @@
+import { FileText, House, KeyRound, LogOut, Shapes, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { m } from "motion/react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
+import { RESORTE } from "../movimiento";
 import { Marca } from "./Marca";
 import { SelectorTema } from "./SelectorTema";
 
 interface Item {
   a: string;
   texto: string;
-  icono: React.ReactNode;
-  /** Prefijo de ruta que marca el ítem como activo; por defecto, la propia ruta. */
-  coincide?: string;
+  Icono: LucideIcon;
   exacto?: boolean;
 }
 
-const I = {
-  inicio: <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />,
-  grupos: (
-    <>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20a6.5 6.5 0 0113 0" />
-      <circle cx="17" cy="9" r="2.5" />
-      <path d="M15.5 14.5a5 5 0 016 5" />
-    </>
-  ),
-  practica: (
-    <>
-      <rect x="3" y="5" width="8" height="6" rx="1" />
-      <path d="M17 12l4 4-4 4-4-4z" />
-      <ellipse cx="7" cy="18" rx="4" ry="2.3" />
-      <path d="M11 8h6M17 12v-4" />
-    </>
-  ),
-  ejercicios: (
-    <>
-      <path d="M5 4h10l4 4v12a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" />
-      <path d="M15 4v4h4M8 13h8M8 17h5" />
-    </>
-  ),
-  cuentas: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21a8 8 0 0116 0" />
-    </>
-  ),
-  ia: (
-    <>
-      <path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z" />
-      <path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9z" />
-    </>
-  ),
-  perfil: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
-    </>
-  ),
-  salir: <path d="M10 4H5a1 1 0 00-1 1v14a1 1 0 001 1h5M15 16l4-4-4-4M19 12H9" />,
-};
-
 const menuEstudiante: Item[] = [
-  { a: "/estudiante", texto: "Inicio", icono: I.inicio, exacto: true },
-  { a: "/estudiante/grupos", texto: "Mis grupos", icono: I.grupos },
-  { a: "/estudiante/practica", texto: "Práctica libre", icono: I.practica },
+  { a: "/estudiante", texto: "Inicio", Icono: House, exacto: true },
+  { a: "/estudiante/grupos", texto: "Mis grupos", Icono: UsersRound },
+  { a: "/estudiante/practica", texto: "Práctica libre", Icono: Shapes },
 ];
 
 const menuDocente: Item[] = [
-  { a: "/docente", texto: "Inicio", icono: I.inicio, exacto: true },
-  { a: "/docente/ejercicios", texto: "Ejercicios", icono: I.ejercicios },
-  { a: "/docente/grupos", texto: "Grupos", icono: I.grupos },
-  { a: "/docente/cuentas", texto: "Cuentas de estudiante", icono: I.cuentas },
+  { a: "/docente", texto: "Inicio", Icono: House, exacto: true },
+  { a: "/docente/ejercicios", texto: "Ejercicios", Icono: FileText },
+  { a: "/docente/grupos", texto: "Grupos", Icono: UsersRound },
+  { a: "/docente/cuentas", texto: "Cuentas de estudiante", Icono: KeyRound },
 ];
 
 const menuCuenta: Item[] = [
-  { a: "/acceso-ia", texto: "Acceso a IA", icono: I.ia },
-  { a: "/perfil", texto: "Perfil", icono: I.perfil },
+  { a: "/acceso-ia", texto: "Acceso a IA", Icono: Sparkles },
+  { a: "/perfil", texto: "Perfil", Icono: UserRound },
 ];
 
+/**
+ * Ítem de navegación. El activo se marca con una "hoja" blanca que se desliza
+ * de un ítem a otro al navegar (layoutId compartido).
+ */
 function Enlace({ item }: { item: Item }) {
+  const { Icono } = item;
   return (
     <NavLink
       to={item.a}
       end={item.exacto}
       className={({ isActive }) =>
-        `group flex items-center gap-2.5 rounded-md border px-2.5 py-[7px] text-[13.5px] transition ${
-          isActive
-            ? "border-linea bg-superficie font-medium text-tinta shadow-hoja"
-            : "border-transparent text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"
+        `group relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] transition-colors ${
+          isActive ? "font-medium text-tinta" : "text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <svg
-            viewBox="0 0 24 24"
-            className={`h-[17px] w-[17px] shrink-0 transition ${isActive ? "text-acento" : "text-tinta-3 group-hover:text-tinta-2"}`}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          {isActive ? (
+            <m.span layoutId="hoja-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-0 rounded-md border border-linea bg-superficie shadow-hoja" />
+          ) : null}
+          <Icono
             aria-hidden="true"
-          >
-            {item.icono}
-          </svg>
-          {item.texto}
+            strokeWidth={1.75}
+            className={`relative h-[17px] w-[17px] shrink-0 transition-colors ${isActive ? "text-acento" : "text-tinta-3 group-hover:text-tinta-2"}`}
+          />
+          <span className="relative">{item.texto}</span>
         </>
       )}
     </NavLink>
@@ -156,9 +111,7 @@ export function Shell() {
             onClick={() => void cerrarSesion()}
             className="group flex items-center gap-2.5 rounded-md border border-transparent px-2.5 py-[7px] text-left text-[13.5px] text-tinta-2 transition hover:bg-superficie-2/80 hover:text-tinta"
           >
-            <svg viewBox="0 0 24 24" className="h-[17px] w-[17px] shrink-0 text-tinta-3 transition group-hover:text-tinta-2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {I.salir}
-            </svg>
+            <LogOut aria-hidden="true" strokeWidth={1.75} className="h-[17px] w-[17px] shrink-0 text-tinta-3 transition-colors group-hover:text-tinta-2" />
             Cerrar sesión
           </button>
         </nav>

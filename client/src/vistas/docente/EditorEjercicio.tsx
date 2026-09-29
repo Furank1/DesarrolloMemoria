@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { Etiqueta } from "../../componentes/Etiqueta";
-import { Aviso, Boton } from "../../componentes/Formulario";
+import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { Icono } from "../../diagramador/Iconos";
 import { useGuardado } from "../../diagramador/useGuardado";
@@ -159,7 +159,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
             <label htmlFor="dificultad" className="text-[13px] font-medium text-tinta">
               Dificultad
             </label>
-            <select
+            <Seleccion
               id="dificultad"
               value={dificultad ?? ""}
               onChange={(e) => {
@@ -167,7 +167,6 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
                 setDificultad(d);
                 cambiar({ dificultad: d });
               }}
-              className="h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
             >
               <option value="">Sin indicar</option>
               {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
@@ -175,7 +174,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
                   {ETIQUETA_DIFICULTAD[d]}
                 </option>
               ))}
-            </select>
+            </Seleccion>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
             <div className="flex items-baseline justify-between border-b border-linea px-4 py-2.5">

@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
+import { Proveedores } from "../componentes/Proveedores";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, type IndicadorGuardado } from "./Barras";
@@ -46,12 +47,15 @@ export interface PropsDiagramador {
  * ejercicios y editor del diagrama de referencia del docente.
  */
 export function Diagramador({ inicial, onCambio, titulo, guardado }: PropsDiagramador) {
+  // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
   return (
-    <ProveedorDiagrama inicial={inicial}>
-      <ReactFlowProvider>
-        <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} />
-      </ReactFlowProvider>
-    </ProveedorDiagrama>
+    <Proveedores>
+      <ProveedorDiagrama inicial={inicial}>
+        <ReactFlowProvider>
+          <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} />
+        </ReactFlowProvider>
+      </ProveedorDiagrama>
+    </Proveedores>
   );
 }
 
