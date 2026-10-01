@@ -11,8 +11,8 @@
         var tema = "claro";
         try {
           var guardada = localStorage.getItem("der.tema");
-          if (guardada === "claro" || guardada === "oscuro") tema = guardada;
-          else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) tema = "oscuro";
+          if (guardada === "oscuro") tema = guardada;
+          else if (guardada === "sistema" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) tema = "oscuro";
         } catch (e) {}
         document.documentElement.dataset.tema = tema;
       })();

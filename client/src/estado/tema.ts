@@ -1,8 +1,9 @@
 import { create } from "zustand";
 
 /*
- * Tema de la interfaz. La preferencia se guarda en el navegador; "sistema"
- * sigue la configuración del equipo y cambia en vivo si esta cambia.
+ * Tema de la interfaz. La primera vez se muestra en claro; la preferencia
+ * elegida se guarda en el navegador. "sistema" sigue la configuración del
+ * equipo y cambia en vivo si esta cambia.
  * index.html aplica el mismo atributo antes de pintar, para que la página no
  * parpadee en claro al cargar en oscuro.
  */
@@ -17,9 +18,9 @@ const consultaOscuro = () => (typeof window !== "undefined" && window.matchMedia
 function leerPreferencia(): PreferenciaTema {
   try {
     const guardada = localStorage.getItem(CLAVE_TEMA);
-    return guardada === "claro" || guardada === "oscuro" ? guardada : "sistema";
+    return guardada === "claro" || guardada === "oscuro" || guardada === "sistema" ? guardada : "claro";
   } catch {
-    return "sistema";
+    return "claro";
   }
 }
 
@@ -77,8 +78,7 @@ export const useTema = create<EstadoTema>((set) => {
     tema,
     fijar(preferencia) {
       try {
-        if (preferencia === "sistema") localStorage.removeItem(CLAVE_TEMA);
-        else localStorage.setItem(CLAVE_TEMA, preferencia);
+        localStorage.setItem(CLAVE_TEMA, preferencia);
       } catch {
         // Sin almacenamiento (modo privado estricto): el cambio vale para esta sesión.
       }
