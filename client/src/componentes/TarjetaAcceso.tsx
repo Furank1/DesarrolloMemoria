@@ -14,8 +14,8 @@ export function TarjetaAcceso({ titulo, bajada, children, pie }: { titulo: strin
         <Marca sobreOscuro />
         <div className="flex flex-1 flex-col items-center justify-center">
           <DiagramaAcceso />
-          <p className="entrar mt-12 text-center font-serif text-[26px] font-normal leading-snug tracking-[-0.01em] text-sobre-panel" style={{ animationDelay: "1.4s" }}>
-            Aprende a modelar bases de datos.
+          <p className="entrar mt-12 text-balance text-center font-serif text-[26px] font-normal leading-snug tracking-[-0.01em] text-sobre-panel" style={{ animationDelay: "1.4s" }}>
+            Practica el modelamiento de bases de datos.
           </p>
         </div>
       </aside>
