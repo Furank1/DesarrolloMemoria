@@ -190,20 +190,8 @@ button:not(:disabled):active {
  */
 @layer components {
 .panel-acceso {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   background: var(--color-panel);
   color: var(--color-sobre-panel);
-}
-
-/* Un resplandor arcilla muy leve en una esquina, para que el panel no se vea plano. */
-.panel-acceso::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(90% 70% at 0% 100%, rgba(217, 119, 87, 0.18), transparent 65%);
 }
 }
 
