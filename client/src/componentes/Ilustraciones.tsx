@@ -62,22 +62,7 @@ export function IlustracionNoEncontrada({ className }: { className?: string }) {
   );
 }
 
-/** Un diagrama a medio trazar, con figuras aún punteadas: una sección que viene. */
-export function IlustracionProximamente({ className }: { className?: string }) {
-  return (
-    <Lienzo ancho={210} alto={90} className={className}>
-      <path d="M58 58h40M142 58h-4" {...LINEA} {...trazo(0.35)} />
-      <path d="M36 44V27" {...LINEA} {...trazo(0.5)} />
-      <rect x="8" y="44" width="52" height="28" rx="1.5" strokeWidth={1.5} {...E} {...trazo()} />
-      <ellipse cx="36" cy="16" rx="20" ry="9" strokeWidth={1.5} {...A} {...trazo(0.6)} />
-      <path d="M120 40l24 18-24 18-24-18z" strokeWidth={1.5} strokeLinejoin="round" {...R} {...trazo(0.2)} />
-      <rect x="150" y="44" width="52" height="28" rx="1.5" strokeWidth={1.4} fill="none" stroke="var(--color-linea-2)" strokeDasharray="4 4" />
-      <path d="M144 58h6" {...LINEA} strokeDasharray="2 3" />
-    </Lienzo>
-  );
-}
-
-/** Estado vacío, de error o de sección pendiente: ilustración, título en serif, texto y acción. */
+/** Estado vacío o de error: ilustración, título en serif, texto y acción. */
 export function EstadoIlustrado({ ilustracion, titulo, children, accion }: { ilustracion: ReactNode; titulo: string; children?: ReactNode; accion?: ReactNode }) {
   return (
     <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
