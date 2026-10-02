@@ -3,13 +3,20 @@
 // práctica. Así todas las vistas se pueden revisar con contenido. Uso:
 //   node scripts/sembrar-verificacion.mjs
 // Todas las cuentas y contraseñas son de prueba y solo existen en esa base.
+// El despliegue (scripts/iniciar-produccion.mjs) lo reutiliza con la cuenta de
+// docente del servicio y, si se define EJEMPLO_CONTRASENA, otra contraseña
+// para los estudiantes de ejemplo.
 
 const API = process.env.API ?? "http://localhost:3002/api";
-const DOCENTE = { correo: "docente.prueba@local.test", contrasena: "Pizarra-Docente-2026" };
+const DOCENTE = {
+  correo: process.env.DOCENTE_CORREO ?? "docente.prueba@local.test",
+  contrasena: process.env.DOCENTE_CONTRASENA ?? "Pizarra-Docente-2026",
+};
+const CONTRASENA_EJEMPLO = process.env.EJEMPLO_CONTRASENA ?? "Marfil-Arcilla-2026";
 const ESTUDIANTES = [
-  { nombre: "Camila Estética", correo: "estetica.prueba@local.test", contrasena: "Marfil-Arcilla-2026" },
-  { nombre: "Tomás Rivas", correo: "tomas.rivas@local.test", contrasena: "Marfil-Arcilla-2026" },
-  { nombre: "Valentina Soto", correo: "valentina.soto@local.test", contrasena: "Marfil-Arcilla-2026" },
+  { nombre: "Camila Estética", correo: "estetica.prueba@local.test", contrasena: CONTRASENA_EJEMPLO },
+  { nombre: "Tomás Rivas", correo: "tomas.rivas@local.test", contrasena: CONTRASENA_EJEMPLO },
+  { nombre: "Valentina Soto", correo: "valentina.soto@local.test", contrasena: CONTRASENA_EJEMPLO },
 ];
 
 async function pedir(ruta, { metodo = "GET", cuerpo, token } = {}) {

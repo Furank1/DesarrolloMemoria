@@ -35,6 +35,27 @@ El servidor queda en `http://localhost:3000` y el cliente en `http://localhost:5
 | `npm run typecheck` | Comprueba tipos en los tres paquetes |
 | `npm run db:migrar` | Aplica las migraciones pendientes sin levantar el servidor |
 
+## Despliegue
+
+Desplegada, la plataforma es un solo servicio: el servidor entrega la API y el cliente compilado en el mismo puerto.
+
+```bash
+npm run build -w client   # compila el cliente en client/dist
+npm start                 # servidor en modo producción
+```
+
+`railway.json` y `railpack.json` dejan estos dos pasos configurados para Railway, con Node 22. En modo producción no hay valores por defecto para los datos sensibles, así que el servicio necesita estas variables:
+
+| Variable | Valor |
+|---|---|
+| `JWT_SECRETO` | Cadena larga y aleatoria |
+| `DOCENTE_NOMBRE`, `DOCENTE_CORREO`, `DOCENTE_CONTRASENA` | La cuenta única de docente |
+| `DB_RUTA` | Ruta del archivo SQLite dentro de un volumen persistente, por ejemplo `/data/plataforma.db` |
+| `DATOS_EJEMPLO` | Opcional. Con `1`, el primer arranque carga estudiantes, ejercicios y un grupo de ejemplo |
+| `EJEMPLO_CONTRASENA` | Opcional. Contraseña de los estudiantes de ejemplo |
+
+El puerto lo define el alojamiento con `PORT`. Sin un volumen, la base de datos se pierde en cada despliegue.
+
 ## Roles
 
 Dos roles: estudiante y docente. Existe una sola cuenta de docente, creada en la puesta en marcha; nunca se crea desde la aplicación. El registro público crea siempre cuentas de estudiante.
