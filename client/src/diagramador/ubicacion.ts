@@ -1,5 +1,5 @@
 import type { TipoNodo } from "@der/shared";
-import type { Punto } from "./geometria";
+import { SENTIDO, type Lado, type Punto } from "./geometria";
 import { TAMANO_ESTIMADO, type AristaDER, type NodoDER } from "./modelo";
 
 /*
@@ -73,6 +73,30 @@ export function posicionJunto(ancla: NodoDER, tipo: TipoNodo, nodos: readonly No
   }
   const rad = ((ordenados[0]?.a ?? -90) * Math.PI) / 180;
   return aGrilla({ x: ancla.position.x + Math.cos(rad) * rx, y: ancla.position.y + Math.sin(rad) * ry });
+}
+
+/**
+ * Dónde queda lo que se crea desde una flecha (como en draw.io): en esa
+ * dirección, a una distancia que deja ver la línea y su cardinalidad. Si el
+ * lugar está ocupado, se corre hacia los costados y, si no hay espacio, más lejos.
+ */
+export function posicionEnDireccion(ancla: NodoDER, lado: Lado, tipo: TipoNodo, nodos: readonly NodoDER[]): Punto {
+  const propio = tamano(ancla);
+  const nuevo = TAMANO_ESTIMADO[tipo];
+  const s = SENTIDO[lado];
+  const horizontal = s.x !== 0;
+  const separacion = tipo === "atributo" ? 50 : horizontal ? 90 : 64;
+  const distancia = horizontal ? (propio.ancho + nuevo.ancho) / 2 + separacion : (propio.alto + nuevo.alto) / 2 + separacion;
+  const lateral = horizontal ? nuevo.alto + 24 : nuevo.ancho + 24;
+  const otros = nodos.filter((n) => n.id !== ancla.id);
+  for (const lejos of [0, 1, 2]) {
+    for (const corrimiento of [0, 1, -1, 2, -2]) {
+      const d = distancia + lejos * (horizontal ? nuevo.ancho : nuevo.alto + 30);
+      const p = aGrilla({ x: ancla.position.x + s.x * d + (horizontal ? 0 : corrimiento * lateral), y: ancla.position.y + s.y * d + (horizontal ? corrimiento * lateral : 0) });
+      if (!choca(p, tipo, otros)) return p;
+    }
+  }
+  return aGrilla({ x: ancla.position.x + s.x * distancia, y: ancla.position.y + s.y * distancia });
 }
 
 /** El punto pedido, o el primero libre en diagonal si ya hay algo ahí (para no apilar elementos). */

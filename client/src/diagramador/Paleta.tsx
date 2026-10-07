@@ -7,58 +7,59 @@ export const TIPO_ARRASTRE = "application/x-der-elemento";
 interface ItemPaleta {
   variante: Variante;
   texto: string;
-  atajo?: string;
-  /** Qué representa, en una frase; se muestra en la pista al pasar el cursor. */
-  descripcion: string;
 }
 
 const SECCIONES: { titulo: string; items: ItemPaleta[] }[] = [
   {
     titulo: "Entidades",
     items: [
-      { variante: "entidad", texto: "Fuerte", atajo: "E", descripcion: "Un objeto del minimundo con existencia propia, identificado por un atributo clave." },
-      { variante: "entidad-debil", texto: "Débil", atajo: "Mayús+E", descripcion: "Depende de otra entidad para identificarse; se une a ella con una relación identificadora." },
+      { variante: "entidad", texto: "Fuerte" },
+      { variante: "entidad-debil", texto: "Débil" },
     ],
   },
   {
     titulo: "Relaciones",
     items: [
-      { variante: "relacion", texto: "Simple", atajo: "R", descripcion: "Asocia dos o más entidades, como un socio que pide un libro." },
-      { variante: "relacion-identificadora", texto: "Identificadora", atajo: "Mayús+R", descripcion: "Une una entidad débil con la entidad de la que depende." },
+      { variante: "relacion", texto: "Simple" },
+      { variante: "relacion-identificadora", texto: "Identificadora" },
     ],
   },
   {
     titulo: "Atributos",
     items: [
-      { variante: "atributo", texto: "Simple", atajo: "A", descripcion: "Una propiedad de una entidad o de una relación." },
-      { variante: "atributo-clave", texto: "Clave", atajo: "K", descripcion: "Identifica de forma única a cada instancia de la entidad. Se subraya." },
-      { variante: "atributo-parcial", texto: "Clave parcial", descripcion: "Identifica a una entidad débil junto con la clave de su entidad dueña." },
-      { variante: "atributo-multivaluado", texto: "Multivaluado", descripcion: "Puede tener varios valores a la vez, como los teléfonos de una persona." },
-      { variante: "atributo-derivado", texto: "Derivado", descripcion: "Se calcula a partir de otros datos, como la edad desde la fecha de nacimiento." },
-      { variante: "atributo-compuesto", texto: "Compuesto", descripcion: "Se divide en partes, como una dirección en calle, número y comuna." },
+      { variante: "atributo", texto: "Simple" },
+      { variante: "atributo-clave", texto: "Clave" },
+      { variante: "atributo-parcial", texto: "Clave parcial" },
+      { variante: "atributo-multivaluado", texto: "Multivaluado" },
+      { variante: "atributo-derivado", texto: "Derivado" },
+      { variante: "atributo-compuesto", texto: "Compuesto" },
     ],
   },
 ];
 
-/** Tarjeta de la pista: la figura en grande, su nombre, qué representa y cómo agregarla. */
-function DetalleElemento({ item }: { item: ItemPaleta }) {
+/**
+ * Tarjeta de una figura: en grande, con su nombre, qué representa y cómo
+ * agregarla. La usan la pista de la paleta y el menú rápido del lienzo.
+ */
+export function DetalleElemento({ variante, indicacion = "Clic para agregar, o arrástralo al lienzo." }: { variante: Variante; indicacion?: string }) {
+  const def = VARIANTES[variante];
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <span className="grid h-11 w-14 shrink-0 place-items-center rounded-md bg-lienzo">
-          <IconoVariante variante={item.variante} className="h-6 w-10" />
+          <IconoVariante variante={variante} className="h-6 w-10" />
         </span>
         <div className="min-w-0">
-          <p className="font-serif text-[16px] leading-tight text-tinta">{VARIANTES[item.variante].etiqueta}</p>
-          {item.atajo ? (
+          <p className="font-serif text-[16px] leading-tight text-tinta">{def.etiqueta}</p>
+          {def.atajo ? (
             <p className="mt-0.5 text-[11.5px] text-tinta-3">
-              Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{item.atajo}</kbd>
+              Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{def.atajo}</kbd>
             </p>
           ) : null}
         </div>
       </div>
-      <p className="text-[12.5px] leading-snug text-tinta-2">{item.descripcion}</p>
-      <p className="text-[11.5px] text-tinta-3">Clic para agregar, o arrástralo al lienzo.</p>
+      <p className="text-[12.5px] leading-snug text-tinta-2">{def.descripcion}</p>
+      <p className="text-[11.5px] text-tinta-3">{indicacion}</p>
     </div>
   );
 }
@@ -76,7 +77,7 @@ export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void 
           <ul className="flex flex-col gap-0.5">
             {s.items.map((it) => (
               <li key={it.variante}>
-                <Pista lado="right" contenido={<DetalleElemento item={it} />}>
+                <Pista lado="right" contenido={<DetalleElemento variante={it.variante} />}>
                   <button
                     type="button"
                     draggable

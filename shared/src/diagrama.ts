@@ -11,6 +11,17 @@ import { z } from "zod";
 
 const Id = z.string().min(1);
 const Nombre = z.string().max(80);
+/** Tamaño elegido a mano; si falta, la figura se ajusta a su nombre. */
+const Medida = z.number().positive().max(2000).optional();
+
+/**
+ * Punto del borde donde se ancla una conexión, relativo a la caja de la
+ * figura (0 a 1 en cada eje): se mantiene al mover la figura o cambiar su
+ * tamaño. Una conexión sin ancla en un extremo es flotante: sale del borde en
+ * la dirección del otro extremo.
+ */
+export const Ancla = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
+export type Ancla = z.infer<typeof Ancla>;
 
 export const NodoEntidad = z.object({
   id: Id,
@@ -20,6 +31,8 @@ export const NodoEntidad = z.object({
   y: z.number(),
   /** Entidad débil: rectángulo doble. */
   debil: z.boolean().default(false),
+  ancho: Medida,
+  alto: Medida,
 });
 export type NodoEntidad = z.infer<typeof NodoEntidad>;
 
@@ -31,6 +44,8 @@ export const NodoRelacion = z.object({
   y: z.number(),
   /** Relación identificadora de una entidad débil: rombo doble. */
   identificadora: z.boolean().default(false),
+  ancho: Medida,
+  alto: Medida,
 });
 export type NodoRelacion = z.infer<typeof NodoRelacion>;
 
@@ -51,6 +66,8 @@ export const NodoAtributo = z.object({
   derivado: z.boolean().default(false),
   /** Solo un atributo compuesto puede tener subatributos. */
   compuesto: z.boolean().default(false),
+  ancho: Medida,
+  alto: Medida,
 });
 export type NodoAtributo = z.infer<typeof NodoAtributo>;
 
@@ -76,6 +93,8 @@ export const AristaParticipacion = z.object({
   cardinalidad: Cardinalidad.default("N"),
   /** Rol de la entidad; distingue las dos participaciones de una relación recursiva. */
   rol: z.string().max(40).optional(),
+  anclaRelacion: Ancla.optional(),
+  anclaEntidad: Ancla.optional(),
 });
 export type AristaParticipacion = z.infer<typeof AristaParticipacion>;
 
@@ -85,6 +104,8 @@ export const AristaPertenencia = z.object({
   tipo: z.literal("pertenencia"),
   duenio: Id,
   atributo: Id,
+  anclaDuenio: Ancla.optional(),
+  anclaAtributo: Ancla.optional(),
 });
 export type AristaPertenencia = z.infer<typeof AristaPertenencia>;
 

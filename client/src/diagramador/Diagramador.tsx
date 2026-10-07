@@ -367,7 +367,8 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       const destino = await calcularOrden(elementos, s.aristas);
       const origen = new Map(s.nodos.map((n) => [n.id, n.position]));
       const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      almacen.getState().reubicar(origen, { registrar: true });
+      // Tras reacomodar, las anclas fijas apuntarían hacia cualquier lado: todas las conexiones quedan flotantes.
+      almacen.getState().reubicar(origen, { registrar: true, flotantes: true });
       await new Promise<void>((listo) => {
         const inicio = performance.now();
         const duracion = reducido ? 0 : 650;

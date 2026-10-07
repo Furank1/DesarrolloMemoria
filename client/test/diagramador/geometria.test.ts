@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { alinear, puntoEnBorde, tramo } from "../../src/diagramador/geometria";
-import { decorarAristas, type AristaDER } from "../../src/diagramador/modelo";
+import { alinear, ANCLAS, anclaMasCercana, extremos, puntoDeAncla, puntoEnBorde } from "../../src/diagramador/geometria";
+import { crearNodo, decorarAristas, type AristaDER, type NodoDER } from "../../src/diagramador/modelo";
+import { posicionEnDireccion } from "../../src/diagramador/ubicacion";
 
 const caja = { x: 0, y: 0, ancho: 100, alto: 40 };
 
@@ -24,11 +25,66 @@ describe("HU-06 geometría de las aristas", () => {
   });
 
   it("desplaza en paralelo las dos líneas de una relación recursiva", () => {
-    const { desde, hasta } = tramo({ x: 0, y: 0 }, { x: 100, y: 0 }, 10);
-    expect(desde.x).toBeCloseTo(0);
-    expect(desde.y).toBeCloseTo(10);
-    expect(hasta.x).toBeCloseTo(100);
-    expect(hasta.y).toBeCloseTo(10);
+    const t = extremos({ forma: "relacion", caja: { ...caja } }, { forma: "entidad", caja: { ...caja, x: 300 } }, 10);
+    expect(t.desde.x).toBeCloseTo(0);
+    expect(t.desde.y).toBeCloseTo(10);
+    expect(t.hasta.x).toBeCloseTo(300);
+    expect(t.hasta.y).toBeCloseTo(10);
+    expect(t.bordeHasta.x).toBeCloseTo(250);
+  });
+});
+
+describe("anclas de las conexiones", () => {
+  it("todas las anclas caen sobre el contorno de su forma", () => {
+    for (const a of ANCLAS.relacion) expect(Math.abs(a.x - 0.5) / 0.5 + Math.abs(a.y - 0.5) / 0.5).toBeCloseTo(1);
+    for (const a of ANCLAS.atributo) expect((a.x - 0.5) ** 2 / 0.25 + (a.y - 0.5) ** 2 / 0.25).toBeCloseTo(1);
+    for (const a of ANCLAS.entidad) expect([a.x, a.y].some((v) => v === 0 || v === 1)).toBe(true);
+  });
+
+  it("convierte un ancla relativa en un punto del lienzo", () => {
+    expect(puntoDeAncla(caja, { x: 1, y: 0.5 })).toEqual({ x: 50, y: 0 });
+    expect(puntoDeAncla({ x: 100, y: 100, ancho: 80, alto: 40 }, { x: 0.25, y: 0 })).toEqual({ x: 80, y: 80 });
+  });
+
+  it("un extremo fijo sale de su ancla y el flotante apunta hacia él", () => {
+    const t = extremos({ forma: "relacion", caja, ancla: { x: 0.5, y: 1 } }, { forma: "entidad", caja: { ...caja, x: 0, y: 200 } }, 11);
+    expect(t.desde).toEqual({ x: 0, y: 20 });
+    expect(t.bordeDesde).toEqual({ x: 0, y: 20 });
+    // Flotante: toca el borde superior de la entidad, sin desplazamiento en paralelo.
+    expect(t.bordeHasta.x).toBeCloseTo(0);
+    expect(t.bordeHasta.y).toBeCloseTo(180);
+  });
+
+  it("con los dos extremos fijos, la línea va de ancla a ancla", () => {
+    const t = extremos({ forma: "entidad", caja, ancla: { x: 1, y: 0.5 } }, { forma: "entidad", caja: { ...caja, x: 300 }, ancla: { x: 0, y: 0.25 } }, 0);
+    expect(t.desde).toEqual({ x: 50, y: 0 });
+    expect(t.hasta).toEqual({ x: 250, y: -10 });
+  });
+
+  it("encuentra el ancla más cercana a un punto", () => {
+    expect(anclaMasCercana("entidad", caja, { x: 30, y: -25 })).toEqual({ x: 0.75, y: 0 });
+    expect(anclaMasCercana("relacion", caja, { x: -60, y: 2 })).toEqual({ x: 0, y: 0.5 });
+  });
+});
+
+describe("ubicación de lo creado desde una flecha", () => {
+  const entidad = { ...crearNodo("entidad", "e1", "Socio", { x: 0, y: 0 }), measured: { width: 130, height: 48 } } as NodoDER;
+
+  it("queda en la dirección de la flecha", () => {
+    const p = posicionEnDireccion(entidad, "derecha", "relacion", [entidad]);
+    expect(p.y).toBe(0);
+    expect(p.x).toBeGreaterThan(130);
+    const q = posicionEnDireccion(entidad, "arriba", "relacion", [entidad]);
+    expect(q.x).toBe(0);
+    expect(q.y).toBeLessThan(-58);
+  });
+
+  it("si el lugar está ocupado, se corre hacia un costado", () => {
+    const libre = posicionEnDireccion(entidad, "derecha", "relacion", [entidad]);
+    const ocupante = { ...crearNodo("relacion", "r1", "Pide", libre), measured: { width: 130, height: 68 } } as NodoDER;
+    const p = posicionEnDireccion(entidad, "derecha", "relacion", [entidad, ocupante]);
+    expect(p).not.toEqual(libre);
+    expect(Math.abs(p.y - libre.y) >= 68 || p.x > libre.x).toBe(true);
   });
 });
 

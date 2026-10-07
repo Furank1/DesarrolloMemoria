@@ -1,4 +1,4 @@
-import type { TipoNodo } from "@der/shared";
+import type { Ancla, TipoNodo } from "@der/shared";
 
 export interface Punto {
   x: number;
@@ -54,15 +54,118 @@ export function desplazar(p: Punto, v: Punto, cantidad: number): Punto {
   return { x: p.x + v.x * cantidad, y: p.y + v.y * cantidad };
 }
 
+/** Lados de una figura, en el orden de las agujas del reloj desde arriba. */
+export type Lado = "arriba" | "derecha" | "abajo" | "izquierda";
+export const LADOS: readonly Lado[] = ["arriba", "derecha", "abajo", "izquierda"];
+export const OPUESTO: Record<Lado, Lado> = { arriba: "abajo", derecha: "izquierda", abajo: "arriba", izquierda: "derecha" };
+
+/** Punto medio de cada lado: el ancla que usan las flechas de una figura. */
+export const ANCLA_LADO: Record<Lado, Ancla> = {
+  arriba: { x: 0.5, y: 0 },
+  derecha: { x: 1, y: 0.5 },
+  abajo: { x: 0.5, y: 1 },
+  izquierda: { x: 0, y: 0.5 },
+};
+
+/** Vector unitario hacia afuera de cada lado. */
+export const SENTIDO: Record<Lado, Punto> = { arriba: { x: 0, y: -1 }, derecha: { x: 1, y: 0 }, abajo: { x: 0, y: 1 }, izquierda: { x: -1, y: 0 } };
+
+const enElipse = (grados: number): Ancla => {
+  const r = (grados * Math.PI) / 180;
+  return { x: Math.round((0.5 + 0.5 * Math.cos(r)) * 1e4) / 1e4, y: Math.round((0.5 + 0.5 * Math.sin(r)) * 1e4) / 1e4 };
+};
+
 /**
- * Tramo visible de una arista entre dos elementos, desplazado en paralelo
- * cuando hay dos conexiones entre la misma pareja (relación recursiva).
- * Se traza de centro a centro: los nodos tienen relleno opaco y tapan la
- * parte interior, así que la línea siempre nace en el borde de la forma.
+ * Puntos del borde donde se puede anclar una conexión, todos sobre el
+ * contorno real de la forma: tres por lado en el rectángulo, los vértices y
+ * los puntos medios de los lados en el rombo, y ocho alrededor de la elipse.
  */
-export function tramo(origen: Punto, destino: Punto, desplazamiento: number): { desde: Punto; hasta: Punto } {
-  const n = normal(origen, destino);
-  return { desde: desplazar(origen, n, desplazamiento), hasta: desplazar(destino, n, desplazamiento) };
+export const ANCLAS: Record<TipoNodo, readonly Ancla[]> = {
+  entidad: [
+    { x: 0.25, y: 0 },
+    { x: 0.5, y: 0 },
+    { x: 0.75, y: 0 },
+    { x: 1, y: 0.25 },
+    { x: 1, y: 0.5 },
+    { x: 1, y: 0.75 },
+    { x: 0.75, y: 1 },
+    { x: 0.5, y: 1 },
+    { x: 0.25, y: 1 },
+    { x: 0, y: 0.75 },
+    { x: 0, y: 0.5 },
+    { x: 0, y: 0.25 },
+  ],
+  relacion: [
+    { x: 0.5, y: 0 },
+    { x: 0.75, y: 0.25 },
+    { x: 1, y: 0.5 },
+    { x: 0.75, y: 0.75 },
+    { x: 0.5, y: 1 },
+    { x: 0.25, y: 0.75 },
+    { x: 0, y: 0.5 },
+    { x: 0.25, y: 0.25 },
+  ],
+  atributo: [-90, -45, 0, 45, 90, 135, 180, 225].map(enElipse),
+};
+
+/** Coordenadas en el lienzo de un ancla de la caja. */
+export function puntoDeAncla(caja: Caja, ancla: Ancla): Punto {
+  return { x: caja.x + (ancla.x - 0.5) * caja.ancho, y: caja.y + (ancla.y - 0.5) * caja.alto };
+}
+
+/** El ancla de la forma más cercana a un punto del lienzo. */
+export function anclaMasCercana(forma: TipoNodo, caja: Caja, punto: Punto): Ancla {
+  let mejor = ANCLAS[forma][0]!;
+  let distancia = Infinity;
+  for (const a of ANCLAS[forma]) {
+    const p = puntoDeAncla(caja, a);
+    const d = Math.hypot(p.x - punto.x, p.y - punto.y);
+    if (d < distancia) {
+      distancia = d;
+      mejor = a;
+    }
+  }
+  return mejor;
+}
+
+/** Un extremo de una conexión: la forma, su caja y el ancla, si es fijo. */
+export interface Extremo {
+  forma: TipoNodo;
+  caja: Caja;
+  ancla?: Ancla;
+}
+
+export interface Tramo {
+  /** Desde y hasta dónde se traza la línea. */
+  desde: Punto;
+  hasta: Punto;
+  /** Dónde toca la línea el borde de cada forma (para las etiquetas y los extremos editables). */
+  bordeDesde: Punto;
+  bordeHasta: Punto;
+}
+
+/**
+ * Tramo visible de una conexión. Un extremo fijo sale de su ancla; uno
+ * flotante, del centro de su forma en dirección al otro extremo. Los nodos
+ * tienen relleno opaco y tapan la parte interior, así que la línea siempre
+ * nace en el borde. Si ambos extremos son flotantes y hay dos conexiones
+ * entre la misma pareja (relación recursiva), se desplazan en paralelo.
+ */
+export function extremos(a: Extremo, b: Extremo, desplazamiento: number): Tramo {
+  const fijoA = a.ancla ? puntoDeAncla(a.caja, a.ancla) : null;
+  const fijoB = b.ancla ? puntoDeAncla(b.caja, b.ancla) : null;
+  if (!fijoA && !fijoB) {
+    const n = normal(a.caja, b.caja);
+    return {
+      desde: desplazar(a.caja, n, desplazamiento),
+      hasta: desplazar(b.caja, n, desplazamiento),
+      bordeDesde: desplazar(puntoEnBorde(a.forma, a.caja, b.caja), n, desplazamiento),
+      bordeHasta: desplazar(puntoEnBorde(b.forma, b.caja, a.caja), n, desplazamiento),
+    };
+  }
+  const desde = fijoA ?? { x: a.caja.x, y: a.caja.y };
+  const hasta = fijoB ?? { x: b.caja.x, y: b.caja.y };
+  return { desde, hasta, bordeDesde: fijoA ?? puntoEnBorde(a.forma, a.caja, hasta), bordeHasta: fijoB ?? puntoEnBorde(b.forma, b.caja, desde) };
 }
 
 /** Resultado de alinear una figura que se arrastra: dónde queda y qué guías mostrar. */

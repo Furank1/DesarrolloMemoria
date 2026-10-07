@@ -91,3 +91,62 @@ describe("HU-06 estado del diagramador", () => {
     expect(copia.getState().documento()).toEqual(doc);
   });
 });
+
+describe("anclas de las conexiones", () => {
+  const arriba = { x: 0.5, y: 0 };
+  const abajo = { x: 0.5, y: 1 };
+
+  it("al conectar desde la entidad, cada ancla queda con su elemento aunque la arista se normalice", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 200 } });
+    const presta = e.getState().agregar("relacion", { posicion: { x: 0, y: 0 } });
+    e.getState().conectar(socio, presta, { a: arriba, b: abajo });
+    const doc = e.getState().documento();
+    expect(doc.aristas[0]).toMatchObject({ relacion: presta, entidad: socio, anclaRelacion: abajo, anclaEntidad: arriba });
+    expect(Diagrama.parse(doc)).toEqual(doc);
+    expect(crearEstado(doc).getState().documento()).toEqual(doc);
+  });
+
+  it("lo creado desde un elemento puede quedar anclado en ambos extremos", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    const presta = e.getState().agregar("relacion", { anclaId: socio, posicion: { x: 0, y: -150 }, anclas: { ancla: arriba, nuevo: abajo } });
+    expect(e.getState().documento().aristas[0]).toMatchObject({ relacion: presta, entidad: socio, anclaRelacion: abajo, anclaEntidad: arriba });
+  });
+
+  it("reanclar cambia un extremo, lo deja flotante con null y se deshace en un paso", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    e.getState().agregar("atributo", { anclaId: socio });
+    const id = e.getState().aristas[0]!.id;
+    e.getState().reanclar(id, "origen", arriba);
+    expect(e.getState().aristas[0]!.data).toMatchObject({ anclaOrigen: arriba });
+    e.getState().reanclar(id, "origen", null);
+    expect(e.getState().aristas[0]!.data?.anclaOrigen).toBeUndefined();
+    e.getState().deshacer();
+    expect(e.getState().aristas[0]!.data).toMatchObject({ anclaOrigen: arriba });
+  });
+
+  it("al reubicar con `flotantes` se quitan todas las anclas", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    e.getState().agregar("relacion", { anclaId: socio, anclas: { ancla: arriba, nuevo: abajo } });
+    e.getState().reubicar(new Map([[socio, { x: 40, y: 40 }]]), { registrar: true, flotantes: true });
+    const d = e.getState().aristas[0]!.data;
+    expect(d?.anclaOrigen).toBeUndefined();
+    expect(d?.anclaDestino).toBeUndefined();
+    e.getState().deshacer();
+    expect(e.getState().aristas[0]!.data).toMatchObject({ anclaOrigen: abajo, anclaDestino: arriba });
+  });
+
+  it("un documento sin anclas ni tamaños (guardado antes) se sigue leyendo igual", () => {
+    const antiguo = Diagrama.parse({
+      nodos: [
+        { id: "e", tipo: "entidad", nombre: "Socio", x: 0, y: 0 },
+        { id: "a", tipo: "atributo", nombre: "rut", x: 0, y: -90, clave: "clave" },
+      ],
+      aristas: [{ id: "c", tipo: "pertenencia", duenio: "e", atributo: "a" }],
+    });
+    expect(crearEstado(antiguo).getState().documento()).toEqual(antiguo);
+  });
+});

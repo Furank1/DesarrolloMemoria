@@ -1,4 +1,4 @@
-import { validarConexion, type Diagrama, type ResultadoConexion } from "@der/shared";
+import { validarConexion, type Ancla, type Diagrama, type ResultadoConexion } from "@der/shared";
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { createStore } from "zustand/vanilla";
 import type { Punto } from "./geometria";
@@ -28,6 +28,21 @@ export interface OpcionesAgregar {
   anclaId?: string | null;
   /** Dónde ponerlo si no queda conectado ni tiene posición fija (el centro de la vista). */
   respaldo?: Punto;
+  /** Anclas de la conexión con `anclaId`: en ese elemento y en el nuevo. Sin ellas, la conexión es flotante. */
+  anclas?: { ancla?: Ancla; nuevo?: Ancla };
+}
+
+/** Pone en una arista las anclas indicadas para cada uno de sus nodos (las que falten quedan flotantes). */
+function conAnclas(arista: AristaDER, porNodo: ReadonlyMap<string, Ancla | undefined>): AristaDER {
+  if (!arista.data) return arista;
+  const data: DatosArista = { ...arista.data };
+  const origen = porNodo.get(arista.source);
+  const destino = porNodo.get(arista.target);
+  if (origen) data.anclaOrigen = origen;
+  else delete data.anclaOrigen;
+  if (destino) data.anclaDestino = destino;
+  else delete data.anclaDestino;
+  return { ...arista, data };
 }
 
 /** Lo que se guarda en el historial: el diagrama sin selección. */
@@ -62,7 +77,10 @@ export interface EstadoDiagrama {
   aplicarCambiosNodos: (cambios: NodeChange<NodoDER>[]) => void;
   aplicarCambiosAristas: (cambios: EdgeChange<AristaDER>[]) => void;
   agregar: (variante: Variante, opciones?: OpcionesAgregar) => string;
-  conectar: (a: string, b: string) => ResultadoConexion;
+  /** Conecta dos elementos; `anclas` indica dónde se ancla cada extremo (sin ancla, flotante). */
+  conectar: (a: string, b: string, anclas?: { a?: Ancla; b?: Ancla }) => ResultadoConexion;
+  /** Cambia dónde se ancla un extremo de una conexión; `null` lo deja flotante. */
+  reanclar: (id: string, extremo: "origen" | "destino", ancla: Ancla | null) => void;
   renombrar: (id: string, nombre: string) => void;
   editar: (id: string | null) => void;
   actualizarNodo: (id: string, datos: Partial<DatosEntidad> | Partial<DatosRelacion> | Partial<DatosAtributo>) => void;
@@ -74,8 +92,11 @@ export interface EstadoDiagrama {
   cerrarAviso: () => void;
   deshacer: () => void;
   rehacer: () => void;
-  /** Cambia la posición de varios elementos; con `registrar`, antes guarda un paso de deshacer. */
-  reubicar: (posiciones: ReadonlyMap<string, Punto>, opciones?: { registrar?: boolean }) => void;
+  /**
+   * Cambia la posición de varios elementos; con `registrar`, antes guarda un
+   * paso de deshacer, y con `flotantes`, deja todas las conexiones sin ancla.
+   */
+  reubicar: (posiciones: ReadonlyMap<string, Punto>, opciones?: { registrar?: boolean; flotantes?: boolean }) => void;
   resaltar: (ids: string[]) => void;
   documento: () => Diagrama;
 }
@@ -162,7 +183,7 @@ export function crearEstado(inicial?: Diagrama) {
         set((s) => ({ aristas: applyEdgeChanges(cambios, s.aristas) }));
       },
 
-      agregar: (variante, { posicion, anclaId, respaldo } = {}) => {
+      agregar: (variante, { posicion, anclaId, respaldo, anclas } = {}) => {
         const { nodos, aristas } = get();
         const def = VARIANTES[variante];
         const id = nuevoId(def.tipo.slice(0, 3), nodos.map((n) => n.id));
@@ -172,7 +193,10 @@ export function crearEstado(inicial?: Diagrama) {
         const ancla = anclaId ? nodos.find((n) => n.id === anclaId) : undefined;
         if (ancla) {
           const r = validarConexion(aDocumento([...nodos, nodo], aristas), ancla.id, id);
-          if (r.ok) arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
+          if (r.ok) {
+            arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
+            if (anclas) arista = conAnclas(arista, new Map([[ancla.id, anclas.ancla], [id, anclas.nuevo]]));
+          }
         }
         nodo.position = posicion ?? (arista && ancla ? posicionJunto(ancla, def.tipo, nodos, aristas) : lugarLibre(respaldo ?? { x: 0, y: 0 }, def.tipo, nodos));
 
@@ -193,15 +217,35 @@ export function crearEstado(inicial?: Diagrama) {
         return id;
       },
 
-      conectar: (a, b) => {
+      conectar: (a, b, anclas) => {
         const { nodos, aristas } = get();
         const r = validarConexion(aDocumento(nodos, aristas), a, b);
         if (r.ok) {
           registrar();
-          const nueva = aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)));
+          // La arista queda normalizada (relación o dueño como origen): cada ancla va con su nodo.
+          let nueva = aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)));
+          if (anclas) nueva = conAnclas(nueva, new Map([[a, anclas.a], [b, anclas.b]]));
           set((s) => ({ aristas: [...aristas, nueva], recientes: new Set([...s.recientes, nueva.id]) }));
         }
         return r;
+      },
+
+      reanclar: (id, extremo, ancla) => {
+        const arista = get().aristas.find((a) => a.id === id);
+        if (!arista?.data) return;
+        const clave = extremo === "origen" ? "anclaOrigen" : "anclaDestino";
+        const actual = arista.data[clave];
+        if (actual?.x === ancla?.x && actual?.y === ancla?.y) return;
+        registrar();
+        set((s) => ({
+          aristas: s.aristas.map((a) => {
+            if (a.id !== id || !a.data) return a;
+            const data: DatosArista = { ...a.data };
+            if (ancla) data[clave] = ancla;
+            else delete data[clave];
+            return { ...a, data };
+          }),
+        }));
       },
 
       renombrar: (id, nombre) => {
@@ -267,9 +311,12 @@ export function crearEstado(inicial?: Diagrama) {
         set({ pasado: [...pasado, actual], futuro: futuro.slice(1), anuncio: { id: Date.now(), texto: "Se rehízo el cambio." } });
       },
 
-      reubicar: (posiciones, { registrar: conHistorial = false } = {}) => {
+      reubicar: (posiciones, { registrar: conHistorial = false, flotantes = false } = {}) => {
         if (conHistorial) registrar();
-        set((s) => ({ nodos: s.nodos.map((n) => (posiciones.has(n.id) ? { ...n, position: posiciones.get(n.id)! } : n)) }));
+        set((s) => ({
+          nodos: s.nodos.map((n) => (posiciones.has(n.id) ? { ...n, position: posiciones.get(n.id)! } : n)),
+          aristas: flotantes ? s.aristas.map((a) => (a.data?.anclaOrigen || a.data?.anclaDestino ? conAnclas(a, new Map()) : a)) : s.aristas,
+        }));
       },
 
       resaltar: (ids) => set({ resaltados: new Set(ids) }),

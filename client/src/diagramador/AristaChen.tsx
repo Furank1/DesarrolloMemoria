@@ -5,7 +5,7 @@ import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { CURVA } from "../movimiento";
 import { useAlmacen, useDiagrama } from "./contexto";
 import { lineaMano, semillaDe } from "./trazoMano";
-import { desplazar, direccion, normal, puntoEnBorde, tramo, type Caja } from "./geometria";
+import { desplazar, direccion, extremos, normal, type Caja } from "./geometria";
 import type { AristaDER, NodoDER } from "./modelo";
 
 function cajaDe(n: InternalNode<NodoDER>): Caja | null {
@@ -16,8 +16,9 @@ function cajaDe(n: InternalNode<NodoDER>): Caja | null {
 }
 
 /**
- * Conexión de Chen: línea recta sin flecha que sale del borde real de cada
- * forma, en la dirección del otro elemento, así que se reacomoda sola al mover.
+ * Conexión de Chen: línea recta sin flecha. Cada extremo sale del punto del
+ * borde donde se ancló o, si es flotante, del borde en la dirección del otro
+ * elemento, así que se reacomoda sola al mover.
  * La participación total se dibuja con línea doble y la cardinalidad (1, N, M)
  * se escribe junto al rombo, como en la notación clásica.
  */
@@ -35,7 +36,11 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   if (!a || !b || !data || !origen || !destino) return null;
 
   const desplazamiento = data.desplazamiento ?? 0;
-  const { desde, hasta } = tramo(a, b, desplazamiento);
+  const { desde, hasta, bordeDesde, bordeHasta } = extremos(
+    { forma: origen.type ?? "relacion", caja: a, ancla: data.anclaOrigen },
+    { forma: destino.type ?? "entidad", caja: b, ancla: data.anclaDestino },
+    desplazamiento,
+  );
   const ruta = `M ${desde.x},${desde.y} L ${hasta.x},${hasta.y}`;
   const color = selected || resaltada ? "var(--color-acento)" : "var(--color-tinta-2)";
   const dibujo = nueva ? { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.45, ease: CURVA } } : {};
@@ -43,12 +48,13 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
 
   let etiquetas = null;
   if (data.tipo === "participacion") {
-    const u = direccion(a, b);
-    const n = normal(a, b);
+    // El origen es siempre la relación: la letra va junto al rombo.
+    const bordeRelacion = bordeDesde;
+    const bordeEntidad = bordeHasta;
+    const u = direccion(bordeRelacion, bordeEntidad);
+    const n = normal(bordeRelacion, bordeEntidad);
     // Hacia afuera en las recursivas, para que las etiquetas no queden entre las dos líneas.
     const lado = desplazamiento < 0 ? -1 : 1;
-    const bordeRelacion = desplazar(puntoEnBorde(origen.type ?? "relacion", a, b), n, desplazamiento);
-    const bordeEntidad = desplazar(puntoEnBorde(destino.type ?? "entidad", b, a), n, desplazamiento);
     const letra = desplazar(desplazar(bordeRelacion, u, 15), n, 11 * lado);
     const medio = { x: (bordeRelacion.x + bordeEntidad.x) / 2, y: (bordeRelacion.y + bordeEntidad.y) / 2 };
     const rol = desplazar(desplazar(medio, u, 14), n, 12 * lado);
