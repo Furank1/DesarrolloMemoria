@@ -1,11 +1,21 @@
-import { EdgeLabelRenderer, useInternalNode, type ConnectionLineComponentProps, type EdgeProps, type InternalNode } from "@xyflow/react";
+import type { Ancla } from "@der/shared";
+import {
+  EdgeLabelRenderer,
+  useInternalNode,
+  useReactFlow,
+  useViewport,
+  ViewportPortal,
+  type ConnectionLineComponentProps,
+  type EdgeProps,
+  type InternalNode,
+} from "@xyflow/react";
 import { m } from "motion/react";
 import { useState } from "react";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { CURVA } from "../movimiento";
 import { useAlmacen, useDiagrama } from "./contexto";
 import { lineaMano, semillaDe } from "./trazoMano";
-import { anclaDeHandle, desplazar, direccion, extremos, normal, puntoDeAncla, type Caja } from "./geometria";
+import { ANCLAS, anclaDeHandle, anclaMasCercana, desplazar, direccion, extremos, normal, puntoDeAncla, type Caja, type Punto } from "./geometria";
 import type { AristaDER, NodoDER } from "./modelo";
 
 function cajaDe(n: InternalNode<NodoDER>): Caja | null {
@@ -110,7 +120,120 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
       {/* Zona de clic más ancha que la línea. */}
       <path d={ruta} fill="none" stroke="transparent" strokeWidth={16} className="react-flow__edge-interaction" />
       {etiquetas}
+      {selected ? (
+        <ExtremosEditables
+          id={id}
+          extremos={[
+            { extremo: "origen", nodo: origen, caja: a, borde: bordeDesde, opuesto: bordeHasta },
+            { extremo: "destino", nodo: destino, caja: b, borde: bordeHasta, opuesto: bordeDesde },
+          ]}
+        />
+      ) : null}
     </>
+  );
+}
+
+interface ExtremoEditable {
+  extremo: "origen" | "destino";
+  nodo: InternalNode<NodoDER>;
+  caja: Caja;
+  /** Dónde toca hoy la línea el borde de la figura, y el otro extremo. */
+  borde: Punto;
+  opuesto: Punto;
+}
+
+/** Distancia (en pantalla) a la que un extremo arrastrado se pega a un punto "x". */
+const IMAN = 14;
+
+/**
+ * Extremos de una conexión seleccionada. Se arrastran para cambiar dónde se
+ * ancla la línea en su figura: sobre un punto "x" queda fija ahí; sobre el
+ * cuerpo, flotante; fuera de la figura, no cambia. No se puede llevar a otra
+ * figura, porque eso cambiaría el significado de la conexión. Se dibujan sobre
+ * las figuras para que el borde no los tape.
+ */
+function ExtremosEditables({ id, extremos: lista }: { id: string; extremos: ExtremoEditable[] }) {
+  const almacen = useAlmacen();
+  const rf = useReactFlow();
+  // Los extremos y el imán se miden en la pantalla: igual de grandes con cualquier zoom.
+  const { zoom } = useViewport();
+  const [arrastre, setArrastre] = useState<{ indice: number; punto: Punto } | null>(null);
+
+  /** Ancla elegida al soltar en `p`: un punto "x", `null` (flotante) o `undefined` (fuera, se cancela). */
+  function destinoEn(e: ExtremoEditable, p: Punto): Ancla | null | undefined {
+    const forma = e.nodo.type ?? "entidad";
+    const ancla = anclaMasCercana(forma, e.caja, p);
+    const q = puntoDeAncla(e.caja, ancla);
+    if (Math.hypot(q.x - p.x, q.y - p.y) <= IMAN / zoom) return ancla;
+    const margen = 6 / zoom;
+    const dentro = Math.abs(p.x - e.caja.x) <= e.caja.ancho / 2 + margen && Math.abs(p.y - e.caja.y) <= e.caja.alto / 2 + margen;
+    return dentro ? null : undefined;
+  }
+
+  const activo = arrastre ? lista[arrastre.indice] : undefined;
+  const elegido = activo && arrastre ? destinoEn(activo, arrastre.punto) : undefined;
+
+  return (
+    <ViewportPortal>
+      <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
+        {activo && arrastre ? (
+          <g>
+            {ANCLAS[activo.nodo.type ?? "entidad"].map((a, i) => {
+              const p = puntoDeAncla(activo.caja, a);
+              const marcado = elegido && elegido.x === a.x && elegido.y === a.y;
+              return (
+                <path
+                  key={i}
+                  d={`M${p.x - 3.5 / zoom},${p.y - 3.5 / zoom} l${7 / zoom},${7 / zoom} m0,${-7 / zoom} l${-7 / zoom},${7 / zoom}`}
+                  stroke="var(--color-acento)"
+                  strokeWidth={marcado ? 2.4 : 1.6}
+                  vectorEffect="non-scaling-stroke"
+                  strokeLinecap="round"
+                  opacity={marcado ? 1 : 0.6}
+                />
+              );
+            })}
+            <path
+              d={`M${activo.opuesto.x},${activo.opuesto.y} L${arrastre.punto.x},${arrastre.punto.y}`}
+              stroke={elegido === undefined ? "var(--color-tinta-3)" : "var(--color-acento)"}
+              strokeWidth={1.6}
+              strokeDasharray="5 4"
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+            />
+          </g>
+        ) : null}
+        {lista.map((e, i) => {
+          const p = arrastre?.indice === i ? arrastre.punto : e.borde;
+          return (
+            <circle
+              key={e.extremo}
+              cx={p.x}
+              cy={p.y}
+              r={5 / zoom}
+              vectorEffect="non-scaling-stroke"
+              className="extremo-arista nodrag nopan pointer-events-auto"
+              onPointerDown={(ev) => {
+                ev.stopPropagation();
+                ev.currentTarget.setPointerCapture(ev.pointerId);
+                setArrastre({ indice: i, punto: e.borde });
+              }}
+              onPointerMove={(ev) => {
+                if (arrastre?.indice !== i) return;
+                setArrastre({ indice: i, punto: rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }) });
+              }}
+              onPointerUp={(ev) => {
+                if (arrastre?.indice !== i) return;
+                const ancla = destinoEn(e, rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY }));
+                setArrastre(null);
+                if (ancla !== undefined) almacen.getState().reanclar(id, e.extremo, ancla);
+              }}
+              onPointerCancel={() => setArrastre(null)}
+            />
+          );
+        })}
+      </svg>
+    </ViewportPortal>
   );
 }
 

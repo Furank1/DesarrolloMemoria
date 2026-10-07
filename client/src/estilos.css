@@ -628,6 +628,18 @@ button:not(:disabled):active {
   scale: 1.2;
 }
 
+/* Extremos de una conexión seleccionada: se arrastran para cambiar dónde se ancla. */
+.lienzo-der .extremo-arista {
+  fill: var(--color-superficie);
+  stroke: var(--color-acento);
+  stroke-width: 1.6;
+  cursor: move;
+  transition: fill var(--dur-rapida, 0.14s);
+}
+.lienzo-der .extremo-arista:hover {
+  fill: var(--color-acento);
+}
+
 /* Entrada suave de avisos y menús. */
 @keyframes aparecer {
   from {
