@@ -111,7 +111,7 @@ export const ANCLAS: Record<TipoNodo, readonly Ancla[]> = {
 /**
  * Ancla que corresponde a un punto de conexión de la figura: `a-<n>` es el
  * punto "x" número n; `f-<lado>`, la flecha de ese lado. Soltar sobre el
- * cuerpo (`destino`) o cualquier otro deja el extremo flotante.
+ * cuerpo (`destino`) no corresponde a ninguna cruz: quien conecta elige la más cercana al cursor.
  */
 export function anclaDeHandle(forma: TipoNodo, handle: string | null | undefined): Ancla | undefined {
   if (!handle) return undefined;
@@ -138,6 +138,18 @@ export function anclaMasCercana(forma: TipoNodo, caja: Caja, punto: Punto): Ancl
     }
   }
   return mejor;
+}
+
+/**
+ * Cruces enfrentadas de dos figuras: en cada una, la más cercana al punto
+ * donde la recta entre ambos centros cruza su borde. Es donde se anclan las
+ * conexiones que se crean sin elegir una cruz (desde la paleta o un atajo).
+ */
+export function anclasEnfrentadas(formaA: TipoNodo, cajaA: Caja, formaB: TipoNodo, cajaB: Caja): { a: Ancla; b: Ancla } {
+  return {
+    a: anclaMasCercana(formaA, cajaA, puntoEnBorde(formaA, cajaA, cajaB)),
+    b: anclaMasCercana(formaB, cajaB, puntoEnBorde(formaB, cajaB, cajaA)),
+  };
 }
 
 /** Un extremo de una conexión: la forma, su caja y el ancla, si es fijo. */

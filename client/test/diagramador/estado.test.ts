@@ -139,6 +139,28 @@ describe("anclas de las conexiones", () => {
     expect(e.getState().aristas[0]!.data).toMatchObject({ anclaOrigen: abajo, anclaDestino: arriba });
   });
 
+  it("ninguna conexión nueva queda flotante: sin cruz elegida, se ancla en las enfrentadas", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    // Desde la paleta o un atajo, con la entidad seleccionada.
+    e.getState().agregar("atributo", { anclaId: socio, posicion: { x: 0, y: -120 } });
+    const presta = e.getState().agregar("relacion", { posicion: { x: 300, y: 0 } });
+    // Arrastrando y soltando sobre el cuerpo, sin cruz.
+    e.getState().conectar(presta, socio);
+    const [pertenencia, participacion] = e.getState().documento().aristas;
+    expect(pertenencia).toMatchObject({ anclaDuenio: { x: 0.5, y: 0 }, anclaAtributo: { x: 0.5, y: 1 } });
+    expect(participacion).toMatchObject({ anclaRelacion: { x: 0, y: 0.5 }, anclaEntidad: { x: 1, y: 0.5 } });
+  });
+
+  it("después de ordenar, todas las conexiones vuelven a una cruz", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    e.getState().agregar("relacion", { anclaId: socio, posicion: { x: 300, y: 0 } });
+    e.getState().reubicar(new Map([[socio, { x: 300, y: 300 }]]), { registrar: true, flotantes: true });
+    e.getState().anclarTodas();
+    expect(e.getState().documento().aristas[0]).toMatchObject({ anclaRelacion: { x: 0.5, y: 1 }, anclaEntidad: { x: 0.5, y: 0 } });
+  });
+
   it("cambiar el tamaño lo guarda en el documento y se deshace en un paso", () => {
     const e = crearEstado();
     const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });

@@ -29,7 +29,7 @@ import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, EVENTO_GUIA, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
-import { alinear, anclaDeHandle, type Caja, type Punto } from "./geometria";
+import { alinear, anclaDeHandle, anclaMasCercana, type Caja, type Punto } from "./geometria";
 import { Icono, IconoVariante } from "./Iconos";
 import { Inspector } from "./Inspector";
 import { MenuRapido } from "./MenuRapido";
@@ -38,6 +38,7 @@ import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, ty
 import { Atributo, Entidad, Relacion } from "./nodos/Formas";
 import { Paleta, TIPO_ARRASTRE } from "./Paleta";
 import { AvisoLienzo, EstadoVacio, MenuCreacion, type MenuAbierto } from "./Superposiciones";
+import { cajaDeNodo } from "./ubicacion";
 
 const tiposNodo: NodeTypes = { entidad: Entidad, relacion: Relacion, atributo: Atributo };
 const tiposArista: EdgeTypes = { chen: AristaChen };
@@ -99,7 +100,7 @@ const PASOS_RECORRIDO: PasoRecorrido[] = [
     selector: '[data-recorrido="lienzo"]',
     lado: "dentro",
     titulo: "El lienzo",
-    texto: "Pasa el cursor por una figura: un clic en sus flechas crea la siguiente, y arrastrando desde ellas o desde los puntos × la unes con otra. Con una figura seleccionada, lo que agregues se conecta a ella. Atajos: E, R, A y K.",
+    texto: "Pasa el cursor por una figura: un clic en sus flechas crea la siguiente, y arrastrando desde ellas o desde las cruces del borde la unes con otra. Con una figura seleccionada, lo que agregues se conecta a ella. Atajos: E, R, A y K.",
   },
   {
     selector: '[data-recorrido="barra"]',
@@ -270,18 +271,28 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
     [rf],
   );
 
-  /** Ancla del punto de conexión `handle` de un elemento (punto "x" o flecha); sin ancla, flotante. */
+  // Última posición del puntero sobre el lienzo: al soltar una conexión sobre el cuerpo de una figura, decide la cruz.
+  const puntero = useRef<Punto | null>(null);
+
+  /**
+   * Cruz donde se ancla una conexión en un elemento: la del punto de conexión
+   * `handle` (cruz o flecha) o, si se soltó sobre el cuerpo, la más cercana al
+   * puntero. Las líneas nunca llegan al centro de una figura.
+   */
   const anclaDe = useCallback(
-    (nodoId: string, handle: string | null | undefined) => {
-      const tipo = almacen.getState().nodos.find((n) => n.id === nodoId)?.type;
-      return tipo ? anclaDeHandle(tipo, handle) : undefined;
+    (nodoId: string, handle: string | null | undefined, cliente?: Punto | null) => {
+      const nodo = almacen.getState().nodos.find((n) => n.id === nodoId);
+      if (!nodo) return undefined;
+      const fija = anclaDeHandle(nodo.type, handle);
+      if (fija || !cliente) return fija;
+      return anclaMasCercana(nodo.type, cajaDeNodo(nodo), rf.screenToFlowPosition(cliente));
     },
-    [almacen],
+    [almacen, rf],
   );
 
   const alConectar = useCallback(
     (c: Connection) => {
-      const r = almacen.getState().conectar(c.source, c.target, { a: anclaDe(c.source, c.sourceHandle), b: anclaDe(c.target, c.targetHandle) });
+      const r = almacen.getState().conectar(c.source, c.target, { a: anclaDe(c.source, c.sourceHandle), b: anclaDe(c.target, c.targetHandle, puntero.current) });
       if (!r.ok) almacen.getState().avisar(r.motivo);
     },
     [almacen, anclaDe],
@@ -303,16 +314,15 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       if (!desde || estado.isValid) return;
       const hacia = estado.toNode?.id;
       const anclaOrigen = anclaDe(desde, estado.fromHandle?.id);
+      const p = "changedTouches" in evento ? evento.changedTouches[0] : evento;
+      const cliente = p ? { x: p.clientX, y: p.clientY } : null;
       if (hacia && hacia !== desde) {
         // Soltó sobre un elemento: o se conecta (si solo erró el punto exacto) o se explica por qué no.
-        const r = s.conectar(desde, hacia, { a: anclaOrigen, b: anclaDe(hacia, estado.toHandle?.id) });
+        const r = s.conectar(desde, hacia, { a: anclaOrigen, b: anclaDe(hacia, estado.toHandle?.id, cliente) });
         if (!r.ok) s.avisar(r.motivo);
         return;
       }
-      if (!hacia) {
-        const p = "changedTouches" in evento ? evento.changedTouches[0] : evento;
-        if (p) abrirMenu({ x: p.clientX, y: p.clientY }, desde, anclaOrigen);
-      }
+      if (!hacia && cliente) abrirMenu(cliente, desde, anclaOrigen);
     },
     [almacen, abrirMenu, anclaDe],
   );
@@ -380,7 +390,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       const destino = await calcularOrden(elementos, s.aristas);
       const origen = new Map(s.nodos.map((n) => [n.id, n.position]));
       const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      // Tras reacomodar, las anclas fijas apuntarían hacia cualquier lado: todas las conexiones quedan flotantes.
+      // Durante el reacomodo las conexiones siguen a las figuras como flotantes; al final se anclan de nuevo.
       almacen.getState().reubicar(origen, { registrar: true, flotantes: true });
       await new Promise<void>((listo) => {
         const inicio = performance.now();
@@ -399,6 +409,8 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
         };
         requestAnimationFrame(paso);
       });
+      // Ya en su lugar, cada conexión vuelve a una cruz: la enfrentada a la otra figura.
+      almacen.getState().anclarTodas();
       void rf.fitView({ padding: 0.2, maxZoom: 1.1, duration: 400 });
     } finally {
       setOrdenando(false);
@@ -475,7 +487,14 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />
-        <div ref={lienzo} data-recorrido="lienzo" className="relative min-w-0 flex-1" onDragOver={alArrastrarEncima} onDrop={alSoltar}>
+        <div
+          ref={lienzo}
+          data-recorrido="lienzo"
+          className="relative min-w-0 flex-1"
+          onDragOver={alArrastrarEncima}
+          onDrop={alSoltar}
+          onPointerMove={(e) => (puntero.current = { x: e.clientX, y: e.clientY })}
+        >
           <ContextoObservaciones.Provider value={observacionesPorElemento}>
             <ReactFlow<NodoDER, AristaDER>
               nodes={nodosAccesibles}

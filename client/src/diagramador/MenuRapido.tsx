@@ -12,15 +12,10 @@ import { TAMANO_ESTIMADO, VARIANTES, type NodoDER, type Variante } from "./model
 import { DetalleElemento } from "./Paleta";
 import { opcionesConectables } from "./Superposiciones";
 import { elipseMano, lineaMano, rectanguloMano, romboMano } from "./trazoMano";
-import { posicionEnDireccion } from "./ubicacion";
+import { cajaDeNodo, posicionEnDireccion } from "./ubicacion";
 
 /** Distancia del borde de la figura a la punta de su flecha (12 de separación + 22 de flecha). */
 const HASTA_LA_PUNTA = 34;
-
-function cajaDe(n: NodoDER): Caja {
-  const estimado = TAMANO_ESTIMADO[n.type];
-  return { x: n.position.x, y: n.position.y, ancho: n.measured?.width ?? estimado.ancho, alto: n.measured?.height ?? estimado.alto };
-}
 
 /** Cómo se acomoda la barra respecto de la punta de la flecha, hacia afuera de la figura. */
 const ACOMODO: Record<Lado, string> = {
@@ -53,7 +48,7 @@ export function MenuRapido({ lienzo }: { lienzo: RefObject<HTMLDivElement> }) {
   if (!flecha || !nodo || !opciones.length) return null;
 
   const { lado } = flecha;
-  const caja = cajaDe(nodo);
+  const caja = cajaDeNodo(nodo);
   const punta = desplazar(puntoDeAncla(caja, ANCLA_LADO[lado]), SENTIDO[lado], HASTA_LA_PUNTA);
   const r = lienzo.current?.getBoundingClientRect();
   const enPantalla = rf.flowToScreenPosition(punta);
@@ -87,7 +82,7 @@ export function MenuRapido({ lienzo }: { lienzo: RefObject<HTMLDivElement> }) {
                 onPointerLeave={() => setPrevia((p) => (p === v ? null : p))}
                 onFocus={() => setPrevia(v)}
                 onClick={() => almacen.getState().agregarEnDireccion(nodo.id, lado, v)}
-                className="group grid h-8 w-10 place-items-center rounded-lg outline-none transition hover:bg-acento-suave focus-visible:bg-acento-suave"
+                className="group grid h-8 w-10 place-items-center rounded-lg outline-none transition hover:bg-superficie-2 focus-visible:bg-superficie-2"
               >
                 <IconoVariante variante={v} className="h-4 w-[26px] transition-transform duration-200 group-hover:scale-110" />
               </button>
@@ -135,14 +130,14 @@ function Silueta({ desde, lado, variante, nodos }: { desde: NodoDER; lado: Lado;
   const centro = posicionEnDireccion(desde, lado, def.tipo, nodos);
   const { ancho, alto } = TAMANO_ESTIMADO[def.tipo];
   const caja: Caja = { ...centro, ancho, alto };
-  const inicio = puntoDeAncla(cajaDe(desde), ANCLA_LADO[lado]);
+  const inicio = puntoDeAncla(cajaDeNodo(desde), ANCLA_LADO[lado]);
   const fin = puntoDeAncla(caja, ANCLA_LADO[OPUESTO[lado]]);
   const doble = "debil" in def.datos ? def.datos.debil : "identificadora" in def.datos ? def.datos.identificadora : false;
   const rel = (p: Punto) => ({ x: p.x - centro.x, y: p.y - centro.y });
 
   let dibujo;
   if (mano) {
-    const opciones = { seed: 7, stroke: "var(--color-acento)", strokeWidth: 1.4, strokeLineDash: [6, 4], fill: "color-mix(in oklab, var(--color-acento) 10%, transparent)" };
+    const opciones = { seed: 7, stroke: "var(--color-tinta-3)", strokeWidth: 1.4, strokeLineDash: [6, 4], fill: "color-mix(in oklab, var(--color-tinta-3) 8%, transparent)" };
     const rutas =
       def.tipo === "entidad"
         ? rectanguloMano(-ancho / 2, -alto / 2, ancho, alto, opciones)
@@ -151,15 +146,15 @@ function Silueta({ desde, lado, variante, nodos }: { desde: NodoDER; lado: Lado;
           : elipseMano(0, 0, ancho, alto, opciones);
     const a = rel(inicio);
     const b = rel(fin);
-    const linea = lineaMano(a.x, a.y, b.x, b.y, { seed: 8, stroke: "var(--color-acento)", strokeWidth: 1.3, strokeLineDash: [5, 4] });
+    const linea = lineaMano(a.x, a.y, b.x, b.y, { seed: 8, stroke: "var(--color-tinta-3)", strokeWidth: 1.3, strokeLineDash: [5, 4] });
     dibujo = [...linea, ...rutas].map((r, i) => <path key={i} d={r.d} stroke={r.stroke} strokeWidth={r.strokeWidth} fill={r.fill ?? "none"} strokeDasharray="6 4" strokeLinecap="round" />);
   } else {
     const a = rel(inicio);
     const b = rel(fin);
     dibujo = (
       <>
-        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-acento)" strokeWidth={1.4} strokeDasharray="5 4" strokeLinecap="round" />
-        <g fill="color-mix(in oklab, var(--color-acento) 10%, transparent)" stroke="var(--color-acento)" strokeWidth={1.5} strokeDasharray="6 4" strokeLinejoin="round">
+        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-tinta-3)" strokeWidth={1.4} strokeDasharray="5 4" strokeLinecap="round" />
+        <g fill="color-mix(in oklab, var(--color-tinta-3) 8%, transparent)" stroke="var(--color-tinta-3)" strokeWidth={1.5} strokeDasharray="6 4" strokeLinejoin="round">
           {contorno(def.tipo, ancho, alto, doble)}
         </g>
       </>

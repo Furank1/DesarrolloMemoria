@@ -65,14 +65,14 @@ const SIGUIENTE: Partial<Record<TipoNodo, Variante>> = { entidad: "relacion", re
  *   desde ese lado y, en entidades y relaciones, un clic crea la figura
  *   siguiente y pasar el cursor muestra el menú rápido;
  * - un destino invisible del tamaño de la figura, que solo recibe el puntero
- *   mientras se conecta: soltar sobre el cuerpo deja la línea flotante.
+ *   mientras se conecta: soltar sobre el cuerpo ancla la línea en la cruz más cercana al cursor.
  */
 export function Conectores({ id, forma }: { id: string; forma: TipoNodo }) {
   return (
     <>
       {ANCLAS[forma].map((a, i) => (
         <Handle key={i} id={`a-${i}`} type="source" position={ladoDe(a)} className="ancla" style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%` }}>
-          <svg aria-hidden="true" viewBox="0 0 8 8" className="pointer-events-none h-2 w-2 overflow-visible">
+          <svg aria-hidden="true" viewBox="0 0 8 8" className="pointer-events-none h-1.5 w-1.5 overflow-visible">
             <path d="M1 1 7 7M7 1 1 7" />
           </svg>
         </Handle>

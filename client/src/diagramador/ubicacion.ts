@@ -1,5 +1,5 @@
 import type { TipoNodo } from "@der/shared";
-import { SENTIDO, type Lado, type Punto } from "./geometria";
+import { SENTIDO, type Caja, type Lado, type Punto } from "./geometria";
 import { TAMANO_ESTIMADO, type AristaDER, type NodoDER } from "./modelo";
 
 /*
@@ -15,6 +15,11 @@ const aGrilla = (p: Punto): Punto => ({ x: Math.round(p.x / GRILLA) * GRILLA, y:
 function tamano(n: NodoDER) {
   const estimado = TAMANO_ESTIMADO[n.type];
   return { ancho: n.measured?.width ?? estimado.ancho, alto: n.measured?.height ?? estimado.alto };
+}
+
+/** Caja de un nodo (su centro y su tamaño medido, o el estimado si aún no se mide). */
+export function cajaDeNodo(n: NodoDER): Caja {
+  return { x: n.position.x, y: n.position.y, ...tamano(n) };
 }
 
 /** true si una forma de tipo `tipo` centrada en `p` se superpone con algún nodo. */

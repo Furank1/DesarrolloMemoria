@@ -147,8 +147,8 @@ const IMAN = 14;
 
 /**
  * Extremos de una conexión seleccionada. Se arrastran para cambiar dónde se
- * ancla la línea en su figura: sobre un punto "x" queda fija ahí; sobre el
- * cuerpo, flotante; fuera de la figura, no cambia. No se puede llevar a otra
+ * ancla la línea en su figura: queda en la cruz más cercana a donde se suelta,
+ * y fuera de la figura no cambia. No se puede llevar a otra
  * figura, porque eso cambiaría el significado de la conexión. Se dibujan sobre
  * las figuras para que el borde no los tape.
  */
@@ -159,15 +159,15 @@ function ExtremosEditables({ id, extremos: lista }: { id: string; extremos: Extr
   const { zoom } = useViewport();
   const [arrastre, setArrastre] = useState<{ indice: number; punto: Punto } | null>(null);
 
-  /** Ancla elegida al soltar en `p`: un punto "x", `null` (flotante) o `undefined` (fuera, se cancela). */
-  function destinoEn(e: ExtremoEditable, p: Punto): Ancla | null | undefined {
+  /** Cruz elegida al soltar en `p`: la más cercana si se suelta cerca de ella o sobre la figura; `undefined` fuera (se cancela). */
+  function destinoEn(e: ExtremoEditable, p: Punto): Ancla | undefined {
     const forma = e.nodo.type ?? "entidad";
     const ancla = anclaMasCercana(forma, e.caja, p);
     const q = puntoDeAncla(e.caja, ancla);
     if (Math.hypot(q.x - p.x, q.y - p.y) <= IMAN / zoom) return ancla;
     const margen = 6 / zoom;
     const dentro = Math.abs(p.x - e.caja.x) <= e.caja.ancho / 2 + margen && Math.abs(p.y - e.caja.y) <= e.caja.alto / 2 + margen;
-    return dentro ? null : undefined;
+    return dentro ? ancla : undefined;
   }
 
   const activo = arrastre ? lista[arrastre.indice] : undefined;
@@ -184,18 +184,18 @@ function ExtremosEditables({ id, extremos: lista }: { id: string; extremos: Extr
               return (
                 <path
                   key={i}
-                  d={`M${p.x - 3.5 / zoom},${p.y - 3.5 / zoom} l${7 / zoom},${7 / zoom} m0,${-7 / zoom} l${-7 / zoom},${7 / zoom}`}
-                  stroke="var(--color-acento)"
-                  strokeWidth={marcado ? 2.4 : 1.6}
+                  d={`M${p.x - 2.5 / zoom},${p.y - 2.5 / zoom} l${5 / zoom},${5 / zoom} m0,${-5 / zoom} l${-5 / zoom},${5 / zoom}`}
+                  stroke={marcado ? "var(--color-tinta)" : "var(--color-tinta-3)"}
+                  strokeWidth={marcado ? 1.8 : 1.3}
                   vectorEffect="non-scaling-stroke"
                   strokeLinecap="round"
-                  opacity={marcado ? 1 : 0.6}
+                  opacity={marcado ? 0.9 : 0.45}
                 />
               );
             })}
             <path
               d={`M${activo.opuesto.x},${activo.opuesto.y} L${arrastre.punto.x},${arrastre.punto.y}`}
-              stroke={elegido === undefined ? "var(--color-tinta-3)" : "var(--color-acento)"}
+              stroke={elegido === undefined ? "var(--color-tinta-3)" : "var(--color-tinta-2)"}
               strokeWidth={1.6}
               strokeDasharray="5 4"
               vectorEffect="non-scaling-stroke"

@@ -1,7 +1,7 @@
 import { validarConexion, type Ancla, type Diagrama, type ResultadoConexion } from "@der/shared";
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { createStore } from "zustand/vanilla";
-import { ANCLA_LADO, OPUESTO, type Lado, type Punto } from "./geometria";
+import { ANCLA_LADO, anclasEnfrentadas, OPUESTO, type Lado, type Punto } from "./geometria";
 import {
   aDocumento,
   aristaDesde,
@@ -19,7 +19,7 @@ import {
   type NodoDER,
   type Variante,
 } from "./modelo";
-import { lugarLibre, posicionEnDireccion, posicionJunto } from "./ubicacion";
+import { cajaDeNodo, lugarLibre, posicionEnDireccion, posicionJunto } from "./ubicacion";
 
 export interface OpcionesAgregar {
   /** Posición fija (al soltar desde la paleta o elegir en el menú). */
@@ -28,8 +28,27 @@ export interface OpcionesAgregar {
   anclaId?: string | null;
   /** Dónde ponerlo si no queda conectado ni tiene posición fija (el centro de la vista). */
   respaldo?: Punto;
-  /** Anclas de la conexión con `anclaId`: en ese elemento y en el nuevo. Sin ellas, la conexión es flotante. */
+  /** Cruces de la conexión con `anclaId`: en ese elemento y en el nuevo. Las que falten se eligen enfrentadas. */
   anclas?: { ancla?: Ancla; nuevo?: Ancla };
+}
+
+/**
+ * Ancla los dos extremos de una arista: en la cruz indicada para cada nodo o,
+ * si no se indicó, en la cruz enfrentada al otro. Las conexiones nuevas nunca
+ * quedan flotantes: siempre llegan a una cruz del borde.
+ */
+function completarAnclas(arista: AristaDER, nodos: readonly NodoDER[], dadas: ReadonlyMap<string, Ancla | undefined>): AristaDER {
+  const origen = nodos.find((n) => n.id === arista.source);
+  const destino = nodos.find((n) => n.id === arista.target);
+  if (!origen || !destino) return conAnclas(arista, dadas);
+  const enfrentadas = anclasEnfrentadas(origen.type, cajaDeNodo(origen), destino.type, cajaDeNodo(destino));
+  return conAnclas(
+    arista,
+    new Map([
+      [origen.id, dadas.get(origen.id) ?? enfrentadas.a],
+      [destino.id, dadas.get(destino.id) ?? enfrentadas.b],
+    ]),
+  );
 }
 
 /** Pone en una arista las anclas indicadas para cada uno de sus nodos (las que falten quedan flotantes). */
@@ -91,7 +110,7 @@ export interface EstadoDiagrama {
   /** El cursor llegó al menú: no se cierra. */
   mantenerFlecha: () => void;
   cerrarFlecha: () => void;
-  /** Conecta dos elementos; `anclas` indica dónde se ancla cada extremo (sin ancla, flotante). */
+  /** Conecta dos elementos; `anclas` indica la cruz de cada extremo (si falta, la enfrentada al otro). */
   conectar: (a: string, b: string, anclas?: { a?: Ancla; b?: Ancla }) => ResultadoConexion;
   /** Cambia dónde se ancla un extremo de una conexión; `null` lo deja flotante. */
   reanclar: (id: string, extremo: "origen" | "destino", ancla: Ancla | null) => void;
@@ -111,6 +130,12 @@ export interface EstadoDiagrama {
    * paso de deshacer, y con `flotantes`, deja todas las conexiones sin ancla.
    */
   reubicar: (posiciones: ReadonlyMap<string, Punto>, opciones?: { registrar?: boolean; flotantes?: boolean }) => void;
+  /**
+   * Ancla en las cruces enfrentadas cada conexión que tenga un extremo
+   * flotante. Es parte del paso en curso (por ejemplo, el de ordenar): no
+   * registra uno nuevo.
+   */
+  anclarTodas: () => void;
   resaltar: (ids: string[]) => void;
   documento: () => Diagrama;
 }
@@ -245,12 +270,11 @@ export function crearEstado(inicial?: Diagrama) {
         const ancla = anclaId ? nodos.find((n) => n.id === anclaId) : undefined;
         if (ancla) {
           const r = validarConexion(aDocumento([...nodos, nodo], aristas), ancla.id, id);
-          if (r.ok) {
-            arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
-            if (anclas) arista = conAnclas(arista, new Map([[ancla.id, anclas.ancla], [id, anclas.nuevo]]));
-          }
+          if (r.ok) arista = aristaDesde(r.arista, nuevoId("con", aristas.map((a) => a.id)));
         }
         nodo.position = posicion ?? (arista && ancla ? posicionJunto(ancla, def.tipo, nodos, aristas) : lugarLibre(respaldo ?? { x: 0, y: 0 }, def.tipo, nodos));
+        // Ya ubicado, la conexión se ancla en las cruces pedidas o, si no se pidieron, en las enfrentadas.
+        if (arista && ancla) arista = completarAnclas(arista, [ancla, nodo], new Map([[ancla.id, anclas?.ancla], [id, anclas?.nuevo]]));
 
         registrar();
         // Nombrar lo recién creado es parte de crearlo: se deshace junto.
@@ -311,7 +335,7 @@ export function crearEstado(inicial?: Diagrama) {
           registrar();
           // La arista queda normalizada (relación o dueño como origen): cada ancla va con su nodo.
           let nueva = aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)));
-          if (anclas) nueva = conAnclas(nueva, new Map([[a, anclas.a], [b, anclas.b]]));
+          nueva = completarAnclas(nueva, nodos, new Map([[a, anclas?.a], [b, anclas?.b]]));
           set((s) => ({ aristas: [...aristas, nueva], recientes: new Set([...s.recientes, nueva.id]) }));
         }
         return r;
@@ -405,6 +429,15 @@ export function crearEstado(inicial?: Diagrama) {
           aristas: flotantes ? s.aristas.map((a) => (a.data?.anclaOrigen || a.data?.anclaDestino ? conAnclas(a, new Map()) : a)) : s.aristas,
         }));
       },
+
+      anclarTodas: () =>
+        set((s) => ({
+          aristas: s.aristas.map((a) =>
+            a.data && (!a.data.anclaOrigen || !a.data.anclaDestino)
+              ? completarAnclas(a, s.nodos, new Map([[a.source, a.data.anclaOrigen], [a.target, a.data.anclaDestino]]))
+              : a,
+          ),
+        })),
 
       resaltar: (ids) => set({ resaltados: new Set(ids) }),
 

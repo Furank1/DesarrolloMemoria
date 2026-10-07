@@ -159,8 +159,8 @@ const PASOS: [string, string][] = [
   ["Agregar", "Haz clic en un elemento de la paleta o arrástralo al lienzo. Con doble clic en un espacio vacío eliges qué crear ahí."],
   ["Encadenar", "Con un elemento seleccionado, lo que agregues se conecta a él. Selecciona una entidad y presiona A varias veces para sumarle atributos."],
   ["Flechas", "Pasa el cursor sobre una entidad o relación. Un clic en una de sus flechas crea la figura siguiente en esa dirección; si te detienes en ella, eliges qué crear."],
-  ["Conectar", "Arrastra desde una flecha o un punto × del borde hasta otra figura. Sobre un punto ×, la línea queda fija ahí; sobre el cuerpo, se acomoda sola. En un espacio vacío, eliges qué crear conectado."],
-  ["Anclar", "Selecciona una línea y arrastra uno de sus extremos a otro punto × de la misma figura."],
+  ["Conectar", "Arrastra desde una flecha o una cruz del borde hasta otra figura. La línea llega a la cruz donde la sueltes o, si la sueltas sobre la figura, a la más cercana. En un espacio vacío, eliges qué crear conectado."],
+  ["Anclar", "Selecciona una línea y arrastra uno de sus extremos a otra cruz de la misma figura."],
   ["Tamaño", "Selecciona una figura y arrastra uno de sus ocho puntos. Si el nombre no cabe, la figura crece sola."],
   ["Renombrar", "Doble clic sobre el elemento, o Enter con el elemento seleccionado."],
   ["Cardinalidad", "Selecciona la relación o una de sus líneas y elige participación (parcial o total) y cardinalidad (1 o N) en el panel de propiedades."],
@@ -229,10 +229,10 @@ export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly 
   const haySeleccion = useDiagrama((s) => s.nodos.some((n) => n.selected));
 
   const pista = conectando
-    ? "Suelta sobre un punto × para fijar la línea, sobre un elemento resaltado para conectarlo, o en un espacio vacío para crear uno nuevo."
+    ? "Suelta sobre una cruz o un elemento resaltado para conectarlo, o en un espacio vacío para crear uno nuevo."
     : haySeleccion
       ? "Doble clic o Enter para renombrar · Supr para eliminar · lo que agregues se conecta a la selección"
-      : "Pasa el cursor por una figura y arrastra desde sus flechas o puntos × para conectarla";
+      : "Pasa el cursor por una figura y arrastra desde sus flechas o cruces para conectarla";
 
   return (
     <div data-recorrido="estado" className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-fondo/60 px-4 text-[12px]">

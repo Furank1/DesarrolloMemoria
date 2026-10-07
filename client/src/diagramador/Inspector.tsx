@@ -357,7 +357,7 @@ function PanelAtributo({ nodo }: { nodo: NodoAtributoRF }) {
         ]}
       />
       {d.compuesto && !subatributos.length ? <Ayuda>Con este atributo seleccionado, agrega atributos desde la paleta para crear sus subatributos.</Ayuda> : null}
-      {!duenio ? <Ayuda>Arrastra desde una de sus flechas o puntos × hasta la entidad o relación a la que pertenece.</Ayuda> : null}
+      {!duenio ? <Ayuda>Arrastra desde una de sus flechas o cruces hasta la entidad o relación a la que pertenece.</Ayuda> : null}
     </>
   );
 }
