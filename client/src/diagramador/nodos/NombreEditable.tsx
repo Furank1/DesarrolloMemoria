@@ -4,7 +4,7 @@ import { useDiagrama } from "../contexto";
 /**
  * Nombre de un elemento, editable en el mismo lienzo (doble clic, Enter o F2).
  * Enter confirma, Esc deshace, y un nombre vacío vuelve al que tenía. El campo
- * crece con el texto gracias a una copia invisible que fija su ancho.
+ * crece con el texto gracias a una copia invisible que fija su tamaño.
  */
 export function NombreEditable({ id, nombre, className = "" }: { id: string; nombre: string; className?: string }) {
   const editando = useDiagrama((s) => s.editandoId === id);
@@ -51,14 +51,18 @@ export function NombreEditable({ id, nombre, className = "" }: { id: string; nom
     editar(null);
   }
 
+  // El campo y su copia invisible ocupan la misma celda de la grilla: la copia
+  // fija el tamaño y el campo la cubre exacto, sin el ancho ni el alto propios
+  // de un <input> (que agrandaban la figura y bajaban el texto).
   return (
     <span className="relative inline-grid">
-      <span aria-hidden="true" className={`invisible whitespace-pre pr-[2px] ${className}`}>
+      <span aria-hidden="true" className={`invisible col-start-1 row-start-1 whitespace-pre pr-[2px] ${className}`}>
         {valor || " "}
       </span>
       <input
         ref={campo}
         value={valor}
+        size={1}
         maxLength={80}
         spellCheck={false}
         aria-label="Nombre del elemento"
@@ -77,7 +81,7 @@ export function NombreEditable({ id, nombre, className = "" }: { id: string; nom
           }
         }}
         onBlur={() => terminar(true)}
-        className={`nodrag nopan absolute inset-0 w-full min-w-0 border-0 bg-transparent p-0 text-center outline-none ${className}`}
+        className={`nodrag nopan col-start-1 row-start-1 h-full w-full min-w-0 border-0 bg-transparent p-0 text-center outline-none ${className}`}
       />
     </span>
   );
