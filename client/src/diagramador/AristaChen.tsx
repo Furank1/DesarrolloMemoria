@@ -243,7 +243,8 @@ function ExtremosEditables({ id, extremos: lista }: { id: string; extremos: Extr
  * figura, pero la línea nace en el punto medio de ese lado).
  */
 export function LineaConexion({ fromX, fromY, toX, toY, connectionStatus, fromNode, fromHandle }: ConnectionLineComponentProps<NodoDER>) {
-  const color = connectionStatus === "invalid" ? "var(--color-error)" : "var(--color-acento)";
+  // Gris neutro, como el resto de los controles del lienzo; rojo si no se puede conectar ahí.
+  const color = connectionStatus === "invalid" ? "var(--color-error)" : "var(--color-tinta-3)";
   const caja = cajaDe(fromNode as InternalNode<NodoDER>);
   const ancla = anclaDeHandle(fromNode.type ?? "entidad", fromHandle.id);
   const inicio = caja && ancla ? puntoDeAncla(caja, ancla) : { x: fromX, y: fromY };

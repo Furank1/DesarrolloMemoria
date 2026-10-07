@@ -125,31 +125,44 @@ export function puntoDeAncla(caja: Caja, ancla: Ancla): Punto {
   return { x: caja.x + (ancla.x - 0.5) * caja.ancho, y: caja.y + (ancla.y - 0.5) * caja.alto };
 }
 
+/** Las anclas de la forma, de la más cercana a la más lejana de un punto del lienzo. */
+function porCercania(forma: TipoNodo, caja: Caja, punto: Punto): Ancla[] {
+  const distancia = (a: Ancla) => {
+    const p = puntoDeAncla(caja, a);
+    return Math.hypot(p.x - punto.x, p.y - punto.y);
+  };
+  return [...ANCLAS[forma]].sort((a, b) => distancia(a) - distancia(b));
+}
+
 /** El ancla de la forma más cercana a un punto del lienzo. */
 export function anclaMasCercana(forma: TipoNodo, caja: Caja, punto: Punto): Ancla {
-  let mejor = ANCLAS[forma][0]!;
-  let distancia = Infinity;
-  for (const a of ANCLAS[forma]) {
-    const p = puntoDeAncla(caja, a);
-    const d = Math.hypot(p.x - punto.x, p.y - punto.y);
-    if (d < distancia) {
-      distancia = d;
-      mejor = a;
-    }
-  }
-  return mejor;
+  return porCercania(forma, caja, punto)[0]!;
 }
+
+const mismaAncla = (a: Ancla, b: Ancla) => a.x === b.x && a.y === b.y;
 
 /**
  * Cruces enfrentadas de dos figuras: en cada una, la más cercana al punto
  * donde la recta entre ambos centros cruza su borde. Es donde se anclan las
  * conexiones que se crean sin elegir una cruz (desde la paleta o un atajo).
+ * `ocupadas` son los pares que ya usa otra conexión entre las mismas figuras
+ * (relación recursiva): se pasa al siguiente par más cercano, para que las
+ * dos líneas no queden una encima de la otra.
  */
-export function anclasEnfrentadas(formaA: TipoNodo, cajaA: Caja, formaB: TipoNodo, cajaB: Caja): { a: Ancla; b: Ancla } {
-  return {
-    a: anclaMasCercana(formaA, cajaA, puntoEnBorde(formaA, cajaA, cajaB)),
-    b: anclaMasCercana(formaB, cajaB, puntoEnBorde(formaB, cajaB, cajaA)),
-  };
+export function anclasEnfrentadas(
+  formaA: TipoNodo,
+  cajaA: Caja,
+  formaB: TipoNodo,
+  cajaB: Caja,
+  ocupadas: readonly { a: Ancla; b: Ancla }[] = [],
+): { a: Ancla; b: Ancla } {
+  const candidatasA = porCercania(formaA, cajaA, puntoEnBorde(formaA, cajaA, cajaB));
+  const candidatasB = porCercania(formaB, cajaB, puntoEnBorde(formaB, cajaB, cajaA));
+  for (let i = 0; i < Math.min(candidatasA.length, candidatasB.length); i++) {
+    const par = { a: candidatasA[i]!, b: candidatasB[i]! };
+    if (!ocupadas.some((o) => mismaAncla(o.a, par.a) || mismaAncla(o.b, par.b))) return par;
+  }
+  return { a: candidatasA[0]!, b: candidatasB[0]! };
 }
 
 /** Un extremo de una conexión: la forma, su caja y el ancla, si es fijo. */

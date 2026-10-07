@@ -1,4 +1,4 @@
-import { Diagrama } from "@der/shared";
+import { Diagrama, type Ancla } from "@der/shared";
 import { describe, expect, it } from "vitest";
 import { crearEstado } from "../../src/diagramador/estado";
 
@@ -174,7 +174,7 @@ describe("anclas de las conexiones", () => {
     expect(e.getState().documento().nodos[0]).not.toHaveProperty("ancho");
   });
 
-  it("un documento sin anclas ni tamaños (guardado antes) se sigue leyendo igual", () => {
+  it("un documento guardado antes de las cruces se abre con sus conexiones ancladas, sin otros cambios", () => {
     const antiguo = Diagrama.parse({
       nodos: [
         { id: "e", tipo: "entidad", nombre: "Socio", x: 0, y: 0 },
@@ -182,6 +182,28 @@ describe("anclas de las conexiones", () => {
       ],
       aristas: [{ id: "c", tipo: "pertenencia", duenio: "e", atributo: "a" }],
     });
-    expect(crearEstado(antiguo).getState().documento()).toEqual(antiguo);
+    const e = crearEstado(antiguo);
+    expect(e.getState().documento()).toEqual({
+      ...antiguo,
+      aristas: [{ ...antiguo.aristas[0], anclaDuenio: { x: 0.5, y: 0 }, anclaAtributo: { x: 0.5, y: 1 } }],
+    });
+    // Abrirlo no es un paso de deshacer.
+    expect(e.getState().pasado).toHaveLength(0);
+  });
+
+  it("las dos líneas de una relación recursiva antigua quedan en cruces distintas", () => {
+    const antiguo = Diagrama.parse({
+      nodos: [
+        { id: "e", tipo: "entidad", nombre: "Persona", x: 0, y: 0 },
+        { id: "r", tipo: "relacion", nombre: "Supervisa", x: 300, y: 0 },
+      ],
+      aristas: [
+        { id: "c1", tipo: "participacion", relacion: "r", entidad: "e", cardinalidad: "1" },
+        { id: "c2", tipo: "participacion", relacion: "r", entidad: "e", cardinalidad: "N" },
+      ],
+    });
+    const [p1, p2] = crearEstado(antiguo).getState().documento().aristas as { anclaRelacion: Ancla; anclaEntidad: Ancla }[];
+    expect(p1!.anclaRelacion).not.toEqual(p2!.anclaRelacion);
+    expect(p1!.anclaEntidad).not.toEqual(p2!.anclaEntidad);
   });
 });

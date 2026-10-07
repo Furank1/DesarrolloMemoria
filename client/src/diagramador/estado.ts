@@ -34,14 +34,23 @@ export interface OpcionesAgregar {
 
 /**
  * Ancla los dos extremos de una arista: en la cruz indicada para cada nodo o,
- * si no se indicó, en la cruz enfrentada al otro. Las conexiones nuevas nunca
- * quedan flotantes: siempre llegan a una cruz del borde.
+ * si no se indicó, en la cruz enfrentada al otro. Las conexiones nunca quedan
+ * flotantes: siempre llegan a una cruz del borde. Si otra conexión ya une las
+ * mismas figuras (relación recursiva), se eligen cruces distintas de las suyas.
  */
-function completarAnclas(arista: AristaDER, nodos: readonly NodoDER[], dadas: ReadonlyMap<string, Ancla | undefined>): AristaDER {
+function completarAnclas(
+  arista: AristaDER,
+  nodos: readonly NodoDER[],
+  dadas: ReadonlyMap<string, Ancla | undefined>,
+  aristas: readonly AristaDER[] = [],
+): AristaDER {
   const origen = nodos.find((n) => n.id === arista.source);
   const destino = nodos.find((n) => n.id === arista.target);
   if (!origen || !destino) return conAnclas(arista, dadas);
-  const enfrentadas = anclasEnfrentadas(origen.type, cajaDeNodo(origen), destino.type, cajaDeNodo(destino));
+  const ocupadas = aristas
+    .filter((x) => x.id !== arista.id && x.source === arista.source && x.target === arista.target && x.data?.anclaOrigen && x.data.anclaDestino)
+    .map((x) => ({ a: x.data!.anclaOrigen!, b: x.data!.anclaDestino! }));
+  const enfrentadas = anclasEnfrentadas(origen.type, cajaDeNodo(origen), destino.type, cajaDeNodo(destino), ocupadas);
   return conAnclas(
     arista,
     new Map([
@@ -49,6 +58,22 @@ function completarAnclas(arista: AristaDER, nodos: readonly NodoDER[], dadas: Re
       [destino.id, dadas.get(destino.id) ?? enfrentadas.b],
     ]),
   );
+}
+
+/**
+ * Ancla en sus cruces enfrentadas cada conexión con un extremo flotante,
+ * conservando los extremos que ya tenían cruz. Se usa al abrir un diagrama
+ * guardado antes de que existieran las cruces y al terminar de ordenar.
+ */
+function anclarFlotantes(nodos: readonly NodoDER[], aristas: readonly AristaDER[]): AristaDER[] {
+  if (aristas.every((a) => !a.data || (a.data.anclaOrigen && a.data.anclaDestino))) return [...aristas];
+  // Una por una, para que la segunda línea de una relación recursiva vea las cruces de la primera.
+  const resultado = [...aristas];
+  resultado.forEach((a, i) => {
+    if (!a.data || (a.data.anclaOrigen && a.data.anclaDestino)) return;
+    resultado[i] = completarAnclas(a, nodos, new Map([[a.source, a.data.anclaOrigen], [a.target, a.data.anclaDestino]]), resultado);
+  });
+  return resultado;
 }
 
 /** Pone en una arista las anclas indicadas para cada uno de sus nodos (las que falten quedan flotantes). */
@@ -143,7 +168,11 @@ export interface EstadoDiagrama {
 export type AlmacenDiagrama = ReturnType<typeof crearEstado>;
 
 export function crearEstado(inicial?: Diagrama) {
-  const { nodos, aristas } = inicial ? desdeDocumento(inicial) : { nodos: [], aristas: [] };
+  const cargado = inicial ? desdeDocumento(inicial) : { nodos: [], aristas: [] };
+  const nodos = cargado.nodos;
+  // Un diagrama guardado antes de las cruces trae conexiones flotantes: se anclan al abrirlo.
+  // No cuenta como cambio: se guarda junto con la siguiente edición.
+  const aristas = anclarFlotantes(nodos, cargado.aristas);
 
   /*
    * Agrupación del historial. Un paso de deshacer corresponde a una acción de
@@ -335,7 +364,7 @@ export function crearEstado(inicial?: Diagrama) {
           registrar();
           // La arista queda normalizada (relación o dueño como origen): cada ancla va con su nodo.
           let nueva = aristaDesde(r.arista, nuevoId("con", aristas.map((x) => x.id)));
-          nueva = completarAnclas(nueva, nodos, new Map([[a, anclas?.a], [b, anclas?.b]]));
+          nueva = completarAnclas(nueva, nodos, new Map([[a, anclas?.a], [b, anclas?.b]]), aristas);
           set((s) => ({ aristas: [...aristas, nueva], recientes: new Set([...s.recientes, nueva.id]) }));
         }
         return r;
@@ -430,14 +459,7 @@ export function crearEstado(inicial?: Diagrama) {
         }));
       },
 
-      anclarTodas: () =>
-        set((s) => ({
-          aristas: s.aristas.map((a) =>
-            a.data && (!a.data.anclaOrigen || !a.data.anclaDestino)
-              ? completarAnclas(a, s.nodos, new Map([[a.source, a.data.anclaOrigen], [a.target, a.data.anclaDestino]]))
-              : a,
-          ),
-        })),
+      anclarTodas: () => set((s) => ({ aristas: anclarFlotantes(s.nodos, s.aristas) })),
 
       resaltar: (ids) => set({ resaltados: new Set(ids) }),
 
