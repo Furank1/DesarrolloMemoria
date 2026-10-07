@@ -35,8 +35,7 @@ interface Opciones {
   cuerpo?: unknown;
 }
 
-const SERVIDOR_CAIDO =
-  "No se pudo conectar con el servidor. Comprueba que esté iniciado: ejecuta `npm run dev` en la raíz del proyecto, no dentro de client/.";
+const SERVIDOR_CAIDO = "No se pudo conectar con el servidor. Inténtalo de nuevo en unos momentos.";
 
 /** Llama a la API adjuntando el token si existe y normaliza los errores. */
 export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> {
@@ -58,9 +57,8 @@ export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> 
   if (respuesta.status === 204) return undefined as T;
   const datos = (await respuesta.json().catch(() => null)) as (T & Partial<ErrorApi>) | null;
   if (!respuesta.ok) {
-    // Sin cuerpo JSON y con un código de servidor, lo más probable es que el
-    // proxy de Vite no haya encontrado la API. Conviene decirlo, porque el
-    // mensaje genérico manda a buscar el problema donde no está.
+    // Sin cuerpo JSON y con un código de servidor, lo más probable es que la
+    // API no esté respondiendo (en desarrollo, que el proxy de Vite no la encuentre).
     if (!datos && respuesta.status >= 500) throw new ErrorDeApi(respuesta.status, SERVIDOR_CAIDO);
     const error = datos && typeof datos.error === "string" ? datos.error : "No se pudo completar la operación.";
     throw new ErrorDeApi(respuesta.status, error, datos?.campos ?? {});

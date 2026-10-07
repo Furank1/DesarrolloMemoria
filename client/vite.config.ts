@@ -6,12 +6,12 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    // Puertos propios para correr junto al prototipo original (5173/3000).
-    // La instancia de verificación (scripts/dev-verificacion.mjs) los cambia.
-    port: Number(process.env.PUERTO_CLIENTE ?? 5174),
+    // Los mismos puertos que server/.env (cliente 5173, API 3000). Las
+    // instancias de scripts/dev-estetica.mjs y dev-verificacion.mjs los cambian.
+    port: Number(process.env.PUERTO_CLIENTE ?? 5173),
     strictPort: true,
     proxy: {
-      "/api": process.env.API_DESTINO ?? "http://localhost:3001",
+      "/api": process.env.API_DESTINO ?? "http://localhost:3000",
     },
   },
   test: {
