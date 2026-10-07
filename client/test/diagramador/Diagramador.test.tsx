@@ -88,4 +88,35 @@ describe("HU-06 diagramador (interfaz)", () => {
     const inspector = screen.getByRole("complementary", { name: "Propiedades" });
     expect(within(inspector).getByText("atributo y atributo 2")).toBeInTheDocument();
   });
+
+  it("un clic en la flecha de una entidad crea una relación conectada en esa dirección", async () => {
+    const onCambio = vi.fn();
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <Diagramador titulo="Prueba" onCambio={onCambio} />
+      </div>,
+    );
+    fireEvent.keyDown(document, { key: "e" });
+    fireEvent.keyDown(await screen.findByRole("textbox", { name: "Nombre del elemento" }), { key: "Enter" });
+
+    fireEvent.click(screen.getByLabelText("Agregar relación hacia la derecha"));
+    expect(screen.getByText(/1 entidad · 1 relación · 0 atributos/)).toBeInTheDocument();
+    const doc = onCambio.mock.lastCall![0];
+    const entidad = doc.nodos.find((n: { tipo: string }) => n.tipo === "entidad");
+    const relacion = doc.nodos.find((n: { tipo: string }) => n.tipo === "relacion");
+    expect(relacion.x).toBeGreaterThan(entidad.x);
+    expect(relacion.y).toBe(entidad.y);
+    expect(doc.aristas[0]).toMatchObject({ relacion: relacion.id, entidad: entidad.id, anclaEntidad: { x: 1, y: 0.5 }, anclaRelacion: { x: 0, y: 0.5 } });
+  });
+
+  it("las flechas de un atributo solo conectan: un clic no crea nada", async () => {
+    montar();
+    fireEvent.keyDown(document, { key: "a" });
+    fireEvent.keyDown(await screen.findByRole("textbox", { name: "Nombre del elemento" }), { key: "Enter" });
+    const flecha = screen.getByLabelText("Conectar desde arriba");
+    fireEvent.pointerEnter(flecha);
+    fireEvent.click(flecha);
+    expect(screen.getByText(/0 entidades · 0 relaciones · 1 atributo/)).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });

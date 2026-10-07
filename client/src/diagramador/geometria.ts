@@ -108,6 +108,18 @@ export const ANCLAS: Record<TipoNodo, readonly Ancla[]> = {
   atributo: [-90, -45, 0, 45, 90, 135, 180, 225].map(enElipse),
 };
 
+/**
+ * Ancla que corresponde a un punto de conexión de la figura: `a-<n>` es el
+ * punto "x" número n; `f-<lado>`, la flecha de ese lado. Soltar sobre el
+ * cuerpo (`destino`) o cualquier otro deja el extremo flotante.
+ */
+export function anclaDeHandle(forma: TipoNodo, handle: string | null | undefined): Ancla | undefined {
+  if (!handle) return undefined;
+  if (handle.startsWith("a-")) return ANCLAS[forma][Number(handle.slice(2))];
+  if (handle.startsWith("f-")) return ANCLA_LADO[handle.slice(2) as Lado];
+  return undefined;
+}
+
 /** Coordenadas en el lienzo de un ancla de la caja. */
 export function puntoDeAncla(caja: Caja, ancla: Ancla): Punto {
   return { x: caja.x + (ancla.x - 0.5) * caja.ancho, y: caja.y + (ancla.y - 0.5) * caja.alto };

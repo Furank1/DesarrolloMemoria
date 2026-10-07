@@ -139,6 +139,19 @@ describe("anclas de las conexiones", () => {
     expect(e.getState().aristas[0]!.data).toMatchObject({ anclaOrigen: abajo, anclaDestino: arriba });
   });
 
+  it("cambiar el tamaño lo guarda en el documento y se deshace en un paso", () => {
+    const e = crearEstado();
+    const socio = e.getState().agregar("entidad", { posicion: { x: 0, y: 0 } });
+    const pasos = e.getState().pasado.length;
+    e.getState().aplicarCambiosNodos([{ id: socio, type: "dimensions", resizing: true, dimensions: { width: 150, height: 60 } }]);
+    e.getState().aplicarCambiosNodos([{ id: socio, type: "dimensions", resizing: true, dimensions: { width: 180.4, height: 72 } }]);
+    e.getState().aplicarCambiosNodos([{ id: socio, type: "dimensions", resizing: false, dimensions: { width: 180.4, height: 72 } }]);
+    expect(e.getState().documento().nodos[0]).toMatchObject({ ancho: 180, alto: 72 });
+    expect(e.getState().pasado.length).toBe(pasos + 1);
+    e.getState().deshacer();
+    expect(e.getState().documento().nodos[0]).not.toHaveProperty("ancho");
+  });
+
   it("un documento sin anclas ni tamaños (guardado antes) se sigue leyendo igual", () => {
     const antiguo = Diagrama.parse({
       nodos: [

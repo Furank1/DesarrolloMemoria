@@ -272,7 +272,8 @@ const LETRAS_MUCHOS = ["M", "N", "P", "Q", "R", "S"];
  * - la letra de cardinalidad: 1, o N si la relación tiene un solo lado
  *   "muchos"; si tiene varios, M, N, P… en el orden en que se conectaron
  *   (así una M:N se lee como en la notación clásica);
- * - el desplazamiento en paralelo de las dos líneas de una relación recursiva.
+ * - el desplazamiento en paralelo de las dos líneas de una relación recursiva,
+ *   cuando ambas son flotantes.
  */
 export function decorarAristas(aristas: readonly AristaDER[]): AristaDER[] {
   const muchosPorRelacion = new Map<string, string[]>();
@@ -280,6 +281,8 @@ export function decorarAristas(aristas: readonly AristaDER[]): AristaDER[] {
   for (const a of aristas) {
     if (a.data?.tipo !== "participacion") continue;
     if (a.data.cardinalidad === "N") muchosPorRelacion.set(a.source, [...(muchosPorRelacion.get(a.source) ?? []), a.id]);
+    // Solo se superponen las conexiones flotantes: una anclada ya va por su propio camino.
+    if (a.data.anclaOrigen || a.data.anclaDestino) continue;
     const clave = `${a.source}|${a.target}`;
     porPareja.set(clave, [...(porPareja.get(clave) ?? []), a.id]);
   }

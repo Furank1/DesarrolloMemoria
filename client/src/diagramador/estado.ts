@@ -1,7 +1,7 @@
 import { validarConexion, type Ancla, type Diagrama, type ResultadoConexion } from "@der/shared";
 import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { createStore } from "zustand/vanilla";
-import type { Punto } from "./geometria";
+import { ANCLA_LADO, OPUESTO, type Lado, type Punto } from "./geometria";
 import {
   aDocumento,
   aristaDesde,
@@ -19,7 +19,7 @@ import {
   type NodoDER,
   type Variante,
 } from "./modelo";
-import { lugarLibre, posicionJunto } from "./ubicacion";
+import { lugarLibre, posicionEnDireccion, posicionJunto } from "./ubicacion";
 
 export interface OpcionesAgregar {
   /** Posición fija (al soltar desde la paleta o elegir en el menú). */
@@ -73,10 +73,24 @@ export interface EstadoDiagrama {
   resaltados: ReadonlySet<string>;
   /** Último cambio para anunciar a lectores de pantalla (deshacer, rehacer). */
   anuncio: { id: number; texto: string } | null;
+  /** Flecha de una figura bajo el cursor: muestra el menú rápido junto a ella. */
+  flecha: { nodoId: string; lado: Lado } | null;
 
   aplicarCambiosNodos: (cambios: NodeChange<NodoDER>[]) => void;
   aplicarCambiosAristas: (cambios: EdgeChange<AristaDER>[]) => void;
   agregar: (variante: Variante, opciones?: OpcionesAgregar) => string;
+  /**
+   * Crea un elemento junto a otro, en la dirección de una de sus flechas, y lo
+   * conecta anclado a ese lado y al lado opuesto del nuevo (como en draw.io).
+   */
+  agregarEnDireccion: (nodoId: string, lado: Lado, variante: Variante) => string;
+  /** El cursor entró a una flecha: el menú rápido se abre tras una breve espera. */
+  apuntarFlecha: (nodoId: string, lado: Lado) => void;
+  /** El cursor salió de la flecha o del menú: se cierra tras una breve espera, por si va de uno al otro. */
+  soltarFlecha: () => void;
+  /** El cursor llegó al menú: no se cierra. */
+  mantenerFlecha: () => void;
+  cerrarFlecha: () => void;
   /** Conecta dos elementos; `anclas` indica dónde se ancla cada extremo (sin ancla, flotante). */
   conectar: (a: string, b: string, anclas?: { a?: Ancla; b?: Ancla }) => ResultadoConexion;
   /** Cambia dónde se ancla un extremo de una conexión; `null` lo deja flotante. */
@@ -118,6 +132,12 @@ export function crearEstado(inicial?: Diagrama) {
   let ultimaClave: string | null = null;
   let lote = false;
   let arrastre: Instantanea | null = null;
+  // Como `arrastre`, pero al cambiar el tamaño con los puntos de la selección.
+  let redimension: Instantanea | null = null;
+
+  // Esperas del menú rápido: abrir sin parpadeos al pasar de largo, cerrar con margen para llegar a él.
+  let esperaAbrir: ReturnType<typeof setTimeout> | undefined;
+  let esperaCerrar: ReturnType<typeof setTimeout> | undefined;
 
   return createStore<EstadoDiagrama>()((set, get) => {
     const instantanea = (): Instantanea => ({ nodos: conSeleccion(get().nodos, null), aristas: conSeleccion(get().aristas, null) });
@@ -140,7 +160,18 @@ export function crearEstado(inicial?: Diagrama) {
     function restaurar(destino: Instantanea) {
       ultimaClave = null;
       arrastre = null;
+      redimension = null;
       set({ nodos: destino.nodos, aristas: destino.aristas, editandoId: null, conectandoDesde: null, destinosValidos: null });
+    }
+
+    /** Registra el paso guardado al empezar un arrastre o un cambio de tamaño, si algo cambió de verdad. */
+    function registrarSiCambio(antes: Instantanea) {
+      const previos = new Map(antes.nodos.map((n) => [n.id, n]));
+      const cambio = get().nodos.some((n) => {
+        const p = previos.get(n.id);
+        return p && (p.position.x !== n.position.x || p.position.y !== n.position.y || p.data.ancho !== n.data.ancho || p.data.alto !== n.data.alto);
+      });
+      if (cambio) registrar(null, antes);
     }
 
     return {
@@ -155,28 +186,49 @@ export function crearEstado(inicial?: Diagrama) {
       recientes: new Set(),
       resaltados: new Set(),
       anuncio: null,
+      flecha: null,
 
       aplicarCambiosNodos: (cambios) => {
         if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
         let antesDeMover: Instantanea | null = null;
+        let antesDeRedimensionar: Instantanea | null = null;
+        // El tamaño elegido con los puntos de la selección se guarda en los datos del
+        // nodo (como mínimo de la forma), no como medida fija de React Flow: así la
+        // forma sigue creciendo si el nombre no cabe.
+        const tamanos = new Map<string, { width: number; height: number }>();
+        const resto: NodeChange<NodoDER>[] = [];
         for (const c of cambios) {
-          if (c.type !== "position") continue;
-          if (c.dragging && !arrastre) arrastre = instantanea();
-          else if (c.dragging === false && arrastre) {
-            antesDeMover = arrastre;
-            arrastre = null;
+          if (c.type === "dimensions" && c.resizing !== undefined) {
+            if (c.resizing && !redimension) redimension = instantanea();
+            if (c.dimensions) tamanos.set(c.id, c.dimensions);
+            if (!c.resizing && redimension) {
+              antesDeRedimensionar = redimension;
+              redimension = null;
+            }
+            continue;
           }
+          if (c.type === "position") {
+            if (c.dragging && !arrastre) arrastre = instantanea();
+            else if (c.dragging === false && arrastre) {
+              antesDeMover = arrastre;
+              arrastre = null;
+            }
+          }
+          resto.push(c);
         }
-        set((s) => ({ nodos: applyNodeChanges(cambios, s.nodos) }));
-        // Un clic sin desplazamiento también avisa el fin de un arrastre: solo cuenta si algo se movió.
-        if (antesDeMover) {
-          const previas = new Map(antesDeMover.nodos.map((n) => [n.id, n.position]));
-          const movido = get().nodos.some((n) => {
-            const p = previas.get(n.id);
-            return p && (p.x !== n.position.x || p.y !== n.position.y);
-          });
-          if (movido) registrar(null, antesDeMover);
-        }
+        set((s) => {
+          let nodos = applyNodeChanges(resto, s.nodos);
+          if (tamanos.size) {
+            nodos = nodos.map((n) => {
+              const t = tamanos.get(n.id);
+              return t ? ({ ...n, data: { ...n.data, ancho: Math.round(t.width), alto: Math.round(t.height) } } as NodoDER) : n;
+            });
+          }
+          return { nodos };
+        });
+        // Un clic sin desplazamiento también avisa el fin de un arrastre: solo cuenta si algo cambió.
+        if (antesDeMover) registrarSiCambio(antesDeMover);
+        if (antesDeRedimensionar) registrarSiCambio(antesDeRedimensionar);
       },
       aplicarCambiosAristas: (cambios) => {
         if (cambios.some((c) => c.type === "remove")) registrarEliminacion();
@@ -215,6 +267,41 @@ export function crearEstado(inicial?: Diagrama) {
           recientes: new Set([...s.recientes, id, ...(arista ? [arista.id] : [])]),
         }));
         return id;
+      },
+
+      agregarEnDireccion: (nodoId, lado, variante) => {
+        clearTimeout(esperaAbrir);
+        clearTimeout(esperaCerrar);
+        set({ flecha: null });
+        const s = get();
+        const origen = s.nodos.find((n) => n.id === nodoId);
+        if (!origen) return "";
+        return s.agregar(variante, {
+          anclaId: nodoId,
+          posicion: posicionEnDireccion(origen, lado, VARIANTES[variante].tipo, s.nodos),
+          anclas: { ancla: ANCLA_LADO[lado], nuevo: ANCLA_LADO[OPUESTO[lado]] },
+        });
+      },
+
+      apuntarFlecha: (nodoId, lado) => {
+        clearTimeout(esperaCerrar);
+        clearTimeout(esperaAbrir);
+        const actual = get().flecha;
+        if (actual?.nodoId === nodoId && actual.lado === lado) return;
+        // Si el menú ya estaba abierto (otra flecha), cambia de inmediato.
+        if (actual) set({ flecha: { nodoId, lado } });
+        else esperaAbrir = setTimeout(() => set({ flecha: { nodoId, lado } }), 260);
+      },
+      soltarFlecha: () => {
+        clearTimeout(esperaAbrir);
+        clearTimeout(esperaCerrar);
+        esperaCerrar = setTimeout(() => set({ flecha: null }), 280);
+      },
+      mantenerFlecha: () => clearTimeout(esperaCerrar),
+      cerrarFlecha: () => {
+        clearTimeout(esperaAbrir);
+        clearTimeout(esperaCerrar);
+        if (get().flecha) set({ flecha: null });
       },
 
       conectar: (a, b, anclas) => {

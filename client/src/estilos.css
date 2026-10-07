@@ -434,36 +434,158 @@ button:not(:disabled):active {
   stroke: var(--color-acento);
 }
 
-/* Puntos de conexión: aparecen al pasar el cursor o al seleccionar el elemento. */
-.lienzo-der .react-flow__handle.conector {
-  width: 11px;
-  height: 11px;
+/*
+ * Puntos "x" del borde donde se ancla una conexión (como en draw.io). Se ven
+ * al pasar el cursor por una figura sin seleccionar y, mientras se arrastra
+ * una conexión, en las figuras que la aceptan.
+ */
+.lienzo-der .react-flow__handle.ancla {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
   min-width: 0;
   min-height: 0;
-  background: var(--color-superficie);
-  border: 1.6px solid var(--color-acento);
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
   border-radius: 50%;
   cursor: crosshair;
+  visibility: hidden;
   opacity: 0;
   transition:
-    opacity 0.14s,
-    transform 0.14s,
-    background-color 0.14s;
+    opacity var(--dur-rapida, 0.14s),
+    visibility 0s linear var(--dur-rapida, 0.14s),
+    background-color var(--dur-rapida, 0.14s);
 }
-.lienzo-der .react-flow__node:hover .react-flow__handle.conector,
-.lienzo-der .react-flow__node.selected .react-flow__handle.conector {
+.lienzo-der .react-flow__handle.ancla path {
+  fill: none;
+  stroke: var(--color-acento);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.lienzo-der .react-flow__node:not(.selected):not(.dragging):hover .react-flow__handle.ancla,
+.lienzo-der.conectando [data-conexion="valido"] > .react-flow__handle.ancla {
+  visibility: visible;
+  opacity: 0.85;
+  transition-delay: 0s;
+}
+.lienzo-der.conectando [data-conexion="valido"] > .react-flow__handle.ancla {
+  opacity: 0.5;
+}
+.lienzo-der.conectando .react-flow__node:hover [data-conexion="valido"] > .react-flow__handle.ancla {
   opacity: 1;
 }
-.lienzo-der .react-flow__handle.conector:hover {
-  background: var(--color-acento);
-  transform: scale(1.15);
+.lienzo-der .react-flow__handle.ancla:hover,
+.lienzo-der .react-flow__handle.ancla.connectingto {
+  opacity: 1;
+  background: color-mix(in oklab, var(--color-acento) 16%, transparent);
+}
+
+/*
+ * Flechas guía: aparecen al pasar el cursor por una figura, translúcidas, y se
+ * llenan de color al apuntarlas. Se quedan un instante al salir, para alcanzar
+ * a llegar a ellas desde la figura.
+ */
+.lienzo-der .react-flow__handle.flecha {
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--dur-rapida, 0.14s) ease-out 0.2s,
+    visibility 0s linear 0.34s;
+}
+.lienzo-der .react-flow__handle.flecha path {
+  fill: color-mix(in oklab, var(--color-acento) 34%, transparent);
+  stroke: color-mix(in oklab, var(--color-acento) 20%, transparent);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  transition: fill var(--dur-rapida, 0.14s);
+}
+.lienzo-der .react-flow__handle.flecha svg {
+  transition: transform var(--dur-rapida, 0.14s) var(--curva, ease-out);
+}
+.lienzo-der .react-flow__handle.flecha-arriba {
+  top: -12px;
+  left: 50%;
+  transform: translate(-50%, -100%);
+}
+.lienzo-der .react-flow__handle.flecha-abajo {
+  top: auto;
+  bottom: -12px;
+  left: 50%;
+  transform: translate(-50%, 100%);
+}
+.lienzo-der .react-flow__handle.flecha-derecha,
+.lienzo-der .react-flow__handle.flecha-izquierda {
+  width: 22px;
+  height: 18px;
+  top: 50%;
+}
+.lienzo-der .react-flow__handle.flecha-derecha {
+  left: auto;
+  right: -12px;
+  transform: translate(100%, -50%);
+}
+.lienzo-der .react-flow__handle.flecha-izquierda {
+  left: -12px;
+  transform: translate(-100%, -50%);
+}
+.lienzo-der .flecha-abajo svg {
+  rotate: 180deg;
+}
+.lienzo-der .flecha-derecha svg {
+  rotate: 90deg;
+}
+.lienzo-der .flecha-izquierda svg {
+  rotate: -90deg;
+}
+.lienzo-der .react-flow__node:not(.dragging):hover .react-flow__handle.flecha,
+.lienzo-der .react-flow__handle.flecha[data-activa] {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+.lienzo-der .react-flow__handle.flecha:hover path,
+.lienzo-der .react-flow__handle.flecha[data-activa] path {
+  fill: var(--color-acento);
+  stroke: var(--color-acento);
+}
+.lienzo-der .react-flow__handle.flecha:hover svg,
+.lienzo-der .react-flow__handle.flecha[data-activa] svg {
+  transform: scale(1.12);
+}
+.lienzo-der.conectando .react-flow__handle.flecha,
+.lienzo-der.conectando .react-flow__node:hover .react-flow__handle.flecha {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+/* El origen de una conexión no muestra sus propios puntos: no se puede conectar consigo mismo. */
+.lienzo-der.conectando .react-flow__node:hover [data-conexion="origen"] > .react-flow__handle.ancla {
+  visibility: hidden;
+  opacity: 0;
 }
 
 /*
  * Destino invisible del tamaño del elemento. Solo recibe el puntero mientras
- * se arrastra una conexión, para que baste con soltar encima.
+ * se arrastra una conexión: soltar encima deja la línea flotante.
  */
 .lienzo-der .react-flow__handle.destino-completo {
+  z-index: 1;
   top: 0;
   left: 0;
   width: 100%;
@@ -481,9 +603,29 @@ button:not(:disabled):active {
   pointer-events: all;
   cursor: crosshair;
 }
-.lienzo-der.conectando .react-flow__handle.conector {
-  opacity: 0;
-  pointer-events: none;
+
+/*
+ * Selección: contorno discontinuo y ocho puntos para cambiar el tamaño, con
+ * el mismo trazo de acento que el resto de los controles del lienzo.
+ */
+.lienzo-der .react-flow__resize-control.line.linea-tamano {
+  border-color: var(--color-acento);
+  border-style: dashed;
+}
+.lienzo-der .react-flow__resize-control.handle.punto-tamano {
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  background: var(--color-superficie);
+  border: 1.6px solid var(--color-acento);
+  border-radius: 50%;
+  transition:
+    background-color var(--dur-rapida, 0.14s),
+    scale var(--dur-rapida, 0.14s);
+}
+.lienzo-der .react-flow__resize-control.handle.punto-tamano:hover {
+  background: var(--color-acento);
+  scale: 1.2;
 }
 
 /* Entrada suave de avisos y menús. */

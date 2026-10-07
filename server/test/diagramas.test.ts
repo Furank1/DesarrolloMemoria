@@ -82,6 +82,20 @@ describe("HU-09 guardar y recuperar", () => {
     expect((await como(tokenCamila, "get")).body.diagramas[0].elementos).toBe(2);
   });
 
+  it("conserva el tamaño elegido a mano y dónde se ancla cada conexión", async () => {
+    const id = await crear(tokenCamila);
+    const conDibujo = {
+      ...contenido,
+      nodos: [{ ...contenido.nodos[0], ancho: 180, alto: 64 }, contenido.nodos[1]],
+      aristas: [{ ...contenido.aristas[0], anclaDuenio: { x: 0.5, y: 0 }, anclaAtributo: { x: 0.5, y: 1 } }],
+    };
+    expect((await como(tokenCamila, "put", `/${id}`).send({ contenido: conDibujo })).status).toBe(200);
+    expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.contenido).toEqual(conDibujo);
+    // Un ancla fuera de la figura no es válida.
+    const fuera = { ...conDibujo, aristas: [{ ...conDibujo.aristas[0], anclaDuenio: { x: 1.5, y: 0 } }] };
+    expect((await como(tokenCamila, "put", `/${id}`).send({ contenido: fuera })).status).toBe(400);
+  });
+
   it("rechaza un documento que no sigue el esquema", async () => {
     const id = await crear(tokenCamila);
     const r = await como(tokenCamila, "put", `/${id}`).send({ contenido: { nodos: [{ id: "x", tipo: "tabla" }] } });

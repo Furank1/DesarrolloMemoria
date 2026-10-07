@@ -4,9 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { usePreferenciasLienzo } from "../../estado/preferenciasLienzo";
 import { RESORTE } from "../../movimiento";
 import { useAlmacen, useDiagrama } from "../contexto";
-import type { NodoAtributoRF, NodoEntidadRF, NodoRelacionRF } from "../modelo";
+import type { DatosTamano, NodoAtributoRF, NodoEntidadRF, NodoRelacionRF } from "../modelo";
 import { elipseMano, rectanguloMano, romboMano, semillaDe, type Ruta } from "../trazoMano";
-import { colorHalo, Conectores, MarcaObservacion, useEstadoConexion, useMedida, type EstadoConexion } from "./comun";
+import { colorHalo, Conectores, MarcaObservacion, Seleccion, useEstadoConexion, useMedida, type EstadoConexion } from "./comun";
 import { NombreEditable } from "./NombreEditable";
 
 /*
@@ -18,6 +18,14 @@ import { NombreEditable } from "./NombreEditable";
 
 const TRAZO = 1.6;
 const SEPARACION_DOBLE = 4.5;
+
+/** Tamaño de cada forma vacía: el mínimo al cambiar su tamaño a mano. */
+const MINIMO = { entidad: { ancho: 116, alto: 46 }, relacion: { ancho: 128, alto: 70 }, atributo: { ancho: 92, alto: 40 } } as const;
+
+/** El tamaño elegido a mano actúa como mínimo: si el nombre no cabe, la forma crece igual. */
+function estiloTamano(d: DatosTamano) {
+  return { minWidth: d.ancho, minHeight: d.alto };
+}
 
 function clasesConexion(estado: EstadoConexion): string {
   return estado === "invalido" ? "opacity-35 transition-opacity" : "transition-opacity";
@@ -52,7 +60,7 @@ export function Entidad({ id, data, selected }: NodeProps<NodoEntidadRF>) {
   const caja = useRef<HTMLDivElement>(null);
   const { ancho, alto } = useMedida(caja);
   const estado = useEstadoConexion(id);
-  const halo = colorHalo(!!selected, estado);
+  const halo = colorHalo(estado);
   const mano = usePreferenciasLienzo((s) => s.trazoMano);
   const aparicion = useAparicion(id);
   const rutas = useMemo(() => {
@@ -71,7 +79,8 @@ export function Entidad({ id, data, selected }: NodeProps<NodoEntidadRF>) {
       className={`relative flex min-h-[46px] min-w-[116px] items-center justify-center rounded-[2px] px-6 py-3 ${
         rutas ? "border-transparent bg-transparent" : "border-entidad bg-entidad-fondo"
       } ${estado === "valido" ? "latido-caja" : ""} ${clasesConexion(estado)}`}
-      style={{ borderWidth: TRAZO, borderStyle: "solid", boxShadow: halo ? `0 0 0 4px color-mix(in oklab, ${halo} 22%, transparent)` : undefined }}
+      style={{ ...estiloTamano(data), borderWidth: TRAZO, borderStyle: "solid", boxShadow: halo ? `0 0 0 4px color-mix(in oklab, ${halo} 22%, transparent)` : undefined }}
+      data-conexion={estado}
     >
       {rutas ? (
         <svg aria-hidden="true" className="pointer-events-none absolute -inset-[1.6px] overflow-visible" width={ancho} height={alto}>
@@ -83,7 +92,8 @@ export function Entidad({ id, data, selected }: NodeProps<NodoEntidadRF>) {
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13.5px] font-semibold leading-5 text-tinta" />
       <Resalte id={id} forma="caja" />
       <MarcaObservacion id={id} className="-right-2 -top-2" />
-      <Conectores />
+      <Seleccion visible={!!selected} minimo={MINIMO.entidad} />
+      <Conectores id={id} forma="entidad" />
     </m.div>
   );
 }
@@ -93,7 +103,7 @@ export function Relacion({ id, data, selected }: NodeProps<NodoRelacionRF>) {
   const caja = useRef<HTMLDivElement>(null);
   const { ancho, alto } = useMedida(caja);
   const estado = useEstadoConexion(id);
-  const halo = colorHalo(!!selected, estado);
+  const halo = colorHalo(estado);
   const mano = usePreferenciasLienzo((s) => s.trazoMano);
   const aparicion = useAparicion(id);
   const a = ancho / 2 - TRAZO;
@@ -109,7 +119,7 @@ export function Relacion({ id, data, selected }: NodeProps<NodoRelacionRF>) {
     return [...base, ...doble];
   }, [mano, ancho, alto, a, b, k, id, data.identificadora]);
   return (
-    <m.div ref={caja} {...aparicion} className={`relative flex h-[70px] min-w-[128px] items-center justify-center px-11 ${clasesConexion(estado)}`}>
+    <m.div ref={caja} {...aparicion} data-conexion={estado} style={estiloTamano(data)} className={`relative flex min-h-[70px] min-w-[128px] items-center justify-center px-11 ${clasesConexion(estado)}`}>
       {ancho > 0 ? (
         <svg aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible" width={ancho} height={alto}>
           {halo ? (
@@ -128,7 +138,8 @@ export function Relacion({ id, data, selected }: NodeProps<NodoRelacionRF>) {
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13px] font-semibold leading-5 text-tinta" />
       <Resalte id={id} forma="ovalo" />
       <MarcaObservacion id={id} className="right-[18%] top-[2px]" />
-      <Conectores />
+      <Seleccion visible={!!selected} minimo={MINIMO.relacion} />
+      <Conectores id={id} forma="relacion" />
     </m.div>
   );
 }
@@ -138,7 +149,7 @@ export function Atributo({ id, data, selected }: NodeProps<NodoAtributoRF>) {
   const caja = useRef<HTMLDivElement>(null);
   const { ancho, alto } = useMedida(caja);
   const estado = useEstadoConexion(id);
-  const halo = colorHalo(!!selected, estado);
+  const halo = colorHalo(estado);
   const mano = usePreferenciasLienzo((s) => s.trazoMano);
   const aparicion = useAparicion(id);
   const rx = ancho / 2 - TRAZO;
@@ -160,7 +171,7 @@ export function Atributo({ id, data, selected }: NodeProps<NodoAtributoRF>) {
     return [...base, ...doble];
   }, [mano, ancho, alto, rx, ry, id, data.derivado, data.multivaluado]);
   return (
-    <m.div ref={caja} {...aparicion} className={`relative flex h-[40px] min-w-[92px] items-center justify-center px-6 ${clasesConexion(estado)}`}>
+    <m.div ref={caja} {...aparicion} data-conexion={estado} style={estiloTamano(data)} className={`relative flex min-h-[40px] min-w-[92px] items-center justify-center px-6 ${clasesConexion(estado)}`}>
       {ancho > 0 ? (
         <svg aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible" width={ancho} height={alto}>
           {halo ? (
@@ -199,7 +210,8 @@ export function Atributo({ id, data, selected }: NodeProps<NodoAtributoRF>) {
       <NombreEditable id={id} nombre={data.nombre} className={`relative text-[12.5px] leading-5 text-tinta ${subrayado}`} />
       <Resalte id={id} forma="ovalo" />
       <MarcaObservacion id={id} className="-top-1.5 right-[6%]" />
-      <Conectores />
+      <Seleccion visible={!!selected} minimo={MINIMO.atributo} />
+      <Conectores id={id} forma="atributo" />
     </m.div>
   );
 }

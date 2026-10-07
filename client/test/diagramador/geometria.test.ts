@@ -79,12 +79,12 @@ describe("ubicación de lo creado desde una flecha", () => {
     expect(q.y).toBeLessThan(-58);
   });
 
-  it("si el lugar está ocupado, se corre hacia un costado", () => {
+  it("si el lugar está ocupado, se aleja en la misma dirección", () => {
     const libre = posicionEnDireccion(entidad, "derecha", "relacion", [entidad]);
     const ocupante = { ...crearNodo("relacion", "r1", "Pide", libre), measured: { width: 130, height: 68 } } as NodoDER;
     const p = posicionEnDireccion(entidad, "derecha", "relacion", [entidad, ocupante]);
-    expect(p).not.toEqual(libre);
-    expect(Math.abs(p.y - libre.y) >= 68 || p.x > libre.x).toBe(true);
+    expect(p.y).toBe(libre.y);
+    expect(p.x).toBeGreaterThan(libre.x + 130);
   });
 });
 

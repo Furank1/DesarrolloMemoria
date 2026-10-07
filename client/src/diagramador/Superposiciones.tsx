@@ -1,8 +1,8 @@
-import { validarConexion } from "@der/shared";
+import { validarConexion, type Ancla } from "@der/shared";
 import { useEffect, useMemo, useRef } from "react";
 import { useDiagrama } from "./contexto";
 import { Icono, IconoVariante } from "./Iconos";
-import { aDocumento, crearNodo, ORDEN_VARIANTES, VARIANTES, type Variante } from "./modelo";
+import { aDocumento, crearNodo, ORDEN_VARIANTES, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
 import type { Punto } from "./geometria";
 
 /** Aviso breve sobre el lienzo, por ejemplo al rechazar una conexión. Se cierra solo. */
@@ -66,6 +66,16 @@ export interface MenuAbierto {
   flujo: Punto;
   /** Elemento desde el que se soltó la conexión, si lo hay. */
   origen: string | null;
+  /** Punto del origen desde donde salió la conexión; lo creado queda anclado ahí. */
+  anclaOrigen?: Ancla;
+}
+
+/** Variantes que se pueden crear conectadas a `origen`, según la notación. */
+export function opcionesConectables(origen: string, nodos: readonly NodoDER[], aristas: readonly AristaDER[]): Variante[] {
+  return ORDEN_VARIANTES.filter((v) => {
+    const prueba = crearNodo(v, "__nuevo__", "x", { x: 0, y: 0 });
+    return validarConexion(aDocumento([...nodos, prueba], aristas), origen, prueba.id).ok;
+  });
 }
 
 /**
@@ -78,13 +88,7 @@ export function MenuCreacion({ menu, onElegir, onCerrar }: { menu: MenuAbierto; 
   const aristas = useDiagrama((s) => s.aristas);
   const caja = useRef<HTMLDivElement>(null);
 
-  const opciones = useMemo(() => {
-    if (!menu.origen) return ORDEN_VARIANTES;
-    return ORDEN_VARIANTES.filter((v) => {
-      const prueba = crearNodo(v, "__nuevo__", "x", { x: 0, y: 0 });
-      return validarConexion(aDocumento([...nodos, prueba], aristas), menu.origen!, prueba.id).ok;
-    });
-  }, [menu.origen, nodos, aristas]);
+  const opciones = useMemo(() => (menu.origen ? opcionesConectables(menu.origen, nodos, aristas) : ORDEN_VARIANTES), [menu.origen, nodos, aristas]);
 
   useEffect(() => {
     caja.current?.querySelector<HTMLButtonElement>("button")?.focus();

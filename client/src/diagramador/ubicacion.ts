@@ -78,7 +78,8 @@ export function posicionJunto(ancla: NodoDER, tipo: TipoNodo, nodos: readonly No
 /**
  * Dónde queda lo que se crea desde una flecha (como en draw.io): en esa
  * dirección, a una distancia que deja ver la línea y su cardinalidad. Si el
- * lugar está ocupado, se corre hacia los costados y, si no hay espacio, más lejos.
+ * lugar está ocupado, se aleja en la misma dirección y, si tampoco hay
+ * espacio, se corre hacia los costados.
  */
 export function posicionEnDireccion(ancla: NodoDER, lado: Lado, tipo: TipoNodo, nodos: readonly NodoDER[]): Punto {
   const propio = tamano(ancla);
@@ -89,8 +90,9 @@ export function posicionEnDireccion(ancla: NodoDER, lado: Lado, tipo: TipoNodo, 
   const distancia = horizontal ? (propio.ancho + nuevo.ancho) / 2 + separacion : (propio.alto + nuevo.alto) / 2 + separacion;
   const lateral = horizontal ? nuevo.alto + 24 : nuevo.ancho + 24;
   const otros = nodos.filter((n) => n.id !== ancla.id);
-  for (const lejos of [0, 1, 2]) {
-    for (const corrimiento of [0, 1, -1, 2, -2]) {
+  // Primero en línea recta, cada vez más lejos; solo después hacia los costados.
+  for (const corrimiento of [0, 1, -1, 2, -2]) {
+    for (const lejos of [0, 1, 2]) {
       const d = distancia + lejos * (horizontal ? nuevo.ancho : nuevo.alto + 30);
       const p = aGrilla({ x: ancla.position.x + s.x * d + (horizontal ? 0 : corrimiento * lateral), y: ancla.position.y + s.y * d + (horizontal ? corrimiento * lateral : 0) });
       if (!choca(p, tipo, otros)) return p;

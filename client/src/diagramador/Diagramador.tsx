@@ -1,7 +1,8 @@
-import { validarConexion, validarDiagrama, type Diagrama, type Observacion } from "@der/shared";
+import { validarConexion, validarDiagrama, type Ancla, type Diagrama, type Observacion } from "@der/shared";
 import {
   Background,
   BackgroundVariant,
+  ConnectionMode,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -28,9 +29,10 @@ import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, EVENTO_GUIA, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
-import { alinear, type Caja, type Punto } from "./geometria";
+import { alinear, anclaDeHandle, type Caja, type Punto } from "./geometria";
 import { Icono, IconoVariante } from "./Iconos";
 import { Inspector } from "./Inspector";
+import { MenuRapido } from "./MenuRapido";
 import { calcularOrden, suavizar } from "./ordenar";
 import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
 import { Atributo, Entidad, Relacion } from "./nodos/Formas";
@@ -252,7 +254,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
   }
 
   const abrirMenu = useCallback(
-    (cliente: Punto, origen: string | null) => {
+    (cliente: Punto, origen: string | null, anclaOrigen?: Ancla) => {
       const r = lienzo.current?.getBoundingClientRect();
       if (!r) return;
       setMenu({
@@ -262,17 +264,27 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
         },
         flujo: ajustarAGrilla(rf.screenToFlowPosition(cliente)),
         origen,
+        anclaOrigen,
       });
     },
     [rf],
   );
 
-  const alConectar = useCallback(
-    (c: Connection) => {
-      const r = almacen.getState().conectar(c.source, c.target);
-      if (!r.ok) almacen.getState().avisar(r.motivo);
+  /** Ancla del punto de conexión `handle` de un elemento (punto "x" o flecha); sin ancla, flotante. */
+  const anclaDe = useCallback(
+    (nodoId: string, handle: string | null | undefined) => {
+      const tipo = almacen.getState().nodos.find((n) => n.id === nodoId)?.type;
+      return tipo ? anclaDeHandle(tipo, handle) : undefined;
     },
     [almacen],
+  );
+
+  const alConectar = useCallback(
+    (c: Connection) => {
+      const r = almacen.getState().conectar(c.source, c.target, { a: anclaDe(c.source, c.sourceHandle), b: anclaDe(c.target, c.targetHandle) });
+      if (!r.ok) almacen.getState().avisar(r.motivo);
+    },
+    [almacen, anclaDe],
   );
 
   const esConexionValida: IsValidConnection<AristaDER> = useCallback(
@@ -290,18 +302,19 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
       s.terminarConexion();
       if (!desde || estado.isValid) return;
       const hacia = estado.toNode?.id;
+      const anclaOrigen = anclaDe(desde, estado.fromHandle?.id);
       if (hacia && hacia !== desde) {
         // Soltó sobre un elemento: o se conecta (si solo erró el punto exacto) o se explica por qué no.
-        const r = s.conectar(desde, hacia);
+        const r = s.conectar(desde, hacia, { a: anclaOrigen, b: anclaDe(hacia, estado.toHandle?.id) });
         if (!r.ok) s.avisar(r.motivo);
         return;
       }
       if (!hacia) {
         const p = "changedTouches" in evento ? evento.changedTouches[0] : evento;
-        if (p) abrirMenu({ x: p.clientX, y: p.clientY }, desde);
+        if (p) abrirMenu({ x: p.clientX, y: p.clientY }, desde, anclaOrigen);
       }
     },
-    [almacen, abrirMenu],
+    [almacen, abrirMenu, anclaDe],
   );
 
   /**
@@ -474,7 +487,15 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
               edgeTypes={tiposArista}
               nodeOrigin={[0.5, 0.5]}
               connectionLineComponent={LineaConexion}
-              onConnectStart={(_, p) => p.nodeId && almacen.getState().iniciarConexion(p.nodeId)}
+              // Cualquier punto "x" o flecha sirve de inicio o de destino. Un clic (sin arrastrar
+              // unos píxeles) no conecta: en una flecha crea la figura siguiente.
+              connectionMode={ConnectionMode.Loose}
+              connectOnClick={false}
+              connectionDragThreshold={4}
+              onConnectStart={(_, p) => {
+                almacen.getState().cerrarFlecha();
+                if (p.nodeId) almacen.getState().iniciarConexion(p.nodeId);
+              }}
               onConnect={alConectar}
               onConnectEnd={alTerminarConexion}
               onBeforeDelete={antesDeEliminar}
@@ -484,8 +505,15 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
               onDoubleClick={(e) => {
                 if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
               }}
-              onPaneClick={() => setMenu(null)}
-              onMoveStart={() => setMenu(null)}
+              onPaneClick={() => {
+                setMenu(null);
+                almacen.getState().cerrarFlecha();
+              }}
+              onMoveStart={() => {
+                setMenu(null);
+                almacen.getState().cerrarFlecha();
+              }}
+              onNodeDragStart={() => almacen.getState().cerrarFlecha()}
               snapToGrid
               snapGrid={[10, 10]}
               minZoom={0.3}
@@ -526,12 +554,13 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
           <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
           <Inspector />
           <AvisoLienzo />
+          <MenuRapido lienzo={lienzo} />
           {menu ? (
             <MenuCreacion
               menu={menu}
               onCerrar={() => setMenu(null)}
               onElegir={(v) => {
-                const id = almacen.getState().agregar(v, { posicion: menu.flujo, anclaId: menu.origen });
+                const id = almacen.getState().agregar(v, { posicion: menu.flujo, anclaId: menu.origen, anclas: { ancla: menu.anclaOrigen } });
                 setMenu(null);
                 mostrar(id);
               }}

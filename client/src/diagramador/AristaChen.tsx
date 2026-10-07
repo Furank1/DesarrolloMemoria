@@ -5,7 +5,7 @@ import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { CURVA } from "../movimiento";
 import { useAlmacen, useDiagrama } from "./contexto";
 import { lineaMano, semillaDe } from "./trazoMano";
-import { desplazar, direccion, extremos, normal, type Caja } from "./geometria";
+import { anclaDeHandle, desplazar, direccion, extremos, normal, puntoDeAncla, type Caja } from "./geometria";
 import type { AristaDER, NodoDER } from "./modelo";
 
 function cajaDe(n: InternalNode<NodoDER>): Caja | null {
@@ -114,12 +114,20 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   );
 }
 
-/** Línea que sigue al cursor mientras se arrastra una conexión. */
-export function LineaConexion({ fromX, fromY, toX, toY, connectionStatus }: ConnectionLineComponentProps) {
+/**
+ * Línea que sigue al cursor mientras se arrastra una conexión. Sale del punto
+ * del borde que corresponde al punto de inicio (una flecha está fuera de la
+ * figura, pero la línea nace en el punto medio de ese lado).
+ */
+export function LineaConexion({ fromX, fromY, toX, toY, connectionStatus, fromNode, fromHandle }: ConnectionLineComponentProps<NodoDER>) {
   const color = connectionStatus === "invalid" ? "var(--color-error)" : "var(--color-acento)";
+  const caja = cajaDe(fromNode as InternalNode<NodoDER>);
+  const ancla = anclaDeHandle(fromNode.type ?? "entidad", fromHandle.id);
+  const inicio = caja && ancla ? puntoDeAncla(caja, ancla) : { x: fromX, y: fromY };
   return (
     <g>
-      <path d={`M ${fromX},${fromY} L ${toX},${toY}`} fill="none" stroke={color} strokeWidth={1.6} strokeDasharray="5 4" />
+      <path d={`M ${inicio.x},${inicio.y} L ${toX},${toY}`} fill="none" stroke={color} strokeWidth={1.6} strokeDasharray="5 4" />
+      <circle cx={inicio.x} cy={inicio.y} r={2.5} fill={color} />
       <circle cx={toX} cy={toY} r={3.5} fill={color} />
     </g>
   );
