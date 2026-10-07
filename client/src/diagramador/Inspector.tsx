@@ -297,7 +297,7 @@ function PanelRelacion({ nodo }: { nodo: NodoRelacionRF }) {
         <Etiqueta>Grado</Etiqueta>
         <p className="text-[13px] text-tinta">{grado}</p>
         {participaciones.length < 2 ? (
-          <Ayuda>Arrastra desde sus puntos hasta cada entidad, o con la relación seleccionada agrega una entidad desde la paleta.</Ayuda>
+          <Ayuda>Haz clic en una de sus flechas para crear una entidad conectada, arrastra desde ellas hasta una entidad existente, o agrega una desde la paleta con la relación seleccionada.</Ayuda>
         ) : null}
       </div>
       {participaciones.map((a) => (
@@ -357,7 +357,7 @@ function PanelAtributo({ nodo }: { nodo: NodoAtributoRF }) {
         ]}
       />
       {d.compuesto && !subatributos.length ? <Ayuda>Con este atributo seleccionado, agrega atributos desde la paleta para crear sus subatributos.</Ayuda> : null}
-      {!duenio ? <Ayuda>Arrastra desde uno de sus puntos hasta la entidad o relación a la que pertenece.</Ayuda> : null}
+      {!duenio ? <Ayuda>Arrastra desde una de sus flechas o puntos × hasta la entidad o relación a la que pertenece.</Ayuda> : null}
     </>
   );
 }

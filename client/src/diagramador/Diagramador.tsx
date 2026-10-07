@@ -99,7 +99,7 @@ const PASOS_RECORRIDO: PasoRecorrido[] = [
     selector: '[data-recorrido="lienzo"]',
     lado: "dentro",
     titulo: "El lienzo",
-    texto: "Con una figura seleccionada, lo que agregues se conecta a ella. Arrastra desde los puntos de una figura para unirla con otra, o haz doble clic en un espacio vacío. Atajos: E, R, A y K.",
+    texto: "Pasa el cursor por una figura: un clic en sus flechas crea la siguiente, y arrastrando desde ellas o desde los puntos × la unes con otra. Con una figura seleccionada, lo que agregues se conecta a ella. Atajos: E, R, A y K.",
   },
   {
     selector: '[data-recorrido="barra"]',
