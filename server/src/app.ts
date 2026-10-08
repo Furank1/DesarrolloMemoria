@@ -11,6 +11,7 @@ import { rutasGrupos } from "./grupos/rutas.js";
 import { crearRutasAccesoIA } from "./ia/rutas.js";
 import { rutasPerfil } from "./perfil/rutas.js";
 import { rutasResolucion } from "./resolucion/rutas.js";
+import { crearRutasRetroalimentacion } from "./retroalimentacion/rutas.js";
 
 interface OpcionesApp {
   /** Carpeta del cliente compilado. Si se indica, la aplicación también lo entrega. */
@@ -38,6 +39,7 @@ export function crearApp({ clienteDist = config.clienteDist }: OpcionesApp = {})
   app.use("/api/grupos", rutasGrupos);
   app.use("/api/resolucion", rutasResolucion);
   app.use("/api/acceso-ia", crearRutasAccesoIA());
+  app.use("/api/retroalimentacion", crearRutasRetroalimentacion());
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada." });
