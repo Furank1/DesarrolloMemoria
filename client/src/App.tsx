@@ -11,13 +11,12 @@ import { Login } from "./vistas/acceso/Login";
 import { Recuperar } from "./vistas/acceso/Recuperar";
 import { Registro } from "./vistas/acceso/Registro";
 import { Restablecer } from "./vistas/acceso/Restablecer";
-import { AccesoIA } from "./vistas/comunes/AccesoIA";
 import { NoEncontrada } from "./vistas/comunes/NoEncontrada";
 import { InicioDocente } from "./vistas/docente/Inicio";
 import { GruposEstudiante } from "./vistas/estudiante/Grupos";
 import { InicioEstudiante } from "./vistas/estudiante/Inicio";
 import { PracticaLibre } from "./vistas/estudiante/PracticaLibre";
-import { cuentasDocente, editorEjercicio, editorPractica, ejerciciosDocente, grupoDetalle, gruposDocente, perfil } from "./vistasDiferidas";
+import { accesoIA, cuentasDocente, editorEjercicio, editorPractica, ejerciciosDocente, grupoDetalle, gruposDocente, perfil } from "./vistasDiferidas";
 
 const EditorPractica = editorPractica.Componente;
 const EditorEjercicio = editorEjercicio.Componente;
@@ -26,6 +25,7 @@ const GruposDocente = gruposDocente.Componente;
 const GrupoDetalle = grupoDetalle.Componente;
 const CuentasDocente = cuentasDocente.Componente;
 const Perfil = perfil.Componente;
+const AccesoIA = accesoIA.Componente;
 
 export function App() {
   return (

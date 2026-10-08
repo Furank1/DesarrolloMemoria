@@ -19,20 +19,27 @@ export function guardarToken(token: string | null): void {
   }
 }
 
-/** Error de la API con el código HTTP y, si los hay, los errores por campo. */
+/** Error de la API con el código HTTP y, si los hay, los errores por campo y el motivo. */
 export class ErrorDeApi extends Error {
   constructor(
     public readonly estado: number,
     mensaje: string,
     public readonly campos: Record<string, string> = {},
+    /** Motivo del error, cuando la API lo distingue (por ejemplo, en las operaciones con IA). */
+    public readonly codigo?: string,
   ) {
     super(mensaje);
   }
 }
 
+/** La petición la canceló la propia vista: no es un error que haya que mostrar. */
+export const esCancelacion = (err: unknown) => err instanceof ErrorDeApi && err.codigo === "cancelada";
+
 interface Opciones {
   metodo?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   cuerpo?: unknown;
+  /** Permite cancelar la petición, por ejemplo una retroalimentación que tarda. */
+  senal?: AbortSignal;
 }
 
 const SERVIDOR_CAIDO = "No se pudo conectar con el servidor. Inténtalo de nuevo en unos momentos.";
@@ -49,8 +56,10 @@ export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> 
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: opciones.cuerpo !== undefined ? JSON.stringify(opciones.cuerpo) : undefined,
+      signal: opciones.senal,
     });
   } catch {
+    if (opciones.senal?.aborted) throw new ErrorDeApi(0, "La solicitud se canceló.", {}, "cancelada");
     // La petición no llegó a salir: sin red, o el servidor no está escuchando.
     throw new ErrorDeApi(0, SERVIDOR_CAIDO);
   }
@@ -61,7 +70,7 @@ export async function api<T>(ruta: string, opciones: Opciones = {}): Promise<T> 
     // API no esté respondiendo (en desarrollo, que el proxy de Vite no la encuentre).
     if (!datos && respuesta.status >= 500) throw new ErrorDeApi(respuesta.status, SERVIDOR_CAIDO);
     const error = datos && typeof datos.error === "string" ? datos.error : "No se pudo completar la operación.";
-    throw new ErrorDeApi(respuesta.status, error, datos?.campos ?? {});
+    throw new ErrorDeApi(respuesta.status, error, datos?.campos ?? {}, datos?.codigo);
   }
   return datos as T;
 }

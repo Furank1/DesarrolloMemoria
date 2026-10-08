@@ -23,6 +23,7 @@ export const gruposDocente = diferida(() => import("./vistas/docente/Grupos").th
 export const grupoDetalle = diferida(() => import("./vistas/docente/GrupoDetalle").then((m) => ({ default: m.GrupoDetalle })));
 export const cuentasDocente = diferida(() => import("./vistas/docente/Cuentas").then((m) => ({ default: m.CuentasDocente })));
 export const perfil = diferida(() => import("./vistas/comunes/Perfil").then((m) => ({ default: m.Perfil })));
+export const accesoIA = diferida(() => import("./vistas/comunes/AccesoIA").then((m) => ({ default: m.AccesoIA })));
 
 /** Qué vista precargar para cada ruta (por prefijo, de lo más específico a lo más general). */
 const PRECARGAS: [RegExp, () => unknown][] = [
@@ -33,6 +34,7 @@ const PRECARGAS: [RegExp, () => unknown][] = [
   [/^\/docente\/grupos$/, gruposDocente.precargar],
   [/^\/docente\/cuentas$/, cuentasDocente.precargar],
   [/^\/perfil$/, perfil.precargar],
+  [/^\/acceso-ia$/, accesoIA.precargar],
 ];
 
 export function precargar(ruta: string): void {
