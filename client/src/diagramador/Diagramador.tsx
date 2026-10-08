@@ -16,7 +16,7 @@ import {
   type NodeTypes,
   type OnBeforeDelete,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type ReactNode } from "react";
 import { avisar } from "../componentes/Avisos";
 import { useComandos, type Comando } from "../componentes/Comandos";
 import { Dialogo } from "../componentes/Dialogo";
@@ -29,6 +29,7 @@ import { AristaChen, LineaConexion } from "./AristaChen";
 import { BarraEstado, BarraHerramientas, EVENTO_GUIA, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
+import type { TonoMarca } from "./estado";
 import { alinear, anclaDeHandle, anclaMasCercana, type Caja, type Punto } from "./geometria";
 import { Icono, IconoVariante } from "./Iconos";
 import { Inspector } from "./Inspector";
@@ -57,24 +58,51 @@ export interface PropsDiagramador {
    * se indica y aún no lo vio, el recorrido comienza al abrir el diagramador.
    */
   recorrido?: string;
+  /** Pasos que la vista agrega al final del recorrido, para lo que ella suma (por ejemplo, la retroalimentación). */
+  pasosExtra?: PasoRecorrido[];
+  /** Acciones propias de la vista, al final de la barra de herramientas. */
+  acciones?: ReactNode;
+}
+
+/**
+ * Lo que una vista puede hacer con el diagramador desde fuera, por ejemplo el
+ * panel de retroalimentación al señalar los elementos de una observación.
+ */
+export interface ControlDiagramador {
+  /** Marca elementos (figuras o conexiones) con un tono; null quita las marcas. No cambia la selección. */
+  marcar: (ids: string[] | null, tono?: TonoMarca) => void;
+  /** Selecciona los elementos y los encuadra en la vista. */
+  irA: (ids: string[]) => void;
 }
 
 /**
  * Diagramador de Chen (HU-06). Reutilizable: práctica libre, resolución de
  * ejercicios y editor del diagrama de referencia del docente.
  */
-export function Diagramador({ inicial, onCambio, titulo, guardado, recorrido }: PropsDiagramador) {
+export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(function Diagramador(
+  { inicial, onCambio, titulo, guardado, recorrido, pasosExtra, acciones },
+  control,
+) {
   // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
   return (
     <Proveedores>
       <ProveedorDiagrama inicial={inicial}>
         <ReactFlowProvider>
-          <Marco titulo={titulo} onCambio={onCambio} guardado={guardado} ajustarAlInicio={!!inicial?.nodos.length} recorrido={recorrido} />
+          <Marco
+            titulo={titulo}
+            onCambio={onCambio}
+            guardado={guardado}
+            ajustarAlInicio={!!inicial?.nodos.length}
+            recorrido={recorrido}
+            pasosExtra={pasosExtra}
+            acciones={acciones}
+            control={control}
+          />
         </ReactFlowProvider>
       </ProveedorDiagrama>
     </Proveedores>
   );
-}
+});
 
 /** Textos accesibles de React Flow, en español. */
 const DIRECCIONES: Record<string, string> = { left: "izquierda", right: "derecha", up: "arriba", down: "abajo" };
@@ -125,9 +153,12 @@ interface PropsMarco {
   guardado?: IndicadorGuardado;
   ajustarAlInicio: boolean;
   recorrido?: string;
+  pasosExtra?: PasoRecorrido[];
+  acciones?: ReactNode;
+  control: ForwardedRef<ControlDiagramador>;
 }
 
-function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: PropsMarco) {
+function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, acciones, control }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
@@ -354,6 +385,15 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
   );
   useEffect(() => () => window.clearTimeout(resalteVigente.current), []);
 
+  useImperativeHandle(
+    control,
+    () => ({
+      marcar: (ids, tono = "acento") => almacen.getState().marcar(ids?.length ? new Map(ids.map((id) => [id, tono])) : null),
+      irA,
+    }),
+    [almacen, irA],
+  );
+
   /**
    * Guías de alineación: al arrastrar una sola figura, se ajusta a los centros
    * y bordes de las demás que queden cerca, y se muestran las líneas guía.
@@ -484,7 +524,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
 
   return (
     <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-      <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} />
+      <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} acciones={acciones} />
       <div className="flex min-h-0 flex-1">
         <Paleta onAgregar={agregar} />
         <div
@@ -588,7 +628,7 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido }: Props
         </div>
       </div>
       <BarraEstado observaciones={observaciones} onIrA={irA} />
-      {enRecorrido ? <Recorrido pasos={PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
+      {enRecorrido ? <Recorrido pasos={pasosExtra?.length ? [...PASOS_RECORRIDO, ...pasosExtra] : PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
       <div role="status" aria-live="polite" className="sr-only">
         {anuncio ? <span key={anuncio.id}>{anuncio.texto}</span> : null}
       </div>

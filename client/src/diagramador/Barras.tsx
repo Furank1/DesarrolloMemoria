@@ -60,7 +60,20 @@ export interface IndicadorGuardado {
 }
 
 /** Barra superior: título, estado del guardado, deshacer y rehacer, zoom y guía de uso. */
-export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { titulo?: ReactNode; guardado?: IndicadorGuardado; onOrdenar?: () => void; ordenando?: boolean }) {
+export function BarraHerramientas({
+  titulo,
+  guardado,
+  onOrdenar,
+  ordenando,
+  acciones,
+}: {
+  titulo?: ReactNode;
+  guardado?: IndicadorGuardado;
+  onOrdenar?: () => void;
+  ordenando?: boolean;
+  /** Acciones propias de la vista, al final de la barra (por ejemplo, pedir retroalimentación). */
+  acciones?: ReactNode;
+}) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
@@ -151,6 +164,12 @@ export function BarraHerramientas({ titulo, guardado, onOrdenar, ordenando }: { 
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
+      {acciones ? (
+        <>
+          <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
+          {acciones}
+        </>
+      ) : null}
     </div>
   );
 }

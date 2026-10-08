@@ -37,6 +37,7 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   const destino = useInternalNode<NodoDER>(target);
   const seleccionar = useDiagrama((s) => s.seleccionar);
   const resaltada = useDiagrama((s) => s.resaltados.has(id));
+  const marca = useDiagrama((s) => s.marcados.get(id));
   const mano = usePreferenciasLienzo((s) => s.trazoMano);
   // Una conexión creada en esta sesión se dibuja desde su origen; las del diagrama cargado ya están.
   const almacen = useAlmacen();
@@ -52,7 +53,7 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
     desplazamiento,
   );
   const ruta = `M ${desde.x},${desde.y} L ${hasta.x},${hasta.y}`;
-  const color = selected || resaltada ? "var(--color-acento)" : "var(--color-tinta-2)";
+  const color = marca ? `var(--color-${marca})` : selected || resaltada ? "var(--color-acento)" : "var(--color-tinta-2)";
   const dibujo = nueva ? { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.45, ease: CURVA } } : {};
   const total = data.tipo === "participacion" && data.participacion === "total";
 
@@ -111,7 +112,7 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
       </>
     );
   } else {
-    trazo = <m.path d={ruta} fill="none" stroke={color} strokeWidth={selected || resaltada ? 1.9 : 1.5} {...dibujo} />;
+    trazo = <m.path d={ruta} fill="none" stroke={color} strokeWidth={marca ? 2.6 : selected || resaltada ? 1.9 : 1.5} {...dibujo} />;
   }
 
   return (

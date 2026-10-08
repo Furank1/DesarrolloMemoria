@@ -111,7 +111,7 @@ describe("HU-11 editor de ejercicio (cliente)", () => {
     const put = peticiones.filter((p) => p.metodo === "PUT").at(-1)!;
     expect(put.cuerpo).toMatchObject({ minimundo: "La clínica atiende mascotas.", dificultad: "intermedio" });
     expect((put.cuerpo as { referencia: typeof conEntidad }).referencia.nodos).toHaveLength(1);
-  });
+  }, 15_000); // Monta el diagramador completo: con toda la suite en paralelo puede pasar de los 5 s por defecto.
 });
 
 describe("HU-14 grupo (cliente)", () => {

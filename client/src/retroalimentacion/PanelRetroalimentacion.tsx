@@ -1,0 +1,246 @@
+import { PROVEEDORES, ProveedorIA, type AccesoIA, type Retroalimentacion } from "@der/shared";
+import { AnimatePresence, m } from "motion/react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, CornerDownLeft, Info, KeyRound, RotateCw, Sparkles } from "lucide-react";
+import { useEffect, useState, type RefObject } from "react";
+import { Link } from "react-router-dom";
+import { Hueso } from "../componentes/Esqueletos";
+import { Boton, clasesBoton } from "../componentes/Formulario";
+import { Pista } from "../componentes/Pista";
+import type { ControlDiagramador } from "../diagramador/Diagramador";
+import { ENTRADA, transicion } from "../movimiento";
+import { fechaRelativa } from "../utilidades/fechas";
+import { Generando } from "./Generando";
+import { TarjetaObservacion } from "./TarjetaObservacion";
+import type { EstadoPeticion } from "./useRetroalimentacion";
+
+/** Qué ofrecer ante cada motivo de error (HU-22). */
+function accionesDe(codigo?: string): { acceso?: string; reintentar?: boolean } {
+  switch (codigo) {
+    case "sin-acceso":
+    case "acceso-ilegible":
+    case "clave-invalida":
+    case "sin-permiso":
+    case "sin-credito":
+      return { acceso: "Revisar mi acceso a IA" };
+    case "modelo-no-disponible":
+    case "rechazo-del-modelo":
+      return { acceso: "Elegir otro modelo" };
+    case "respuesta-invalida":
+      return { acceso: "Elegir otro modelo", reintentar: true };
+    case "tiempo-agotado":
+    case "proveedor-no-disponible":
+    case undefined:
+      return { reintentar: true };
+    default:
+      return {};
+  }
+}
+
+const nombreProveedor = (p: string) => {
+  const r = ProveedorIA.safeParse(p);
+  return r.success ? PROVEEDORES[r.data].nombre : p;
+};
+
+/**
+ * HU-19 a HU-22. Pestaña de retroalimentación de la vista de resolución:
+ * pedirla, esperarla, leerla junto al diagrama y recorrer las anteriores.
+ */
+export function PanelRetroalimentacion({
+  acceso,
+  historial,
+  errorHistorial,
+  peticion,
+  onPedir,
+  onCancelar,
+  huellaActual,
+  idsActuales,
+  diagramaVacio,
+  control,
+}: {
+  acceso: AccesoIA | null;
+  historial: Retroalimentacion[] | null;
+  errorHistorial: string | null;
+  peticion: EstadoPeticion;
+  onPedir: () => void;
+  onCancelar: () => void;
+  huellaActual: string;
+  idsActuales: ReadonlySet<string>;
+  diagramaVacio: boolean;
+  control: RefObject<ControlDiagramador | null>;
+}) {
+  const [indice, setIndice] = useState<number | null>(null);
+  const total = historial?.length ?? 0;
+  // Al llegar una nueva, se muestra la más reciente.
+  useEffect(() => setIndice(null), [total]);
+  // Al dejar la pestaña, no quedan marcas en el lienzo.
+  useEffect(() => () => control.current?.marcar(null), [control]);
+
+  if (!acceso) {
+    return (
+      <div className="space-y-3 p-4" role="status" aria-label="Cargando">
+        <Hueso className="h-9 rounded-md" />
+        <Hueso className="h-24 rounded-md" />
+      </div>
+    );
+  }
+
+  if (acceso.estado !== "listo") {
+    return <SinAcceso ilegible={acceso.estado === "ilegible"} />;
+  }
+
+  const actual = historial && total ? historial[indice ?? total - 1]! : null;
+  const generando = peticion.fase === "generando";
+  const cambio = actual && actual.huella !== huellaActual;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="border-b border-linea px-4 pb-3.5 pt-3">
+        <Boton className="w-full" onClick={onPedir} disabled={generando || diagramaVacio}>
+          <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+          {total ? "Pedir otra retroalimentación" : "Pedir retroalimentación"}
+          <kbd className="ml-1 inline-flex items-center gap-0.5 rounded bg-marfil/15 px-1 font-mono text-[10.5px] leading-4 text-marfil/80">
+            Ctrl <CornerDownLeft aria-hidden="true" className="h-2.5 w-2.5" strokeWidth={2.5} />
+          </kbd>
+        </Boton>
+        <p className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-tinta-3">
+          <span className="min-w-0 truncate">
+            {acceso.proveedor ? PROVEEDORES[acceso.proveedor].nombre : ""} · <span className="font-mono">{acceso.modelo}</span>
+          </span>
+          <Pista texto="Las pistas las escribe un modelo de lenguaje y pueden contener imprecisiones. Contrástalas siempre con el minimundo.">
+            <span tabIndex={0} className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-full bg-superficie-2 px-2 py-[2px] font-medium text-tinta-2 outline-none focus-visible:ring-2 focus-visible:ring-acento-suave">
+              <Info aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+              Apoyo automatizado
+            </span>
+          </Pista>
+        </p>
+        {diagramaVacio ? <p className="mt-2 text-[12px] text-tinta-3">Agrega al menos una entidad para poder pedirla.</p> : null}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <AnimatePresence mode="wait" initial={false}>
+          {peticion.fase === "generando" ? (
+            <m.div key="generando" {...ENTRADA} transition={transicion("normal")}>
+              <Generando desde={peticion.desde} onCancelar={onCancelar} />
+            </m.div>
+          ) : (
+            <m.div key={`r-${actual?.id ?? "nada"}`} {...ENTRADA} transition={transicion("normal")} className="px-4 py-4">
+              {peticion.fase === "error" ? <ErrorPeticion mensaje={peticion.mensaje} codigo={peticion.codigo} onReintentar={onPedir} /> : null}
+              {errorHistorial ? <p className="mb-3 text-[12.5px] text-error">{errorHistorial}</p> : null}
+              {!historial && !errorHistorial ? (
+                <div className="space-y-2" role="status" aria-label="Cargando el historial">
+                  <Hueso className="h-4 w-3/4 rounded" />
+                  <Hueso className="h-16 rounded-md" />
+                </div>
+              ) : actual ? (
+                <>
+                  <Navegacion total={total} posicion={(indice ?? total - 1) + 1} fecha={actual.creadoEn} onIr={(n) => setIndice(n - 1)} />
+                  {cambio ? (
+                    <p className="mb-3 flex items-start gap-2 rounded-md bg-superficie-2 px-3 py-2 text-[12.5px] leading-snug text-tinta-2">
+                      <RotateCw aria-hidden="true" className="mt-[1px] h-3.5 w-3.5 shrink-0 text-tinta-3" strokeWidth={2} />
+                      Tu diagrama cambió desde esta retroalimentación. Pide otra para revisar la versión actual.
+                    </p>
+                  ) : null}
+                  <p className="mb-4 font-serif text-[15px] leading-relaxed text-tinta">{actual.resumen}</p>
+                  {actual.observaciones.length ? (
+                    <ul aria-label="Observaciones" className="space-y-2.5">
+                      {actual.observaciones.map((o, i) => (
+                        <TarjetaObservacion key={`${actual.id}-${i}`} observacion={o} indice={i} idsActuales={idsActuales} control={control} />
+                      ))}
+                    </ul>
+                  ) : null}
+                  <p className="mt-4 text-[11.5px] text-tinta-3">
+                    Generada con {nombreProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>
+                  </p>
+                </>
+              ) : peticion.fase !== "error" ? (
+                <Invitacion />
+              ) : null}
+            </m.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function Navegacion({ total, posicion, fecha, onIr }: { total: number; posicion: number; fecha: string; onIr: (n: number) => void }) {
+  const boton = "grid h-7 w-7 place-items-center rounded-md text-tinta-3 transition-colors hover:bg-superficie-2 hover:text-tinta disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="mb-3 flex items-center gap-1">
+      <button type="button" className={boton} onClick={() => onIr(posicion - 1)} disabled={posicion <= 1} aria-label="Retroalimentación anterior">
+        <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+      </button>
+      <p className="min-w-0 flex-1 text-center text-[12px] text-tinta-3">
+        <span className="font-medium text-tinta-2">
+          {posicion} de {total}
+        </span>{" "}
+        · {fechaRelativa(fecha)}
+      </p>
+      <button type="button" className={boton} onClick={() => onIr(posicion + 1)} disabled={posicion >= total} aria-label="Retroalimentación siguiente">
+        <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+      </button>
+    </div>
+  );
+}
+
+function ErrorPeticion({ mensaje, codigo, onReintentar }: { mensaje: string; codigo?: string; onReintentar: () => void }) {
+  const { acceso, reintentar } = accionesDe(codigo);
+  return (
+    <div role="alert" className="aparecer mb-4 rounded-md bg-error-suave px-3.5 py-3 text-[13px] leading-snug text-error">
+      <p>{mensaje}</p>
+      {acceso || reintentar ? (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {reintentar ? (
+            <button type="button" onClick={onReintentar} className="inline-flex items-center gap-1 rounded-md bg-superficie px-2.5 py-1 font-medium text-tinta shadow-hoja hover:bg-superficie-2">
+              <RotateCw aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+              Reintentar
+            </button>
+          ) : null}
+          {acceso ? (
+            <Link to="/acceso-ia" className="inline-flex items-center gap-1 rounded-md bg-superficie px-2.5 py-1 font-medium text-tinta shadow-hoja hover:bg-superficie-2">
+              <KeyRound aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+              {acceso}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Invitacion() {
+  return (
+    <div className="px-1 py-6 text-center">
+      <svg viewBox="0 0 96 48" className="mx-auto h-12 w-24" fill="none" aria-hidden="true">
+        <rect x="4" y="20" width="36" height="20" rx="1.5" strokeWidth={1.5} fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" pathLength={1} className="trazar" />
+        <path d="M40 30h14" stroke="var(--color-linea-2)" strokeWidth={1.5} strokeLinecap="round" pathLength={1} className="trazar" style={{ animationDelay: "0.3s" }} />
+        <path d="M68 18l12 12-12 12-12-12z" strokeWidth={1.5} strokeLinejoin="round" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" pathLength={1} className="trazar" style={{ animationDelay: "0.15s" }} />
+        <path d="M86 4l1.8 4.6L92.4 10.4l-4.6 1.8L86 16.8l-1.8-4.6L79.6 10.4l4.6-1.8z" fill="var(--color-acento)" />
+      </svg>
+      <h3 className="mt-4 font-serif text-[17px] font-normal text-tinta">Pide pistas sobre tu diagrama</h3>
+      <p className="mx-auto mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-tinta-2">
+        El modelo compara tu solución con lo que pide el minimundo y te sugiere qué revisar, sin darte la respuesta. Puedes pedirla las veces que quieras mientras corriges.
+      </p>
+    </div>
+  );
+}
+
+function SinAcceso({ ilegible }: { ilegible: boolean }) {
+  return (
+    <div className="px-5 py-8 text-center">
+      <span aria-hidden="true" className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-acento-suave text-acento">
+        <Sparkles className="h-5 w-5" strokeWidth={1.75} />
+      </span>
+      <h3 className="mt-4 font-serif text-[17px] font-normal text-tinta">{ilegible ? "Vuelve a registrar tu clave" : "Configura tu acceso a IA"}</h3>
+      <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-tinta-2">
+        {ilegible
+          ? "Tu clave guardada ya no se puede leer. Regístrala de nuevo para recibir retroalimentación."
+          : "Para recibir pistas sobre tu diagrama, conecta tu propia cuenta de un proveedor de modelos de lenguaje. Hay opciones gratuitas."}
+      </p>
+      <Link to="/acceso-ia" className={`${clasesBoton("primario")} mt-5`}>
+        Ir a Acceso a IA
+        <ArrowUpRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+      </Link>
+    </div>
+  );
+}

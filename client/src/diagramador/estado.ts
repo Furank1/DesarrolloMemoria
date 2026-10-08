@@ -115,6 +115,12 @@ export interface EstadoDiagrama {
   recientes: ReadonlySet<string>;
   /** Elementos señalados por un momento, por ejemplo al elegir una observación. */
   resaltados: ReadonlySet<string>;
+  /**
+   * Elementos marcados mientras se los señala desde fuera del lienzo, por
+   * ejemplo al pasar el cursor por una observación de la retroalimentación.
+   * A diferencia del resaltado, la marca es estática y dura lo que dure el gesto.
+   */
+  marcados: ReadonlyMap<string, TonoMarca>;
   /** Último cambio para anunciar a lectores de pantalla (deshacer, rehacer). */
   anuncio: { id: number; texto: string } | null;
   /** Flecha de una figura bajo el cursor: muestra el menú rápido junto a ella. */
@@ -162,10 +168,14 @@ export interface EstadoDiagrama {
    */
   anclarTodas: () => void;
   resaltar: (ids: string[]) => void;
+  marcar: (marcas: ReadonlyMap<string, TonoMarca> | null) => void;
   documento: () => Diagrama;
 }
 
 export type AlmacenDiagrama = ReturnType<typeof crearEstado>;
+
+/** Tono de una marca, según lo que se señala: algo bien resuelto, algo que falta o algo para revisar. */
+export type TonoMarca = "ok" | "aviso" | "acento";
 
 export function crearEstado(inicial?: Diagrama) {
   const cargado = inicial ? desdeDocumento(inicial) : { nodos: [], aristas: [] };
@@ -239,6 +249,7 @@ export function crearEstado(inicial?: Diagrama) {
       futuro: [],
       recientes: new Set(),
       resaltados: new Set(),
+      marcados: new Map(),
       anuncio: null,
       flecha: null,
 
@@ -462,6 +473,8 @@ export function crearEstado(inicial?: Diagrama) {
       anclarTodas: () => set((s) => ({ aristas: anclarFlotantes(s.nodos, s.aristas) })),
 
       resaltar: (ids) => set({ resaltados: new Set(ids) }),
+
+      marcar: (marcas) => set({ marcados: marcas ?? new Map() }),
 
       documento: () => aDocumento(get().nodos, get().aristas),
     };

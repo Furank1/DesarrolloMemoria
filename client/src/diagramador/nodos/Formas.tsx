@@ -45,6 +45,28 @@ function Resalte({ id, forma }: { id: string; forma: "caja" | "ovalo" }) {
   return <span aria-hidden="true" className={`resalte pointer-events-none absolute -inset-2 border-2 border-acento ${forma === "caja" ? "rounded-[8px]" : "rounded-[50%]"}`} />;
 }
 
+const TONOS_MARCA = {
+  ok: "border-ok shadow-[0_0_0_4px_var(--color-ok-suave)]",
+  aviso: "border-aviso shadow-[0_0_0_4px_var(--color-aviso-suave)]",
+  acento: "border-acento shadow-[0_0_0_4px_var(--color-acento-suave)]",
+} as const;
+
+/**
+ * Marca estática alrededor del elemento mientras se lo señala desde fuera del
+ * lienzo (la retroalimentación). No usa animación, así que también se ve con
+ * movimiento reducido.
+ */
+function Marca({ id, forma }: { id: string; forma: "caja" | "ovalo" }) {
+  const tono = useDiagrama((s) => s.marcados.get(id));
+  if (!tono) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={`aparecer pointer-events-none absolute -inset-[7px] border-2 ${TONOS_MARCA[tono]} ${forma === "caja" ? "rounded-[9px]" : "rounded-[50%]"}`}
+    />
+  );
+}
+
 function Rutas({ rutas }: { rutas: Ruta[] }) {
   return (
     <>
@@ -91,6 +113,7 @@ export function Entidad({ id, data, selected }: NodeProps<NodoEntidadRF>) {
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13.5px] font-semibold leading-5 text-tinta" />
       <Resalte id={id} forma="caja" />
+      <Marca id={id} forma="caja" />
       <MarcaObservacion id={id} className="-right-2 -top-2" />
       <Seleccion visible={!!selected} minimo={MINIMO.entidad} />
       <Conectores id={id} forma="entidad" />
@@ -137,6 +160,7 @@ export function Relacion({ id, data, selected }: NodeProps<NodoRelacionRF>) {
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className="relative text-[13px] font-semibold leading-5 text-tinta" />
       <Resalte id={id} forma="ovalo" />
+      <Marca id={id} forma="ovalo" />
       <MarcaObservacion id={id} className="right-[18%] top-[2px]" />
       <Seleccion visible={!!selected} minimo={MINIMO.relacion} />
       <Conectores id={id} forma="relacion" />
@@ -209,6 +233,7 @@ export function Atributo({ id, data, selected }: NodeProps<NodoAtributoRF>) {
       ) : null}
       <NombreEditable id={id} nombre={data.nombre} className={`relative text-[12.5px] leading-5 text-tinta ${subrayado}`} />
       <Resalte id={id} forma="ovalo" />
+      <Marca id={id} forma="ovalo" />
       <MarcaObservacion id={id} className="-top-1.5 right-[6%]" />
       <Seleccion visible={!!selected} minimo={MINIMO.atributo} />
       <Conectores id={id} forma="atributo" />
