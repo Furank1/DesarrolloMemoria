@@ -8,6 +8,7 @@ import { rutasDiagramas } from "./diagramas/rutas.js";
 import { rutasEjercicios } from "./ejercicios/rutas.js";
 import { manejadorErrores } from "./errores.js";
 import { rutasGrupos } from "./grupos/rutas.js";
+import { crearRutasAccesoIA } from "./ia/rutas.js";
 import { rutasPerfil } from "./perfil/rutas.js";
 
 interface OpcionesApp {
@@ -34,6 +35,7 @@ export function crearApp({ clienteDist = config.clienteDist }: OpcionesApp = {})
   app.use("/api/diagramas", rutasDiagramas);
   app.use("/api/ejercicios", rutasEjercicios);
   app.use("/api/grupos", rutasGrupos);
+  app.use("/api/acceso-ia", crearRutasAccesoIA());
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada." });

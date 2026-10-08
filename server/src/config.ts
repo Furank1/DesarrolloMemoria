@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,33 @@ function requerido(nombre: string, porDefecto?: string): string {
 const soloDesarrollo = (valor: string) => (esProduccion ? undefined : valor);
 
 const secretoDev = "solo-para-desarrollo-cambiar-en-env";
+// Clave maestra de desarrollo para cifrar las claves de IA. Desplegado, IA_CLAVE_MAESTRA es obligatoria.
+const claveMaestraDev = crypto.createHash("sha256").update("der-ia-solo-para-desarrollo").digest("base64");
+
+/**
+ * Lee la clave maestra con la que se cifran las claves de IA de los usuarios
+ * (HU-18): 32 bytes en base64. Se rechaza cualquier otro largo, y también un
+ * texto con caracteres fuera de base64, que Node decodificaría sin avisar.
+ */
+export function leerClaveMaestra(texto: string): Buffer {
+  const limpio = texto.trim();
+  const bytes = Buffer.from(limpio, "base64");
+  const sinRelleno = (t: string) => t.replace(/=+$/, "");
+  if (bytes.length !== 32 || sinRelleno(bytes.toString("base64")) !== sinRelleno(limpio)) {
+    throw new Error(
+      "IA_CLAVE_MAESTRA debe ser una clave de 32 bytes en base64. Genera una con: node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
+    );
+  }
+  return bytes;
+}
+
+function claveMaestra(): Buffer | null {
+  const valor = process.env.IA_CLAVE_MAESTRA;
+  if (valor) return leerClaveMaestra(valor);
+  if (esPrueba) return leerClaveMaestra(requerido("IA_CLAVE_MAESTRA"));
+  if (esProduccion) return null;
+  return leerClaveMaestra(claveMaestraDev);
+}
 
 export const config = {
   esPrueba,
@@ -36,6 +64,15 @@ export const config = {
   jwtSecreto: requerido("JWT_SECRETO", esPrueba ? undefined : soloDesarrollo(secretoDev)),
   jwtHoras: Number(process.env.JWT_HORAS ?? 8),
   recuperacionMinutos: Number(process.env.RECUPERACION_MINUTOS ?? 60),
+  /**
+   * Clave con que se cifran las claves de IA de los usuarios. Si cambia, las
+   * guardadas quedan ilegibles. Desplegado y sin la variable, es null: el acceso
+   * a IA queda deshabilitado (nunca se usa una clave por defecto), pero el resto
+   * de la plataforma sigue funcionando.
+   */
+  iaClaveMaestra: claveMaestra(),
+  /** Tiempo máximo de espera de una respuesta del proveedor de IA, en milisegundos. */
+  iaTiempoEsperaMs: Number(process.env.IA_TIEMPO_ESPERA_MS ?? 90_000),
   docente: {
     nombre: requerido("DOCENTE_NOMBRE", "Docente"),
     correo: requerido("DOCENTE_CORREO", soloDesarrollo("docente@localhost")).toLowerCase(),
@@ -45,4 +82,11 @@ export const config = {
 
 if (!esPrueba && config.jwtSecreto === secretoDev) {
   console.warn("[aviso] JWT_SECRETO no está definido; se usa un valor de desarrollo. No desplegar así.");
+}
+if (!esPrueba && !process.env.IA_CLAVE_MAESTRA) {
+  console.warn(
+    esProduccion
+      ? "[aviso] IA_CLAVE_MAESTRA no está definida: el acceso a IA queda deshabilitado hasta definirla."
+      : "[aviso] IA_CLAVE_MAESTRA no está definida; se usa una clave de desarrollo. No desplegar así.",
+  );
 }

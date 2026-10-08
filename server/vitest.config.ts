@@ -11,6 +11,8 @@ export default defineConfig({
       DOCENTE_NOMBRE: "Docente de prueba",
       DOCENTE_CORREO: "docente@prueba.cl",
       DOCENTE_CONTRASENA: "Docente123",
+      // 32 bytes en base64, solo para pruebas.
+      IA_CLAVE_MAESTRA: "cHJ1ZWJhcy1zb2xhbWVudGUtY2xhdmUtZGUtMzItYmI=",
     },
   },
 });

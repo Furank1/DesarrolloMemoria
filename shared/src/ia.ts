@@ -1,0 +1,151 @@
+import { z } from "zod";
+
+/**
+ * Acceso a IA (HU-18). Cada usuario conecta su propia cuenta de un proveedor de
+ * modelos de lenguaje con una clave que él mismo obtiene. Aquí vive solo la
+ * información pública de cada proveedor; las direcciones de sus API están en el
+ * servidor, que es el único que habla con ellos.
+ */
+export const ProveedorIA = z.enum(["openrouter", "gemini", "openai", "anthropic"]);
+export type ProveedorIA = z.infer<typeof ProveedorIA>;
+
+export interface InfoProveedor {
+  id: ProveedorIA;
+  nombre: string;
+  descripcion: string;
+  /** Página del proveedor donde el usuario crea su clave. */
+  consola: string;
+  /** Cómo empiezan las claves de este proveedor. Sirve para detectar una clave pegada en el proveedor equivocado. */
+  prefijos: string[];
+  etiquetas: string[];
+  /** Modelos que se marcan como sugeridos si aparecen en el catálogo, en orden de preferencia. */
+  sugeridos: string[];
+}
+
+export const PROVEEDORES: Record<ProveedorIA, InfoProveedor> = {
+  openrouter: {
+    id: "openrouter",
+    nombre: "OpenRouter",
+    descripcion: "Una sola clave para cientos de modelos de distintos proveedores, varios de ellos gratuitos.",
+    consola: "https://openrouter.ai/settings/keys",
+    prefijos: ["sk-or-"],
+    etiquetas: ["Modelos gratuitos", "Muchos modelos"],
+    sugeridos: [],
+  },
+  gemini: {
+    id: "gemini",
+    nombre: "Google Gemini",
+    descripcion: "Modelos de Google con cuota gratuita diaria, sin tarjeta.",
+    consola: "https://aistudio.google.com/apikey",
+    prefijos: ["AIza"],
+    etiquetas: ["Cuota gratuita", "Admite imágenes"],
+    sugeridos: ["gemini-2.5-flash", "gemini-flash-latest"],
+  },
+  openai: {
+    id: "openai",
+    nombre: "OpenAI",
+    descripcion: "Modelos GPT. Se paga según el uso.",
+    consola: "https://platform.openai.com/api-keys",
+    prefijos: ["sk-"],
+    etiquetas: ["De pago", "Admite imágenes"],
+    sugeridos: ["gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"],
+  },
+  anthropic: {
+    id: "anthropic",
+    nombre: "Anthropic",
+    descripcion: "Modelos Claude. Se paga según el uso.",
+    consola: "https://console.anthropic.com/settings/keys",
+    prefijos: ["sk-ant-"],
+    etiquetas: ["De pago", "Admite imágenes"],
+    sugeridos: ["claude-opus-5-5"],
+  },
+};
+
+export const ORDEN_PROVEEDORES: ProveedorIA[] = ["openrouter", "gemini", "openai", "anthropic"];
+
+/**
+ * Proveedor al que pertenece una clave según su prefijo, o null si no se
+ * reconoce. Los prefijos más largos van primero: "sk-ant-" y "sk-or-" también
+ * empiezan con el "sk-" de OpenAI.
+ */
+export function proveedorDeClave(clave: string): ProveedorIA | null {
+  const limpia = clave.trim();
+  if (limpia.startsWith("sk-ant-")) return "anthropic";
+  if (limpia.startsWith("sk-or-")) return "openrouter";
+  if (limpia.startsWith("AIza")) return "gemini";
+  if (limpia.startsWith("sk-")) return "openai";
+  return null;
+}
+
+/** Últimos caracteres de la clave, lo único que se vuelve a mostrar después de guardarla. */
+export const sufijoClave = (clave: string) => clave.trim().slice(-4);
+
+export const ClaveApi = z
+  .string({ required_error: "Pega tu clave de acceso." })
+  .trim()
+  .min(20, "La clave es demasiado corta. Revisa que la copiaste completa.")
+  .max(300, "La clave es demasiado larga.")
+  .regex(/^[\x21-\x7E]+$/, "La clave no puede tener espacios ni caracteres especiales.");
+
+export const IdModelo = z
+  .string({ required_error: "Elige un modelo." })
+  .trim()
+  .min(1, "Elige un modelo.")
+  .max(200)
+  .regex(/^[\w.:/@-]+$/, "El identificador del modelo no es válido.");
+
+/** Listar modelos: con una clave nueva (aún sin guardar) o con la clave guardada. */
+export const ModelosEntrada = z.object({
+  proveedor: ProveedorIA,
+  clave: ClaveApi.optional(),
+});
+export type ModelosEntrada = z.infer<typeof ModelosEntrada>;
+
+/** Guardar el acceso. Sin clave, solo cambia el modelo dentro del mismo proveedor. */
+export const GuardarAccesoEntrada = z.object({
+  proveedor: ProveedorIA,
+  clave: ClaveApi.optional(),
+  modelo: IdModelo,
+});
+export type GuardarAccesoEntrada = z.infer<typeof GuardarAccesoEntrada>;
+
+export interface ModeloIA {
+  id: string;
+  nombre: string;
+  /** null cuando el proveedor no informa precios. */
+  gratuito: boolean | null;
+  imagenes: boolean | null;
+  sugerido: boolean;
+}
+
+export type EstadoAccesoIA = "sin-configurar" | "listo" | "ilegible";
+
+/** Lo que la API muestra del acceso. Nunca incluye la clave, solo sus últimos caracteres. */
+export interface AccesoIA {
+  estado: EstadoAccesoIA;
+  proveedor: ProveedorIA | null;
+  modelo: string | null;
+  sufijo: string | null;
+  verificadoEn: string | null;
+  actualizadoEn: string | null;
+}
+
+/** Motivos por los que una operación con IA puede fallar. El cliente arma su mensaje y su acción con ellos. */
+export const CodigoErrorIA = z.enum([
+  "sin-acceso",
+  "acceso-ilegible",
+  "clave-invalida",
+  "sin-permiso",
+  "sin-credito",
+  "cuota-agotada",
+  "limite-local",
+  "modelo-no-disponible",
+  "proveedor-no-disponible",
+  "tiempo-agotado",
+  "respuesta-invalida",
+  "rechazo-del-modelo",
+  "en-curso",
+  "cancelada",
+  "servidor-sin-ia",
+]);
+export type CodigoErrorIA = z.infer<typeof CodigoErrorIA>;

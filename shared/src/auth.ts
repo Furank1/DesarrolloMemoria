@@ -80,5 +80,7 @@ export const ErrorApi = z.object({
   error: z.string(),
   /** Errores por campo, cuando la falla es de validación. */
   campos: z.record(z.string()).optional(),
+  /** Motivo del error cuando el cliente necesita distinguirlo, como en las operaciones con IA. */
+  codigo: z.string().optional(),
 });
 export type ErrorApi = z.infer<typeof ErrorApi>;

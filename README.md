@@ -50,11 +50,21 @@ npm start                 # servidor en modo producción
 |---|---|
 | `JWT_SECRETO` | Cadena larga y aleatoria |
 | `DOCENTE_NOMBRE`, `DOCENTE_CORREO`, `DOCENTE_CONTRASENA` | La cuenta única de docente |
+| `IA_CLAVE_MAESTRA` | 32 bytes en base64. Cifra las claves de IA de los usuarios; sin ella el acceso a IA queda deshabilitado (el resto funciona). Si cambia, cada usuario debe volver a registrar su clave |
+| `IA_TIEMPO_ESPERA_MS` | Opcional. Espera máxima de una respuesta del proveedor de IA (90000 por defecto) |
 | `DB_RUTA` | Ruta del archivo SQLite dentro de un volumen persistente, por ejemplo `/data/plataforma.db` |
 | `DATOS_EJEMPLO` | Opcional. Con `1`, el primer arranque carga estudiantes, ejercicios y un grupo de ejemplo |
 | `EJEMPLO_CONTRASENA` | Opcional. Contraseña de los estudiantes de ejemplo |
 
 El puerto lo define el alojamiento con `PORT`. Sin un volumen, la base de datos se pierde en cada despliegue.
+
+La clave maestra se genera así:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Nunca se debe registrar una clave de IA real en las cuentas de ejemplo de un despliegue: sus contraseñas están en este repositorio.
 
 ## Roles
 

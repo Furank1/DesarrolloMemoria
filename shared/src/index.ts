@@ -6,3 +6,4 @@ export * from "./diagramas.js";
 export * from "./validacion.js";
 export * from "./ejercicios.js";
 export * from "./grupos.js";
+export * from "./ia.js";

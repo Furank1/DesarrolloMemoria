@@ -8,6 +8,8 @@ export class ErrorHttp extends Error {
     public readonly estado: number,
     mensaje: string,
     public readonly campos?: Record<string, string>,
+    /** Motivo del error, cuando el cliente necesita distinguirlo (por ejemplo, en las operaciones con IA). */
+    public readonly codigo?: string,
   ) {
     super(mensaje);
   }
@@ -28,7 +30,11 @@ export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => 
   let estado: number;
   if (err instanceof ErrorHttp) {
     estado = err.estado;
-    cuerpo = { error: err.message, ...(err.campos ? { campos: err.campos } : {}) };
+    cuerpo = {
+      error: err.message,
+      ...(err.campos ? { campos: err.campos } : {}),
+      ...(err.codigo ? { codigo: err.codigo } : {}),
+    };
   } else if (err instanceof ZodError) {
     estado = 400;
     cuerpo = { error: "Los datos enviados no son válidos.", campos: camposDeZod(err) };

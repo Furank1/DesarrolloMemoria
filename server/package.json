@@ -12,6 +12,7 @@
     "db:migrar": "tsx src/db/migrar.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.132.1",
     "@der/shared": "*",
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^11.3.0",
@@ -20,6 +21,7 @@
     "express": "^4.21.0",
     "express-rate-limit": "^7.4.0",
     "jsonwebtoken": "^9.0.2",
+    "openai": "^7.30.1",
     "tsx": "^4.19.1",
     "zod": "^3.23.8"
   },
