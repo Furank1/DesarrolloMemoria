@@ -21,6 +21,7 @@ interface Item {
 
 const menuEstudiante: Item[] = [
   { a: "/estudiante", texto: "Inicio", Icono: House, exacto: true },
+  { a: "/estudiante/ejercicios", texto: "Ejercicios", Icono: FileText },
   { a: "/estudiante/grupos", texto: "Mis grupos", Icono: UsersRound },
   { a: "/estudiante/practica", texto: "Práctica libre", Icono: Shapes },
 ];

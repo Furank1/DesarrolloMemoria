@@ -78,6 +78,8 @@ export type CambioEstadoEjercicioEntrada = z.infer<typeof CambioEstadoEjercicioE
 export const ImpactoEjercicio = z.object({
   grupos: z.number().int(),
   soluciones: z.number().int(),
+  /** Retroalimentaciones de IA recibidas sobre esas soluciones. */
+  retroalimentaciones: z.number().int(),
 });
 export type ImpactoEjercicio = z.infer<typeof ImpactoEjercicio>;
 

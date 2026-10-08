@@ -76,6 +76,7 @@ export function PaletaComandos({ abierta, onCambio }: { abierta: boolean; onCamb
         ]
       : [
           { id: "ir-inicio", grupo: "Ir a", texto: "Inicio", icono: <House className={ICONO} />, ejecutar: ir("/estudiante") },
+          { id: "ir-ejercicios", grupo: "Ir a", texto: "Ejercicios", palabras: "resolver", icono: <FileText className={ICONO} />, ejecutar: ir("/estudiante/ejercicios") },
           { id: "ir-grupos", grupo: "Ir a", texto: "Mis grupos", icono: <UsersRound className={ICONO} />, ejecutar: ir("/estudiante/grupos") },
           { id: "ir-practica", grupo: "Ir a", texto: "Práctica libre", icono: <Shapes className={ICONO} />, ejecutar: ir("/estudiante/practica") },
         ];

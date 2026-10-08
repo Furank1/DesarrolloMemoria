@@ -123,11 +123,20 @@ describe("HU-09 guardar y recuperar", () => {
 
   it("no permite cambiar el título de una solución de ejercicio", async () => {
     const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
-    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo) VALUES ('Aerolínea')").run().lastInsertRowid);
+    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, estado) VALUES ('Aerolínea', 'publicado')").run().lastInsertRowid);
     const id = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, ejercicio).lastInsertRowid);
     expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.titulo).toBe("Aerolínea");
     expect((await como(tokenCamila, "put", `/${id}`).send({ titulo: "Otro" })).status).toBe(400);
     expect((await como(tokenCamila, "put", `/${id}`).send({ contenido })).status).toBe(200);
     expect((await como(tokenCamila, "delete", `/${id}`)).status).toBe(400);
+  });
+
+  it("no guarda una solución si su ejercicio dejó de estar publicado", async () => {
+    const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
+    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, estado) VALUES ('Aerolínea', 'borrador')").run().lastInsertRowid);
+    const id = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, ejercicio).lastInsertRowid);
+    const r = await como(tokenCamila, "put", `/${id}`).send({ contenido });
+    expect(r.status).toBe(409);
+    expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.contenido.nodos).toHaveLength(0);
   });
 });

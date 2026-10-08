@@ -116,6 +116,9 @@ export function impactoEjercicio(id: number): ImpactoEjercicio {
   return {
     grupos: contar("SELECT COUNT(*) AS n FROM grupo_ejercicio WHERE ejercicio_id = ?"),
     soluciones: contar("SELECT COUNT(*) AS n FROM diagrama WHERE ejercicio_id = ?"),
+    retroalimentaciones: contar(
+      "SELECT COUNT(*) AS n FROM retroalimentacion r JOIN diagrama d ON d.id = r.diagrama_id WHERE d.ejercicio_id = ?",
+    ),
   };
 }
 

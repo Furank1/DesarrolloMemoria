@@ -101,7 +101,7 @@ describe("HU-12 gestionar y publicar", () => {
     const solucion = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, id).lastInsertRowid);
     db().prepare("INSERT INTO retroalimentacion (diagrama_id, instantanea_json, texto, proveedor, modelo) VALUES (?, '{}', 'ok', 'p', 'm')").run(solucion);
 
-    expect((await como("get", `/${id}/impacto`)).body).toEqual({ grupos: 1, soluciones: 1 });
+    expect((await como("get", `/${id}/impacto`)).body).toEqual({ grupos: 1, soluciones: 1, retroalimentaciones: 1 });
     expect((await como("get")).body.ejercicios[0]).toMatchObject({ grupos: 1, soluciones: 1 });
     expect((await como("delete", `/${id}`)).status).toBe(204);
     expect((await como("get", `/${id}`)).status).toBe(404);

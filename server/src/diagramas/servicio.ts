@@ -1,6 +1,7 @@
 import { Diagrama, type ActualizarDiagramaEntrada, type CrearDiagramaEntrada, type DiagramaGuardado, type DiagramaResumen } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
+import { puedeResolver } from "../resolucion/servicio.js";
 
 interface FilaDiagrama {
   id: number;
@@ -74,6 +75,14 @@ export function actualizar(usuarioId: number, id: number, datos: ActualizarDiagr
   const fila = propio(usuarioId, id);
   if (fila.ejercicio_id !== null && (datos.titulo !== undefined || datos.enunciado !== undefined)) {
     throw new ErrorHttp(400, "El título y el enunciado de una solución los define el ejercicio.");
+  }
+  // Una solución solo se modifica mientras su ejercicio siga disponible (HU-13).
+  if (fila.ejercicio_id !== null) {
+    try {
+      puedeResolver(usuarioId, fila.ejercicio_id);
+    } catch {
+      throw new ErrorHttp(409, "Este ejercicio ya no está disponible, así que tu solución no se puede modificar.");
+    }
   }
   const cambios: string[] = [];
   const valores: unknown[] = [];

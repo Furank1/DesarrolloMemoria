@@ -58,6 +58,33 @@ function diagramaBiblioteca() {
   };
 }
 
+// Una solución de estudiante a "Biblioteca" con errores a propósito, para probar la
+// retroalimentación (HU-19, HU-20): "Alumno" es un sinónimo válido de "Socio", pero
+// le falta su clave, la cardinalidad del lado del alumno quedó en 1 y la fecha del
+// préstamo está en Libro en vez de en la relación.
+function solucionConErrores() {
+  return {
+    version: 1,
+    nodos: [
+      { id: "alumno", tipo: "entidad", nombre: "Alumno", x: 120, y: 220, debil: false },
+      { id: "pide", tipo: "relacion", nombre: "Pide", x: 400, y: 220, identificadora: false },
+      { id: "libro", tipo: "entidad", nombre: "Libro", x: 680, y: 220, debil: false },
+      { id: "nombre", tipo: "atributo", nombre: "nombre", x: 120, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "isbn", tipo: "atributo", nombre: "isbn", x: 620, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+      { id: "titulo", tipo: "atributo", nombre: "título", x: 750, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "fecha", tipo: "atributo", nombre: "fecha", x: 760, y: 340, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+    ],
+    aristas: [
+      { id: "p1", tipo: "participacion", relacion: "pide", entidad: "alumno", participacion: "parcial", cardinalidad: "1" },
+      { id: "p2", tipo: "participacion", relacion: "pide", entidad: "libro", participacion: "parcial", cardinalidad: "N" },
+      { id: "a1", tipo: "pertenencia", duenio: "alumno", atributo: "nombre" },
+      { id: "a2", tipo: "pertenencia", duenio: "libro", atributo: "isbn" },
+      { id: "a3", tipo: "pertenencia", duenio: "libro", atributo: "titulo" },
+      { id: "a4", tipo: "pertenencia", duenio: "libro", atributo: "fecha" },
+    ],
+  };
+}
+
 const docente = await entrar(DOCENTE);
 // Idempotente: si la base ya tiene los datos (otra corrida), no los duplica.
 const existentes = await pedir("/ejercicios", { token: docente });
@@ -79,8 +106,10 @@ const ejercicios = [
   { titulo: "Clínica veterinaria", minimundo: "Una clínica atiende mascotas de distintos dueños y registra cada consulta con su fecha y diagnóstico.", dificultad: "intermedio", publicar: false },
   { titulo: "Aerolínea regional", minimundo: "", dificultad: null, publicar: false },
 ];
+let biblioteca = null;
 for (const e of ejercicios) {
   const { ejercicio } = await pedir("/ejercicios", { metodo: "POST", cuerpo: { titulo: e.titulo }, token: docente });
+  if (e.publicar) biblioteca = ejercicio.id;
   await pedir(`/ejercicios/${ejercicio.id}`, {
     metodo: "PUT",
     cuerpo: { minimundo: e.minimundo, dificultad: e.dificultad, ...(e.publicar ? { referencia: diagramaBiblioteca() } : {}) },
@@ -107,5 +136,9 @@ const { diagrama } = await pedir("/diagramas", {
 });
 await pedir(`/diagramas/${diagrama.id}`, { metodo: "PUT", cuerpo: { contenido: diagramaBiblioteca() }, token: camila });
 await pedir("/diagramas", { metodo: "POST", cuerpo: { titulo: "Hospital" }, token: camila });
+
+// Camila ya empezó el ejercicio publicado, con errores para probar la retroalimentación.
+const resolucion = await pedir(`/resolucion/${biblioteca}`, { metodo: "POST", token: camila });
+await pedir(`/diagramas/${resolucion.diagrama.id}`, { metodo: "PUT", cuerpo: { contenido: solucionConErrores() }, token: camila });
 
 console.log("Datos de verificación cargados.");

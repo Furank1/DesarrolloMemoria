@@ -9,7 +9,8 @@ export function InicioEstudiante() {
     <Pagina titulo={`Hola, ${nombre}`}>
       <Accesos
         accesos={[
-          { a: "/estudiante/grupos", titulo: "Mis grupos", descripcion: "Los ejercicios que te asignó el docente, ordenados por nivel.", figura: "entidad" },
+          { a: "/estudiante/ejercicios", titulo: "Ejercicios", descripcion: "Resuelve los ejercicios del docente y pide retroalimentación sobre tu solución.", figura: "entidad" },
+          { a: "/estudiante/grupos", titulo: "Mis grupos", descripcion: "Los ejercicios que te asignó el docente, ordenados por nivel.", figura: "atributo" },
           { a: "/estudiante/practica", titulo: "Práctica libre", descripcion: "Diagramas propios, sin ejercicio ni retroalimentación.", figura: "relacion" },
         ]}
       />

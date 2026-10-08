@@ -309,8 +309,9 @@ function DialogoEliminar({ ejercicio, onCerrar, onEliminado }: { ejercicio: Ejer
         <div className="rounded-md bg-error-suave px-3.5 py-3 text-error">
           <p className="font-semibold">Este ejercicio ya está en uso.</p>
           <p className="mt-1">
-            Está asignado a {plural(impacto.grupos, "grupo", "grupos")} y tiene {plural(impacto.soluciones, "solución", "soluciones")} de estudiantes. Al eliminarlo
-            se borran también esas soluciones y sus retroalimentaciones.
+            Está asignado a {plural(impacto.grupos, "grupo", "grupos")} y tiene {plural(impacto.soluciones, "solución", "soluciones")} de estudiantes
+            {impacto.retroalimentaciones > 0 ? ` con ${plural(impacto.retroalimentaciones, "retroalimentación", "retroalimentaciones")}` : ""}. Al eliminarlo se
+            borran también esas soluciones y sus retroalimentaciones.
           </p>
         </div>
       ) : (
