@@ -286,7 +286,7 @@ function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
         onClick={onGuardar}
         disabled={estado === "guardado" || estado === "guardando"}
         aria-live="polite"
-        className={`mr-1 inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-md px-2 text-[12px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
+        className={`mr-1 inline-flex h-8 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md px-2 text-[12px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <m.span
@@ -301,7 +301,7 @@ function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
           </m.span>
         </AnimatePresence>
         <AnimatePresence mode="popLayout" initial={false}>
-          <m.span key={estado} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={transicion("rapida")}>
+          <m.span key={estado} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={transicion("rapida")} className="whitespace-nowrap">
             {TEXTO_GUARDADO[estado]}
           </m.span>
         </AnimatePresence>

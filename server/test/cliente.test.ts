@@ -42,6 +42,17 @@ describe("cliente compilado", () => {
     expect(r.body).toEqual({ error: "Ruta no encontrada." });
   });
 
+  it("envía cabeceras de seguridad: solo scripts propios y ninguna conexión fuera del servidor", async () => {
+    const r = await request(app).get("/login");
+    const csp = String(r.headers["content-security-policy"]);
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("font-src 'self' data: https://fonts.gstatic.com");
+    expect(r.headers["x-content-type-options"]).toBe("nosniff");
+  });
+
   it("sin cliente compilado, solo existe la API", async () => {
     expect((await request(crearApp({ clienteDist: null })).get("/login")).status).toBe(404);
   });

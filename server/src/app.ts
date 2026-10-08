@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import helmet from "helmet";
 import path from "node:path";
 import { rutasAuth } from "./auth/rutas.js";
 import { config } from "./config.js";
@@ -25,6 +26,31 @@ export function crearApp({ clienteDist = config.clienteDist }: OpcionesApp = {})
   // Desplegada, la aplicación queda detrás del proxy del alojamiento: la IP
   // real del visitante (la que usa el límite de intentos) llega en X-Forwarded-For.
   if (config.esProduccion) app.set("trust proxy", 1);
+  // Cabeceras de seguridad. La política de contenido (CSP) solo permite scripts
+  // propios: el navegador nunca habla con los proveedores de IA, solo con esta API.
+  // Los estilos en línea se permiten porque las bibliotecas de la interfaz
+  // (avisos, diálogos, el lienzo) los insertan; las fuentes vienen de Google Fonts.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          "default-src": ["'self'"],
+          "script-src": ["'self'"],
+          "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+          "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+          "img-src": ["'self'", "data:", "blob:"],
+          "connect-src": ["'self'"],
+          "object-src": ["'none'"],
+          "base-uri": ["'self'"],
+          "form-action": ["'self'"],
+          "frame-ancestors": ["'none'"],
+        },
+      },
+      // Las fuentes de Google se cargan sin CORP; con esta política activa no cargarían.
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
   app.use(cors({ origin: config.origenCliente }));
   app.use(express.json({ limit: "1mb" }));
 

@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app.js";
+import { config } from "../src/config.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
 import { manejadorErrores } from "../src/errores.js";
@@ -172,6 +173,21 @@ describe("HU-18 acceso a IA", () => {
       .prepare("SELECT ia_proveedor, ia_modelo, ia_clave_cifrada, ia_clave_sufijo FROM usuario WHERE correo = ?")
       .get(camila.correo);
     expect(fila).toEqual({ ia_proveedor: null, ia_modelo: null, ia_clave_cifrada: null, ia_clave_sufijo: null });
+  });
+
+  it("sin clave maestra en el servidor, no envía la clave a ningún proveedor", async () => {
+    const maestra = config.iaClaveMaestra;
+    (config as { iaClaveMaestra: Buffer | null }).iaClaveMaestra = null;
+    try {
+      for (const pedir of [() => configurar(), () => como(tokenCamila, "post", "/modelos").send({ proveedor: "openrouter", clave: CLAVE })]) {
+        const r = await pedir();
+        expect(r.status).toBe(503);
+        expect(r.body.codigo).toBe("servidor-sin-ia");
+      }
+      expect(listar).not.toHaveBeenCalled();
+    } finally {
+      (config as { iaClaveMaestra: Buffer | null }).iaClaveMaestra = maestra;
+    }
   });
 
   it("valida el formato de la clave", async () => {

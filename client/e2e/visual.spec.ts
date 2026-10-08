@@ -20,7 +20,10 @@ async function prepararSesion(page: Page, tema: "claro" | "oscuro", cuenta?: { c
     ([t, tema]) => {
       localStorage.setItem("der.tema", tema!);
       // El recorrido guiado no debe tapar las capturas.
-      for (let id = 1; id <= 10; id++) localStorage.setItem(`der.recorrido.${id}`, "visto");
+      for (let id = 1; id <= 10; id++) {
+        localStorage.setItem(`der.recorrido.${id}`, "visto");
+        localStorage.setItem(`der.recorrido.resolver.${id}`, "visto");
+      }
       if (t) localStorage.setItem("der.token", t);
       else localStorage.removeItem("der.token");
     },
@@ -29,6 +32,29 @@ async function prepararSesion(page: Page, tema: "claro" | "oscuro", cuenta?: { c
 }
 
 const fechas = (page: Page) => [page.locator("td.whitespace-nowrap")];
+
+/* Retroalimentación simulada: las capturas no dependen de un proveedor real. */
+const ACCESO_LISTO = {
+  estado: "listo",
+  proveedor: "gemini",
+  modelo: "gemini-2.5-flash",
+  sufijo: "x9Qa",
+  verificadoEn: "2026-10-08 18:20:00",
+  actualizadoEn: "2026-10-08 18:20:00",
+};
+const RETROALIMENTACION = {
+  id: 1,
+  creadoEn: "2026-10-08 20:00:00",
+  proveedor: "gemini",
+  modelo: "gemini-2.5-flash",
+  resumen: "Tu diagrama ya capta la idea central: alumnos que piden libros. Conviene revisar cómo se identifica a cada alumno y dónde queda la fecha del préstamo.",
+  observaciones: [
+    { tipo: "acierto", aspecto: "entidad", pista: "«Alumno» representa bien a quienes piden libros: es un sinónimo válido de lo que pide el minimundo.", elementos: [{ id: "alumno", nombre: "Alumno", tipo: "entidad" }] },
+    { tipo: "falta", aspecto: "clave", pista: "¿Qué dato del minimundo permite distinguir a un alumno de otro?", elementos: [{ id: "alumno", nombre: "Alumno", tipo: "entidad" }] },
+    { tipo: "revisar", aspecto: "atributo", pista: "La fecha describe cada préstamo, no cada libro. ¿A qué elemento le pertenece?", elementos: [{ id: "fecha", nombre: "fecha", tipo: "atributo" }] },
+  ],
+  huella: "",
+};
 
 for (const tema of ["claro", "oscuro"] as const) {
   test.describe(`tema ${tema}`, () => {
@@ -77,6 +103,38 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.keyboard.press("Control+k");
       await expect(page.getByRole("option", { name: /Biblioteca/ })).toBeVisible();
       await expect(page).toHaveScreenshot(`paleta-${tema}.png`);
+    });
+
+    test("acceso a IA", async ({ page }) => {
+      await prepararSesion(page, tema, ESTUDIANTE);
+      await page.goto("/acceso-ia");
+      await expect(page.getByRole("heading", { name: "¿Qué proveedor usarás?" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`acceso-ia-${tema}.png`);
+    });
+
+    test("ejercicios del estudiante", async ({ page }) => {
+      await prepararSesion(page, tema, ESTUDIANTE);
+      await page.goto("/estudiante/ejercicios");
+      await expect(page.getByRole("heading", { name: "Biblioteca universitaria" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`ejercicios-estudiante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });
+    });
+
+    test("resolver con retroalimentación", async ({ page }) => {
+      await prepararSesion(page, tema, ESTUDIANTE);
+      await page.route("**/api/acceso-ia", (r) => r.fulfill({ json: { acceso: ACCESO_LISTO } }));
+      await page.route("**/api/retroalimentacion/*", (r) => r.fulfill({ json: { retroalimentaciones: [RETROALIMENTACION] } }));
+      await page.goto("/estudiante/ejercicios");
+      await page.getByRole("link", { name: /Biblioteca universitaria/ }).click();
+      await expect(page.getByRole("button", { name: /Guardado/ })).toBeVisible();
+      await page.getByRole("tab", { name: /Retroalimentación/ }).click();
+      await expect(page.getByText(/idea central/)).toBeVisible();
+      // Con una figura seleccionada aparece el inspector sobre el lienzo, junto a la columna.
+      await page.locator(".react-flow__node", { hasText: "Alumno" }).click();
+      await expect(page.getByRole("complementary", { name: "Propiedades" })).toBeVisible();
+      // Un diagrama antiguo se ancla al abrirse y se guarda con la siguiente edición: se espera a que termine.
+      await page.waitForTimeout(300);
+      await expect(page.getByText("Guardado", { exact: true })).toBeVisible({ timeout: 8000 });
+      await expect(page).toHaveScreenshot(`resolver-${tema}.png`, { mask: [page.getByText(/1 de 1 ·/)] });
     });
 
     test("ejercicios del docente", async ({ page }) => {

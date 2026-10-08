@@ -103,6 +103,8 @@ function comprobarPrefijo(proveedor: ProveedorIA, clave: string): void {
 
 /** La clave a usar: la nueva que viene en la petición o la guardada, siempre que sea del mismo proveedor. */
 function claveParaProveedor(usuarioId: number, proveedor: ProveedorIA, claveNueva?: string): string {
+  // Sin clave maestra no se podría guardar ni leer la clave: se detiene antes de enviarla al proveedor.
+  if (!config.iaClaveMaestra) throw new ErrorIA("servidor-sin-ia");
   if (claveNueva) {
     comprobarPrefijo(proveedor, claveNueva);
     return claveNueva;
