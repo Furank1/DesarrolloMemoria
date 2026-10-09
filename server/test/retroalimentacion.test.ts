@@ -52,12 +52,14 @@ const SOLUCION = {
     { id: "alumno", tipo: "entidad", nombre: "Alumno", x: 0, y: 0, debil: false },
     { id: "pide", tipo: "relacion", nombre: "Pide", x: 200, y: 0, identificadora: false },
     { id: "libro", tipo: "entidad", nombre: "Libro", x: 400, y: 0, debil: false },
-    atributo("nombre", "nombre"),
+    atributo("nombre", "nombre", "clave"),
+    atributo("isbn", "isbn", "clave"),
   ],
   aristas: [
     { id: "p1", tipo: "participacion", relacion: "pide", entidad: "alumno", participacion: "parcial", cardinalidad: "1" },
     { id: "p2", tipo: "participacion", relacion: "pide", entidad: "libro", participacion: "parcial", cardinalidad: "N" },
     { id: "a1", tipo: "pertenencia", duenio: "alumno", atributo: "nombre" },
+    { id: "a2", tipo: "pertenencia", duenio: "libro", atributo: "isbn" },
   ],
 };
 
@@ -153,7 +155,7 @@ describe("HU-19 pedir retroalimentación", () => {
     expect(solicitud.mensaje).not.toContain("ref-");
     expect(solucion).toContain("[E1] «Alumno»");
     expect(solucion).toContain("[P1] «Alumno» [E1] con cardinalidad 1");
-    expect(solicitud.mensaje).toMatch(/<observaciones_notacion>\n- .*\(E1\)/);
+    expect(solicitud.mensaje).not.toContain("observaciones_notacion");
     expect(solicitud.sistema).toMatch(/No reveles la referencia/);
   });
 
@@ -214,6 +216,17 @@ describe("HU-19 a quién y sobre qué", () => {
     db().prepare("UPDATE ejercicio SET estado = 'borrador'").run();
     expect((await pedir(tokenCamila)).status).toBe(404);
     expect(generar).not.toHaveBeenCalled();
+  });
+
+  it("exige corregir la notación antes, sin consultar al proveedor", async () => {
+    const sinClave = { ...SOLUCION, nodos: SOLUCION.nodos.filter((n) => n.id !== "isbn"), aristas: SOLUCION.aristas.filter((a) => a.id !== "a2") };
+    db().prepare("UPDATE diagrama SET contenido_json = ? WHERE id = ?").run(JSON.stringify(sinClave), solucionId);
+    const r = await pedir(tokenCamila);
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({ codigo: "notacion-pendiente", error: expect.stringMatching(/una observación de notación/) });
+    expect(generar).not.toHaveBeenCalled();
+    expect(contar("retroalimentacion")).toBe(0);
+    expect(contar("retroalimentacion_intento")).toBe(0);
   });
 
   it("sin acceso configurado lo indica con su código", async () => {

@@ -1,6 +1,6 @@
-import { PROVEEDORES, ProveedorIA, type AccesoIA, type Retroalimentacion } from "@der/shared";
+import { PROVEEDORES, ProveedorIA, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, CornerDownLeft, Info, KeyRound, RotateCw, Sparkles } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, CornerDownLeft, Info, KeyRound, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { Hueso } from "../componentes/Esqueletos";
@@ -55,6 +55,7 @@ export function PanelRetroalimentacion({
   huellaActual,
   idsActuales,
   diagramaVacio,
+  notacion,
   control,
 }: {
   acceso: AccesoIA | null;
@@ -66,6 +67,8 @@ export function PanelRetroalimentacion({
   huellaActual: string;
   idsActuales: ReadonlySet<string>;
   diagramaVacio: boolean;
+  /** Observaciones de notación del diagrama actual: mientras haya alguna, no se puede pedir (HU-19). */
+  notacion: readonly Observacion[];
   control: RefObject<ControlDiagramador | null>;
 }) {
   const [indice, setIndice] = useState<number | null>(null);
@@ -95,7 +98,7 @@ export function PanelRetroalimentacion({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b border-linea px-4 pb-3.5 pt-3">
-        <Boton className="w-full" onClick={onPedir} disabled={generando || diagramaVacio}>
+        <Boton className="w-full" onClick={onPedir} disabled={generando || diagramaVacio || notacion.length > 0}>
           <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
           {total ? "Pedir otra retroalimentación" : "Pedir retroalimentación"}
           <kbd className="ml-1 inline-flex items-center gap-0.5 rounded bg-marfil/15 px-1 font-mono text-[10.5px] leading-4 text-marfil/80">
@@ -113,7 +116,11 @@ export function PanelRetroalimentacion({
             </span>
           </Pista>
         </p>
-        {diagramaVacio ? <p className="mt-2 text-[12px] text-tinta-3">Agrega al menos una entidad para poder pedirla.</p> : null}
+        {diagramaVacio ? (
+          <p className="mt-2 text-[12px] text-tinta-3">Agrega al menos una entidad para poder pedirla.</p>
+        ) : notacion.length ? (
+          <NotacionPendiente observaciones={notacion} control={control} />
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -204,6 +211,46 @@ function ErrorPeticion({ mensaje, codigo, onReintentar }: { mensaje: string; cod
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Cuántas observaciones se listan en el panel; el resto queda en la barra inferior del diagramador. */
+const MAX_NOTACION = 5;
+
+/**
+ * HU-19. Las faltas de notación (una entidad sin clave, un atributo suelto) se
+ * corrigen antes de pedir retroalimentación: son rápidas de arreglar y no
+ * justifican una consulta al modelo. Cada una lleva a su elemento en el lienzo.
+ */
+function NotacionPendiente({ observaciones, control }: { observaciones: readonly Observacion[]; control: RefObject<ControlDiagramador | null> }) {
+  const resto = observaciones.length - MAX_NOTACION;
+  const marcar = (ids: string[] | null) => control.current?.marcar(ids, "aviso");
+  return (
+    <div role="status" className="aparecer mt-3 rounded-md bg-aviso-suave px-3 pb-2 pt-2.5">
+      <p className="flex items-start gap-2 text-[12.5px] font-medium leading-snug text-aviso">
+        <TriangleAlert aria-hidden="true" className="mt-[1px] h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+        Corrige {observaciones.length === 1 ? "la observación" : `las ${observaciones.length} observaciones`} de notación para pedirla
+      </p>
+      <p className="mt-1 pl-[22px] text-[12px] leading-snug text-tinta-2">Son faltas que la plataforma ya detecta: así no gastas una consulta al modelo en ellas.</p>
+      <ul aria-label="Observaciones de notación" className="mt-1.5">
+        {observaciones.slice(0, MAX_NOTACION).map((o, i) => (
+          <li key={`${o.codigo}-${o.elementos.join()}-${i}`}>
+            <button
+              type="button"
+              onClick={() => control.current?.irA(o.elementos)}
+              onMouseEnter={() => marcar(o.elementos)}
+              onMouseLeave={() => marcar(null)}
+              onFocus={() => marcar(o.elementos)}
+              onBlur={() => marcar(null)}
+              className="-mx-1.5 w-[calc(100%+12px)] rounded px-1.5 py-1 pl-[28px] text-left text-[12.5px] leading-snug text-tinta transition-colors hover:bg-superficie/70 focus-visible:bg-superficie/70 focus-visible:outline-none"
+            >
+              {o.mensaje}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {resto > 0 ? <p className="pb-0.5 pl-[22px] pt-1 text-[12px] text-tinta-3">{resto === 1 ? "Hay otra" : `Hay ${resto} más`} en la barra inferior del diagramador.</p> : null}
     </div>
   );
 }

@@ -4,8 +4,8 @@ import { duenioDe, participacionesDe, type ContenidoDiagrama, type Nodo } from "
  * Validación de notación (HU-08). A diferencia de validarConexion, que impide
  * lo que nunca es válido, esto señala lo que puede ser un paso intermedio
  * legítimo mientras se construye: el diagrama se puede guardar igual. Se usa
- * en el diagramador y, más adelante, para advertir antes de pedir
- * retroalimentación (HU-19).
+ * en el diagramador y como requisito para pedir retroalimentación (HU-19):
+ * las faltas de notación se corrigen sin gastar una consulta al modelo.
  */
 
 export type CodigoObservacion =

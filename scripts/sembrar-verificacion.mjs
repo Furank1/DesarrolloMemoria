@@ -60,8 +60,9 @@ function diagramaBiblioteca() {
 
 // Una solución de estudiante a "Biblioteca" con errores a propósito, para probar la
 // retroalimentación (HU-19, HU-20): "Alumno" es un sinónimo válido de "Socio", pero
-// le falta su clave, la cardinalidad del lado del alumno quedó en 1 y la fecha del
-// préstamo está en Libro en vez de en la relación.
+// su clave es el nombre y no el RUT, la cardinalidad del lado del alumno quedó en 1 y
+// la fecha del préstamo está en Libro en vez de en la relación. La notación está
+// completa, porque con observaciones de notación no se puede pedir retroalimentación.
 function solucionConErrores() {
   return {
     version: 1,
@@ -69,7 +70,7 @@ function solucionConErrores() {
       { id: "alumno", tipo: "entidad", nombre: "Alumno", x: 120, y: 220, debil: false },
       { id: "pide", tipo: "relacion", nombre: "Pide", x: 400, y: 220, identificadora: false },
       { id: "libro", tipo: "entidad", nombre: "Libro", x: 680, y: 220, debil: false },
-      { id: "nombre", tipo: "atributo", nombre: "nombre", x: 120, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "nombre", tipo: "atributo", nombre: "nombre", x: 120, y: 90, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
       { id: "isbn", tipo: "atributo", nombre: "isbn", x: 620, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
       { id: "titulo", tipo: "atributo", nombre: "título", x: 750, y: 90, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
       { id: "fecha", tipo: "atributo", nombre: "fecha", x: 760, y: 340, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },

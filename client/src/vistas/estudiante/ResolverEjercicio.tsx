@@ -1,4 +1,4 @@
-import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Resolucion } from "@der/shared";
+import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Observacion, type Resolucion } from "@der/shared";
 import { m } from "motion/react";
 import { CircleCheck, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -7,7 +7,6 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { avisar } from "../../componentes/Avisos";
 import { useComandos, type Comando } from "../../componentes/Comandos";
-import { Dialogo } from "../../componentes/Dialogo";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Boton, clasesBoton } from "../../componentes/Formulario";
@@ -77,10 +76,13 @@ export function ResolverEjercicio() {
 
 /** Lo que el panel necesita saber del diagrama actual. Cambia solo si cambia el significado. */
 function resumenDe(d: Diagrama) {
+  const notacion: readonly Observacion[] = validarDiagrama(d);
   return {
     huella: huellaSemantica(d),
     ids: new Set([...d.nodos.map((n) => n.id), ...d.aristas.map((a) => a.id)]),
     vacio: d.nodos.length === 0,
+    notacion,
+    claveNotacion: notacion.map((o) => `${o.codigo}:${o.elementos.join()}`).join("|"),
   };
 }
 
@@ -91,7 +93,6 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const [verColumna, setVerColumna] = useState(true);
   const [pestana, setPestana] = useState<Pestana>("minimundo");
   const [marcando, setMarcando] = useState(false);
-  const [avisoNotacion, setAvisoNotacion] = useState<number | null>(null);
   const actual = useRef<Diagrama>(diagrama.contenido);
   const [resumen, setResumen] = useState(() => resumenDe(diagrama.contenido));
   const control = useRef<ControlDiagramador>(null);
@@ -114,7 +115,9 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
       actual.current = contenido;
       alCambiar(contenido);
       const nuevo = resumenDe(contenido);
-      setResumen((previo) => (previo.huella === nuevo.huella && previo.ids.size === nuevo.ids.size ? previo : nuevo));
+      setResumen((previo) =>
+        previo.huella === nuevo.huella && previo.ids.size === nuevo.ids.size && previo.claveNotacion === nuevo.claveNotacion ? previo : nuevo,
+      );
     },
     [alCambiar],
   );
@@ -129,21 +132,16 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const generando = retro.peticion.fase === "generando";
   const listo = acceso?.estado === "listo";
 
-  /** HU-19. Si el diagrama tiene observaciones de notación, se advierte antes de enviarlo. */
-  const pedir = useCallback(
-    (confirmado = false) => {
-      mostrarRetroalimentacion();
-      if (!listo || generando || actual.current.nodos.length === 0) return;
-      const notacion = validarDiagrama(actual.current).length;
-      if (notacion > 0 && !confirmado) {
-        setAvisoNotacion(notacion);
-        return;
-      }
-      setAvisoNotacion(null);
-      void pedirRetro();
-    },
-    [generando, listo, mostrarRetroalimentacion, pedirRetro],
-  );
+  /**
+   * HU-19. Con observaciones de notación no se pide: el panel las lista para
+   * corregirlas primero, sin gastar una consulta al modelo en ellas.
+   */
+  const pedir = useCallback(() => {
+    mostrarRetroalimentacion();
+    if (!listo || generando || actual.current.nodos.length === 0) return;
+    if (validarDiagrama(actual.current).length > 0) return;
+    void pedirRetro();
+  }, [generando, listo, mostrarRetroalimentacion, pedirRetro]);
 
   // Ctrl+Enter pide la retroalimentación desde cualquier parte de la vista.
   useEffect(() => {
@@ -210,26 +208,29 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   }
 
   const total = retro.historial?.length ?? 0;
+  const bloqueado = !listo || resumen.vacio || resumen.notacion.length > 0;
   const pistaBoton = !acceso
     ? "Consultando tu acceso a IA…"
     : !listo
       ? "Configura tu acceso a IA para pedir retroalimentación"
       : resumen.vacio
         ? "Agrega al menos una entidad para pedirla"
-        : generando
-          ? "Generando la retroalimentación…"
-          : "Pedir retroalimentación";
+        : resumen.notacion.length
+          ? "Corrige las observaciones de notación para pedirla"
+          : generando
+            ? "Generando la retroalimentación…"
+            : "Pedir retroalimentación";
 
   const botonBarra = (
     <BotonHerramienta
       etiqueta="Pedir retroalimentación"
       pista={pistaBoton}
-      atajo={listo && !resumen.vacio ? "Ctrl+Enter" : undefined}
+      atajo={bloqueado ? undefined : "Ctrl+Enter"}
       onClick={() => pedir()}
       data-recorrido="ia"
       activo={generando}
-      aria-disabled={!listo || resumen.vacio || undefined}
-      className={!listo || resumen.vacio ? "opacity-50" : "text-acento hover:text-acento"}
+      aria-disabled={bloqueado || undefined}
+      className={bloqueado ? "opacity-50" : "text-acento hover:text-acento"}
     >
       {generando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
     </BotonHerramienta>
@@ -318,6 +319,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
                 huellaActual={resumen.huella}
                 idsActuales={resumen.ids}
                 diagramaVacio={resumen.vacio}
+                notacion={resumen.notacion}
                 control={control}
               />
             </Tabs.Content>
@@ -336,30 +338,6 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
           />
         </div>
       </div>
-
-      {avisoNotacion !== null ? (
-        <Dialogo
-          titulo="Tu diagrama tiene observaciones de notación"
-          onCerrar={() => setAvisoNotacion(null)}
-          acciones={
-            <>
-              <Boton variante="normal" onClick={() => setAvisoNotacion(null)}>
-                Revisar primero
-              </Boton>
-              <Boton autoFocus onClick={() => pedir(true)}>
-                <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                Pedir de todos modos
-              </Boton>
-            </>
-          }
-        >
-          <p>
-            La barra inferior del diagramador señala {plural(avisoNotacion, "observación", "observaciones")} de notación, como una entidad sin clave o un atributo
-            suelto.
-          </p>
-          <p className="mt-2">Puedes pedir la retroalimentación igual, pero quizá convenga corregirlas antes: cada consulta se descuenta de tu cuenta del proveedor.</p>
-        </Dialogo>
-      ) : null}
     </div>
   );
 }

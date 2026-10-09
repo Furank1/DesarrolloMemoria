@@ -110,20 +110,20 @@ describe("HU-19 panel de retroalimentación", () => {
     expect(within(panel).getByText("Bien resuelto")).toBeInTheDocument();
   });
 
-  it("advierte las observaciones de notación antes de enviarla", async () => {
+  it("con observaciones de notación no se puede pedir: las lista para corregirlas", async () => {
     contenido = SIN_CLAVE;
     montar();
     const panel = await abrirPestana();
-    fireEvent.click(await within(panel).findByRole("button", { name: /Pedir retroalimentación/ }));
-    const dialogo = await screen.findByRole("dialog", { name: "Tu diagrama tiene observaciones de notación" });
-    expect(within(dialogo).getByText(/1 observación de notación/)).toBeInTheDocument();
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Revisar primero" }));
-    expect(posts()).toHaveLength(0);
+    expect(await within(panel).findByRole("button", { name: /Pedir retroalimentación/ })).toBeDisabled();
+    expect(within(panel).getByText(/Corrige la observación de notación/)).toBeInTheDocument();
+    const lista = within(panel).getByRole("list", { name: "Observaciones de notación" });
+    expect(within(lista).getByRole("button", { name: /«Alumno» no tiene un atributo clave/ })).toBeInTheDocument();
 
-    fireEvent.click(within(panel).getByRole("button", { name: /Pedir retroalimentación/ }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Pedir de todos modos" }));
-    expect(await within(panel).findByText("Retroalimentación nueva.")).toBeInTheDocument();
-    expect(posts()).toHaveLength(1);
+    // Ni el atajo ni la barra del diagramador la envían.
+    fireEvent.keyDown(document, { key: "Enter", ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Pedir retroalimentación" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posts()).toHaveLength(0);
   });
 
   it("muestra el historial, avisa si el diagrama cambió y tacha lo que ya no existe", async () => {

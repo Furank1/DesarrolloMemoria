@@ -1,18 +1,18 @@
-import { describirDiagrama, validarDiagrama, type ContenidoDiagrama, type DescripcionDiagrama } from "@der/shared";
+import { describirDiagrama, type ContenidoDiagrama, type DescripcionDiagrama } from "@der/shared";
 import type { SolicitudIA } from "../ia/adaptadores/tipos.js";
 
 /**
  * Versión de las instrucciones. Se guarda con cada retroalimentación para
  * saber con qué prompt se generó (trazabilidad del experimento).
  */
-export const VERSION_PROMPT = "2026-10-08.1";
+export const VERSION_PROMPT = "2026-10-09.1";
 
 /** Tokens máximos de la respuesta. Alcanzan para el JSON acotado y el razonamiento de los modelos que piensan antes. */
 export const MAX_TOKENS_RETROALIMENTACION = 8000;
 
 export const SISTEMA = `Eres un tutor de modelamiento conceptual de bases de datos. Revisas diagramas entidad-relación en notación de Chen hechos por estudiantes universitarios, para ayudarlos a mejorar su solución a un ejercicio.
 
-Recibes cuatro bloques: <minimundo> (el enunciado del ejercicio), <referencia> (una solución modelo del docente), <solucion_estudiante> (el diagrama del estudiante, con identificadores entre corchetes como [E1]) y <observaciones_notacion> (problemas de notación que la plataforma ya detectó).
+Recibes tres bloques: <minimundo> (el enunciado del ejercicio), <referencia> (una solución modelo del docente) y <solucion_estudiante> (el diagrama del estudiante, con identificadores entre corchetes como [E1]). La plataforma ya verificó la notación: toda entidad tiene clave, toda relación une al menos dos entidades, no hay atributos sueltos ni elementos sin nombre o repetidos. Concéntrate en si el diagrama representa bien el minimundo.
 
 Reglas:
 1. Juzga la solución por su significado frente al minimundo, no por su parecido de forma con la referencia. La referencia es solo un apoyo para entender qué se espera.
@@ -53,7 +53,7 @@ export const ESQUEMA_RESPUESTA: Record<string, unknown> = {
 };
 
 /** Quita del texto del docente cualquier etiqueta que pudiera confundirse con las que delimitan los bloques. */
-const sinEtiquetas = (texto: string) => texto.replace(/<\/?\s*(minimundo|referencia|solucion_estudiante|observaciones_notacion)\s*>/gi, "");
+const sinEtiquetas = (texto: string) => texto.replace(/<\/?\s*(minimundo|referencia|solucion_estudiante)\s*>/gi, "");
 
 export interface PromptRetroalimentacion {
   solicitud: SolicitudIA;
@@ -65,16 +65,11 @@ export function armarPrompt(minimundo: string, referencia: ContenidoDiagrama, so
   const descripcion = describirDiagrama(solucion, { conIds: true });
   // La referencia va sin identificadores: el modelo no tiene cómo citar sus elementos.
   const textoReferencia = describirDiagrama(referencia).texto;
-  const notacion = validarDiagrama(solucion).map((o) => {
-    const citados = o.elementos.map((id) => descripcion.aCorto[id]).filter(Boolean);
-    return `- ${o.mensaje}${citados.length ? ` (${citados.join(", ")})` : ""}`;
-  });
 
   const mensaje = [
     `<minimundo>\n${sinEtiquetas(minimundo.trim())}\n</minimundo>`,
     `<referencia>\n${textoReferencia}\n</referencia>`,
     `<solucion_estudiante>\n${descripcion.texto}\n</solucion_estudiante>`,
-    `<observaciones_notacion>\n${notacion.length ? sinEtiquetas(notacion.join("\n")) : "ninguna"}\n</observaciones_notacion>`,
   ].join("\n\n");
 
   return {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { Diagrama, huellaSemantica, tamanoDiagrama, type ObservacionIA, type Retroalimentacion } from "@der/shared";
+import { Diagrama, huellaSemantica, tamanoDiagrama, validarDiagrama, type ObservacionIA, type Retroalimentacion } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
 import { ErrorIA } from "../ia/errores.js";
@@ -90,6 +90,12 @@ export async function generarRetroalimentacion(usuarioId: number, diagramaId: nu
   if (tamanoDiagrama(solucion) === 0) throw new ErrorHttp(422, "Tu diagrama está vacío. Agrega al menos una entidad antes de pedir retroalimentación.");
   if (tamanoDiagrama(solucion) > TOPE_ELEMENTOS) {
     throw new ErrorHttp(422, `Tu diagrama tiene más de ${TOPE_ELEMENTOS} elementos, demasiados para revisarlo de una vez.`);
+  }
+  // Las faltas de notación se corrigen con la barra del diagramador, sin gastar una consulta al modelo.
+  const notacion = validarDiagrama(solucion).length;
+  if (notacion > 0) {
+    const cuantas = notacion === 1 ? "una observación" : `${notacion} observaciones`;
+    throw new ErrorHttp(422, `Tu diagrama tiene ${cuantas} de notación. Corrígelas antes de pedir retroalimentación.`, undefined, "notacion-pendiente");
   }
 
   const { proveedor, modelo, clave } = credencial(usuarioId);
