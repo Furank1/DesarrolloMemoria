@@ -8,19 +8,17 @@ import { create } from "zustand";
 interface PreferenciasLienzo {
   /** Minimapa en la esquina del lienzo. */
   minimapa: boolean;
-  /** Figuras y líneas con trazo a mano, como en una pizarra. */
-  trazoMano: boolean;
-  alternar(opcion: "minimapa" | "trazoMano"): void;
+  alternar(opcion: "minimapa"): void;
 }
 
 const CLAVE = "der.lienzo";
 
-function leer(): Pick<PreferenciasLienzo, "minimapa" | "trazoMano"> {
+function leer(): Pick<PreferenciasLienzo, "minimapa"> {
   try {
     const guardado = JSON.parse(localStorage.getItem(CLAVE) ?? "{}") as Partial<PreferenciasLienzo>;
-    return { minimapa: guardado.minimapa === true, trazoMano: guardado.trazoMano === true };
+    return { minimapa: guardado.minimapa === true };
   } catch {
-    return { minimapa: false, trazoMano: false };
+    return { minimapa: false };
   }
 }
 
@@ -29,8 +27,8 @@ export const usePreferenciasLienzo = create<PreferenciasLienzo>((set, get) => ({
   alternar(opcion) {
     set({ [opcion]: !get()[opcion] } as Pick<PreferenciasLienzo, typeof opcion>);
     try {
-      const { minimapa, trazoMano } = get();
-      localStorage.setItem(CLAVE, JSON.stringify({ minimapa, trazoMano }));
+      const { minimapa } = get();
+      localStorage.setItem(CLAVE, JSON.stringify({ minimapa }));
     } catch {
       // Sin almacenamiento: la preferencia dura hasta recargar.
     }

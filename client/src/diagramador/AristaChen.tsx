@@ -11,10 +11,8 @@ import {
 } from "@xyflow/react";
 import { m } from "motion/react";
 import { useState } from "react";
-import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { CURVA } from "../movimiento";
 import { useAlmacen, useDiagrama } from "./contexto";
-import { lineaMano, semillaDe } from "./trazoMano";
 import { ANCLAS, anclaDeHandle, anclaMasCercana, desplazar, direccion, extremos, normal, puntoDeAncla, type Caja, type Punto } from "./geometria";
 import type { AristaDER, NodoDER } from "./modelo";
 
@@ -38,7 +36,6 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   const seleccionar = useDiagrama((s) => s.seleccionar);
   const resaltada = useDiagrama((s) => s.resaltados.has(id));
   const marca = useDiagrama((s) => s.marcados.get(id));
-  const mano = usePreferenciasLienzo((s) => s.trazoMano);
   // Una conexión creada en esta sesión se dibuja desde su origen; las del diagrama cargado ya están.
   const almacen = useAlmacen();
   const [nueva] = useState(() => almacen.getState().recientes.has(id));
@@ -93,18 +90,7 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
   }
 
   let trazo;
-  if (mano) {
-    // Trazo a mano: la participación total se dibuja como dos líneas paralelas.
-    const semilla = semillaDe(id);
-    const n = normal(desde, hasta);
-    const lineas = total
-      ? [
-          ...lineaMano(desde.x + n.x * 2.2, desde.y + n.y * 2.2, hasta.x + n.x * 2.2, hasta.y + n.y * 2.2, { seed: semilla, stroke: color, strokeWidth: 1.3 }),
-          ...lineaMano(desde.x - n.x * 2.2, desde.y - n.y * 2.2, hasta.x - n.x * 2.2, hasta.y - n.y * 2.2, { seed: semilla + 1, stroke: color, strokeWidth: 1.3 }),
-        ]
-      : lineaMano(desde.x, desde.y, hasta.x, hasta.y, { seed: semilla, stroke: color, strokeWidth: selected ? 1.9 : 1.5 });
-    trazo = lineas.map((l, i) => <path key={i} d={l.d} fill="none" stroke={l.stroke} strokeWidth={l.strokeWidth} strokeLinecap="round" />);
-  } else if (total) {
+  if (total) {
     trazo = (
       <>
         <m.path d={ruta} fill="none" stroke={color} strokeWidth={4.8} {...dibujo} />

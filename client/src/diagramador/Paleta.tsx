@@ -1,32 +1,41 @@
+import { ChevronDown } from "lucide-react";
+import { Popover } from "radix-ui";
+import { useState } from "react";
 import { Pista } from "../componentes/Pista";
 import { IconoVariante } from "./Iconos";
 import { VARIANTES, type Variante } from "./modelo";
 
 export const TIPO_ARRASTRE = "application/x-der-elemento";
 
-interface ItemPaleta {
-  variante: Variante;
-  texto: string;
+interface Grupo {
+  /** Nombre del grupo en plural, para el botón que despliega sus variantes. */
+  titulo: string;
+  /** La variante que agrega el botón principal del grupo. */
+  principal: Variante;
+  variantes: { variante: Variante; texto: string }[];
 }
 
-const SECCIONES: { titulo: string; items: ItemPaleta[] }[] = [
+export const GRUPOS_PALETA: Grupo[] = [
   {
-    titulo: "Entidades",
-    items: [
+    titulo: "entidades",
+    principal: "entidad",
+    variantes: [
       { variante: "entidad", texto: "Fuerte" },
       { variante: "entidad-debil", texto: "Débil" },
     ],
   },
   {
-    titulo: "Relaciones",
-    items: [
+    titulo: "relaciones",
+    principal: "relacion",
+    variantes: [
       { variante: "relacion", texto: "Simple" },
       { variante: "relacion-identificadora", texto: "Identificadora" },
     ],
   },
   {
-    titulo: "Atributos",
-    items: [
+    titulo: "atributos",
+    principal: "atributo",
+    variantes: [
       { variante: "atributo", texto: "Simple" },
       { variante: "atributo-clave", texto: "Clave" },
       { variante: "atributo-parcial", texto: "Clave parcial" },
@@ -64,43 +73,91 @@ export function DetalleElemento({ variante, indicacion = "Clic para agregar, o a
   );
 }
 
+function alArrastrar(variante: Variante) {
+  return (e: React.DragEvent) => {
+    e.dataTransfer.setData(TIPO_ARRASTRE, variante);
+    e.dataTransfer.effectAllowed = "copy";
+  };
+}
+
 /**
- * Elementos de la notación. Se agregan con un clic (al centro de la vista, o
- * conectados al elemento seleccionado) o arrastrándolos al lienzo.
+ * Un grupo de la notación en la barra inferior: el botón principal agrega la
+ * figura más común (o se arrastra al lienzo) y la flecha despliega todas sus
+ * variantes.
  */
-export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void }) {
+function GrupoPaleta({ grupo, onAgregar }: { grupo: Grupo; onAgregar: (variante: Variante) => void }) {
+  const [abierto, setAbierto] = useState(false);
   return (
-    <aside aria-label="Elementos" data-recorrido="paleta" className="flex w-[192px] shrink-0 flex-col overflow-y-auto border-r border-linea bg-fondo/60 px-2.5 py-4">
-      {SECCIONES.map((s) => (
-        <section key={s.titulo} className="mb-3">
-          <h3 className="px-2 pb-1.5 text-[12px] font-medium text-tinta-3">{s.titulo}</h3>
-          <ul className="flex flex-col gap-0.5">
-            {s.items.map((it) => (
-              <li key={it.variante}>
-                <Pista lado="right" contenido={<DetalleElemento variante={it.variante} />}>
+    <Popover.Root open={abierto} onOpenChange={setAbierto}>
+      <div className={`flex items-center rounded-md transition-colors ${abierto ? "bg-acento-suave" : "hover:bg-superficie-2"}`}>
+        <Pista lado="top" contenido={<DetalleElemento variante={grupo.principal} />}>
+          <button
+            type="button"
+            draggable
+            onDragStart={alArrastrar(grupo.principal)}
+            onClick={() => onAgregar(grupo.principal)}
+            aria-label={VARIANTES[grupo.principal].etiqueta}
+            className="grid h-10 w-10 cursor-grab place-items-center rounded-l-md active:cursor-grabbing"
+          >
+            <IconoVariante variante={grupo.principal} className="h-[15px] w-[25px]" />
+          </button>
+        </Pista>
+        <Popover.Trigger asChild>
+          <button type="button" aria-label={`Más ${grupo.titulo}`} className="grid h-10 w-5 place-items-center rounded-r-md text-tinta-3 hover:text-tinta">
+            <ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} strokeWidth={2.25} />
+          </button>
+        </Popover.Trigger>
+      </div>
+      <Popover.Portal>
+        <Popover.Content
+          side="top"
+          align="start"
+          sideOffset={12}
+          collisionPadding={12}
+          aria-label={`Variantes de ${grupo.titulo}`}
+          className="flotante z-40 w-[232px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave focus:outline-none"
+        >
+          <ul className="flex flex-col">
+            {grupo.variantes.map((v) => {
+              const def = VARIANTES[v.variante];
+              return (
+                <li key={v.variante}>
                   <button
                     type="button"
                     draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(TIPO_ARRASTRE, it.variante);
-                      e.dataTransfer.effectAllowed = "copy";
+                    onDragStart={alArrastrar(v.variante)}
+                    onClick={() => {
+                      onAgregar(v.variante);
+                      setAbierto(false);
                     }}
-                    onClick={() => onAgregar(it.variante)}
-                    aria-label={VARIANTES[it.variante].etiqueta}
-                    className="group flex w-full cursor-grab items-center gap-2.5 rounded-md px-2 py-[7px] text-left text-[13px] text-tinta transition hover:bg-superficie-2/80 active:cursor-grabbing"
+                    aria-label={def.etiqueta}
+                    className="group flex h-10 w-full cursor-grab items-center gap-2.5 rounded-md px-2.5 text-left text-[13.5px] text-tinta transition-colors hover:bg-superficie-2 focus-visible:bg-superficie-2 focus-visible:outline-none active:cursor-grabbing"
                   >
-                    <IconoVariante variante={it.variante} className="h-4 w-[26px] transition-transform duration-200 group-hover:scale-110" />
-                    <span className="flex-1">{it.texto}</span>
+                    <IconoVariante variante={v.variante} className="h-4 w-[26px] transition-transform duration-200 group-hover:scale-110" />
+                    <span className="flex-1">{v.texto}</span>
+                    {def.atajo ? <kbd className="font-mono text-[11px] text-tinta-3">{def.atajo}</kbd> : null}
                   </button>
-                </Pista>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
-        </section>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/**
+ * Elementos de la notación, al inicio de la barra inferior. Se agregan con un
+ * clic (al centro de la vista, o conectados al elemento seleccionado) o
+ * arrastrándolos al lienzo.
+ */
+export function Paleta({ onAgregar }: { onAgregar: (variante: Variante) => void }) {
+  return (
+    <div role="group" aria-label="Elementos" data-recorrido="paleta" className="flex items-center gap-0.5">
+      {GRUPOS_PALETA.map((g) => (
+        <GrupoPaleta key={g.titulo} grupo={g} onAgregar={onAgregar} />
       ))}
-      <p className="mt-auto border-t border-linea px-2 pt-3 text-[12px] leading-snug text-tinta-3">
-        Con un elemento seleccionado, lo que agregues se conecta a él.
-      </p>
-    </aside>
+    </div>
   );
 }

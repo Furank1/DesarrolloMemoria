@@ -1,11 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Diagramador } from "../../src/diagramador/Diagramador";
+import { VARIANTES } from "../../src/diagramador/modelo";
+import { GRUPOS_PALETA } from "../../src/diagramador/Paleta";
 
 function montar() {
   return render(
     <div style={{ width: 1000, height: 700 }}>
-      <Diagramador titulo="Prueba" />
+      <Diagramador />
     </div>,
   );
 }
@@ -19,21 +21,26 @@ describe("HU-06 diagramador (interfaz)", () => {
 
   it("la paleta ofrece toda la simbología de Chen", () => {
     montar();
-    const paleta = screen.getByRole("complementary", { name: "Elementos" });
-    for (const nombre of [
-      "Entidad fuerte",
-      "Entidad débil",
-      "Relación",
-      "Relación identificadora",
-      "Atributo simple",
-      "Atributo clave",
-      "Clave parcial",
-      "Atributo multivaluado",
-      "Atributo derivado",
-      "Atributo compuesto",
-    ]) {
-      expect(within(paleta).getByRole("button", { name: nombre })).toBeInTheDocument();
-    }
+    const paleta = screen.getByRole("group", { name: "Elementos" });
+    // Cada grupo muestra su figura principal y una flecha que despliega sus variantes.
+    for (const nombre of ["Entidad fuerte", "Relación", "Atributo simple"]) expect(within(paleta).getByRole("button", { name: nombre })).toBeInTheDocument();
+    for (const grupo of ["entidades", "relaciones", "atributos"]) expect(within(paleta).getByRole("button", { name: `Más ${grupo}` })).toBeInTheDocument();
+    // Entre todas las variantes están las diez figuras de la notación. (Los menús no se abren aquí: en jsdom, ubicar un flotante de Radix toma decenas de segundos.)
+    const ofrecidas = GRUPOS_PALETA.flatMap((g) => g.variantes.map((v) => VARIANTES[v.variante].etiqueta));
+    expect(ofrecidas.sort()).toEqual(
+      [
+        "Entidad fuerte",
+        "Entidad débil",
+        "Relación",
+        "Relación identificadora",
+        "Atributo simple",
+        "Atributo clave",
+        "Clave parcial",
+        "Atributo multivaluado",
+        "Atributo derivado",
+        "Atributo compuesto",
+      ].sort(),
+    );
   });
 
   it("agregar una entidad la deja en edición de nombre y el inspector permite volverla débil", async () => {
@@ -93,7 +100,7 @@ describe("HU-06 diagramador (interfaz)", () => {
     const onCambio = vi.fn();
     render(
       <div style={{ width: 1000, height: 700 }}>
-        <Diagramador titulo="Prueba" onCambio={onCambio} />
+        <Diagramador onCambio={onCambio} />
       </div>,
     );
     fireEvent.keyDown(document, { key: "e" });

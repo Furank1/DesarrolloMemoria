@@ -16,9 +16,8 @@ import {
   type NodeTypes,
   type OnBeforeDelete,
 } from "@xyflow/react";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef } from "react";
 import { avisar } from "../componentes/Avisos";
-import { useComandos, type Comando } from "../componentes/Comandos";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
@@ -26,18 +25,17 @@ import { Recorrido, type PasoRecorrido } from "../componentes/Recorrido";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
-import { BarraEstado, BarraHerramientas, EVENTO_GUIA, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
+import { BarraInferior, EstadoNotacion, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
 import { confirmacionEliminar } from "./eliminacion";
 import type { TonoMarca } from "./estado";
 import { alinear, anclaDeHandle, anclaMasCercana, type Caja, type Punto } from "./geometria";
-import { Icono, IconoVariante } from "./Iconos";
-import { Inspector } from "./Inspector";
+import { Inspector, type PosicionPanel } from "./Inspector";
 import { MenuRapido } from "./MenuRapido";
 import { calcularOrden, suavizar } from "./ordenar";
 import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
 import { Atributo, Entidad, Relacion } from "./nodos/Formas";
-import { Paleta, TIPO_ARRASTRE } from "./Paleta";
+import { TIPO_ARRASTRE } from "./Paleta";
 import { AvisoLienzo, EstadoVacio, MenuCreacion, type MenuAbierto } from "./Superposiciones";
 import { cajaDeNodo } from "./ubicacion";
 
@@ -49,9 +47,7 @@ export interface PropsDiagramador {
   inicial?: Diagrama;
   /** Se llama con el documento cada vez que el diagrama cambia; el guardado automático (HU-09) lo usa. */
   onCambio?: (diagrama: Diagrama) => void;
-  /** Texto a la izquierda de la barra superior. */
-  titulo?: ReactNode;
-  /** Estado del guardado automático, si la vista guarda (HU-09). Ctrl+S llama a su onGuardar. */
+  /** Estado del guardado automático, si la vista guarda (HU-09). Ctrl+S llama a su onGuardar; el indicador lo muestra la vista. */
   guardado?: IndicadorGuardado;
   /**
    * Clave con que se recuerda que la persona ya vio el recorrido guiado. Si
@@ -60,8 +56,11 @@ export interface PropsDiagramador {
   recorrido?: string;
   /** Pasos que la vista agrega al final del recorrido, para lo que ella suma (por ejemplo, la retroalimentación). */
   pasosExtra?: PasoRecorrido[];
-  /** Acciones propias de la vista, al final de la barra de herramientas. */
-  acciones?: ReactNode;
+  /**
+   * Dónde flota el panel de propiedades. La vista lo corre cuando pone algo
+   * suyo en esa esquina (una ventana o un botón), para no taparlo.
+   */
+  posicionPropiedades?: PosicionPanel;
 }
 
 /**
@@ -80,7 +79,7 @@ export interface ControlDiagramador {
  * ejercicios y editor del diagrama de referencia del docente.
  */
 export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(function Diagramador(
-  { inicial, onCambio, titulo, guardado, recorrido, pasosExtra, acciones },
+  { inicial, onCambio, guardado, recorrido, pasosExtra, posicionPropiedades },
   control,
 ) {
   // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
@@ -89,13 +88,12 @@ export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(func
       <ProveedorDiagrama inicial={inicial}>
         <ReactFlowProvider>
           <Marco
-            titulo={titulo}
             onCambio={onCambio}
             guardado={guardado}
             ajustarAlInicio={!!inicial?.nodos.length}
             recorrido={recorrido}
             pasosExtra={pasosExtra}
-            acciones={acciones}
+            posicionPropiedades={posicionPropiedades}
             control={control}
           />
         </ReactFlowProvider>
@@ -120,9 +118,9 @@ const ETIQUETAS_ACCESIBLES = {
 const PASOS_RECORRIDO: PasoRecorrido[] = [
   {
     selector: '[data-recorrido="paleta"]',
-    lado: "derecha",
+    lado: "arriba",
     titulo: "Las figuras de Chen",
-    texto: "Entidades, relaciones y atributos. Haz clic en una para agregarla o arrástrala al lienzo; pasa el cursor sobre ella para ver qué representa.",
+    texto: "Entidades, relaciones y atributos. Haz clic en una para agregarla o arrástrala al lienzo; su flecha muestra las variantes (débil, identificadora, clave…). Pasa el cursor sobre una para ver qué representa.",
   },
   {
     selector: '[data-recorrido="lienzo"]',
@@ -132,15 +130,15 @@ const PASOS_RECORRIDO: PasoRecorrido[] = [
   },
   {
     selector: '[data-recorrido="barra"]',
-    lado: "abajo",
+    lado: "arriba",
     titulo: "Herramientas",
-    texto: "Deshacer, zoom, ordenar el diagrama, minimapa y trazo a mano. Al seleccionar una figura, a la derecha aparecen sus propiedades: tipo, clave, participación y cardinalidad.",
+    texto: "Deshacer, zoom, ordenar el diagrama y minimapa. Al seleccionar una figura, a la derecha aparecen sus propiedades: tipo, clave, participación y cardinalidad.",
   },
   {
     selector: '[data-recorrido="estado"]',
     lado: "arriba",
     titulo: "Observaciones",
-    texto: "Aquí se cuentan los problemas de notación, como una entidad sin clave. No impiden guardar: elige uno para ver dónde está. Con Ctrl+K encuentras cualquier acción.",
+    texto: "Aquí se cuentan los problemas de notación, como una entidad sin clave. No impiden guardar: elige uno para ver dónde está.",
   },
 ];
 
@@ -148,17 +146,16 @@ const ANCHO_MENU = 224;
 const ALTO_MENU = 360;
 
 interface PropsMarco {
-  titulo?: ReactNode;
   onCambio?: (d: Diagrama) => void;
   guardado?: IndicadorGuardado;
   ajustarAlInicio: boolean;
   recorrido?: string;
   pasosExtra?: PasoRecorrido[];
-  acciones?: ReactNode;
+  posicionPropiedades?: PosicionPanel;
   control: ForwardedRef<ControlDiagramador>;
 }
 
-function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, acciones, control }: PropsMarco) {
+function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, posicionPropiedades, control }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
@@ -500,134 +497,110 @@ function Marco({ titulo, onCambio, guardado, ajustarAlInicio, recorrido, pasosEx
 
   useAtajos(agregar, () => setMenu(null), !!menu, guardado?.onGuardar);
 
-  // Acciones del diagramador en la paleta de comandos (Ctrl+K).
-  const alternarPreferencia = usePreferenciasLienzo((s) => s.alternar);
-  const comandos = useMemo<Comando[]>(() => {
-    const icono = (v: Variante) => <IconoVariante variante={v} className="h-4 w-[26px]" />;
-    const g = "Diagrama";
-    return [
-      { id: "d-entidad", grupo: g, texto: "Agregar entidad", atajo: "E", icono: icono("entidad"), ejecutar: () => agregar("entidad") },
-      { id: "d-relacion", grupo: g, texto: "Agregar relación", atajo: "R", icono: icono("relacion"), ejecutar: () => agregar("relacion") },
-      { id: "d-atributo", grupo: g, texto: "Agregar atributo", atajo: "A", icono: icono("atributo"), ejecutar: () => agregar("atributo") },
-      { id: "d-clave", grupo: g, texto: "Agregar atributo clave", atajo: "K", icono: icono("atributo-clave"), ejecutar: () => agregar("atributo-clave") },
-      { id: "d-ordenar", grupo: g, texto: "Ordenar el diagrama automáticamente", palabras: "acomodar distribuir", icono: <Icono nombre="ordenar" className="h-4 w-4 text-tinta-3" />, ejecutar: () => void ordenar() },
-      { id: "d-ajustar", grupo: g, texto: "Ajustar a la vista", palabras: "encuadrar zoom", icono: <Icono nombre="ajustar" className="h-4 w-4 text-tinta-3" />, ejecutar: () => void rf.fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 }) },
-      { id: "d-deshacer", grupo: g, texto: "Deshacer", atajo: "Ctrl+Z", icono: <Icono nombre="deshacer" className="h-4 w-4 text-tinta-3" />, ejecutar: () => almacen.getState().deshacer() },
-      { id: "d-rehacer", grupo: g, texto: "Rehacer", atajo: "Ctrl+Y", icono: <Icono nombre="rehacer" className="h-4 w-4 text-tinta-3" />, ejecutar: () => almacen.getState().rehacer() },
-      { id: "d-minimapa", grupo: g, texto: "Mostrar u ocultar el minimapa", icono: <Icono nombre="mapa" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("minimapa") },
-      { id: "d-trazo", grupo: g, texto: "Alternar el trazo a mano", palabras: "pizarra boceto", icono: <Icono nombre="trazo" className="h-4 w-4 text-tinta-3" />, ejecutar: () => alternarPreferencia("trazoMano") },
-      { id: "d-recorrido", grupo: g, texto: "Ver el recorrido guiado", palabras: "tutorial ayuda introducción", icono: <Icono nombre="ayuda" className="h-4 w-4 text-tinta-3" />, ejecutar: () => setEnRecorrido(true) },
-      { id: "d-guia", grupo: g, texto: "Abrir la guía de uso", palabras: "ayuda atajos", icono: <Icono nombre="ayuda" className="h-4 w-4 text-tinta-3" />, ejecutar: () => window.dispatchEvent(new CustomEvent(EVENTO_GUIA)) },
-    ];
-  }, [agregar, ordenar, rf, almacen, alternarPreferencia]);
-  useComandos("diagramador", comandos);
 
   return (
-    <div className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-      <BarraHerramientas titulo={titulo} guardado={guardado} onOrdenar={() => void ordenar()} ordenando={ordenando} acciones={acciones} />
-      <div className="flex min-h-0 flex-1">
-        <Paleta onAgregar={agregar} />
-        <div
-          ref={lienzo}
-          data-recorrido="lienzo"
-          className="relative min-w-0 flex-1"
-          onDragOver={alArrastrarEncima}
-          onDrop={alSoltar}
-          onPointerMove={(e) => (puntero.current = { x: e.clientX, y: e.clientY })}
-        >
-          <ContextoObservaciones.Provider value={observacionesPorElemento}>
-            <ReactFlow<NodoDER, AristaDER>
-              nodes={nodosAccesibles}
-              ariaLabelConfig={ETIQUETAS_ACCESIBLES}
-              edges={aristasVisibles}
-              onNodesChange={alCambiarNodos}
-              onEdgesChange={aplicarCambiosAristas}
-              nodeTypes={tiposNodo}
-              edgeTypes={tiposArista}
-              nodeOrigin={[0.5, 0.5]}
-              connectionLineComponent={LineaConexion}
-              // Cualquier punto "x" o flecha sirve de inicio o de destino. Un clic (sin arrastrar
-              // unos píxeles) no conecta: en una flecha crea la figura siguiente.
-              connectionMode={ConnectionMode.Loose}
-              connectOnClick={false}
-              connectionDragThreshold={4}
-              onConnectStart={(_, p) => {
-                almacen.getState().cerrarFlecha();
-                if (p.nodeId) almacen.getState().iniciarConexion(p.nodeId);
-              }}
-              onConnect={alConectar}
-              onConnectEnd={alTerminarConexion}
-              onBeforeDelete={antesDeEliminar}
-              onDelete={alEliminar}
-              isValidConnection={esConexionValida}
-              onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
-              onDoubleClick={(e) => {
-                if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
-              }}
-              onPaneClick={() => {
-                setMenu(null);
-                almacen.getState().cerrarFlecha();
-              }}
-              onMoveStart={() => {
-                setMenu(null);
-                almacen.getState().cerrarFlecha();
-              }}
-              onNodeDragStart={() => almacen.getState().cerrarFlecha()}
-              snapToGrid
-              snapGrid={[10, 10]}
-              minZoom={0.3}
-              maxZoom={2}
-              zoomOnDoubleClick={false}
-              deleteKeyCode={["Delete", "Backspace"]}
-              fitView={ajustarAlInicio}
-              fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
-              proOptions={{ hideAttribution: true }}
-              colorMode={tema === "oscuro" ? "dark" : "light"}
-              className={`lienzo-der${conectando ? " conectando" : ""}`}
-            >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
-              {minimapa ? (
-                <MiniMap
-                  position="bottom-left"
-                  pannable
-                  zoomable
-                  ariaLabel="Minimapa del diagrama"
-                  nodeBorderRadius={3}
-                  nodeStrokeWidth={2}
-                  nodeColor={(n) => `var(--color-${n.type}-fondo)`}
-                  nodeStrokeColor={(n) => `var(--color-${n.type})`}
-                  maskColor="color-mix(in oklab, var(--color-fondo) 70%, transparent)"
-                  bgColor="var(--color-superficie)"
-                />
-              ) : null}
-              {guias.x !== null || guias.y !== null ? (
-                <ViewportPortal>
-                  <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
-                    {guias.x !== null ? <line x1={guias.x} y1={-100000} x2={guias.x} y2={100000} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
-                    {guias.y !== null ? <line x1={-100000} y1={guias.y} x2={100000} y2={guias.y} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
-                  </svg>
-                </ViewportPortal>
-              ) : null}
-            </ReactFlow>
-          </ContextoObservaciones.Provider>
-          <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
-          <Inspector />
-          <AvisoLienzo />
-          <MenuRapido lienzo={lienzo} />
-          {menu ? (
-            <MenuCreacion
-              menu={menu}
-              onCerrar={() => setMenu(null)}
-              onElegir={(v) => {
-                const id = almacen.getState().agregar(v, { posicion: menu.flujo, anclaId: menu.origen, anclas: { ancla: menu.anclaOrigen } });
-                setMenu(null);
-                mostrar(id);
-              }}
-            />
-          ) : null}
-        </div>
+    <div className="relative h-full min-h-[420px] overflow-hidden bg-lienzo">
+      <div
+        ref={lienzo}
+        data-recorrido="lienzo"
+        className="absolute inset-0"
+        onDragOver={alArrastrarEncima}
+        onDrop={alSoltar}
+        onPointerMove={(e) => (puntero.current = { x: e.clientX, y: e.clientY })}
+      >
+        <ContextoObservaciones.Provider value={observacionesPorElemento}>
+          <ReactFlow<NodoDER, AristaDER>
+            nodes={nodosAccesibles}
+            ariaLabelConfig={ETIQUETAS_ACCESIBLES}
+            edges={aristasVisibles}
+            onNodesChange={alCambiarNodos}
+            onEdgesChange={aplicarCambiosAristas}
+            nodeTypes={tiposNodo}
+            edgeTypes={tiposArista}
+            nodeOrigin={[0.5, 0.5]}
+            connectionLineComponent={LineaConexion}
+            // Cualquier punto "x" o flecha sirve de inicio o de destino. Un clic (sin arrastrar
+            // unos píxeles) no conecta: en una flecha crea la figura siguiente.
+            connectionMode={ConnectionMode.Loose}
+            connectOnClick={false}
+            connectionDragThreshold={4}
+            onConnectStart={(_, p) => {
+              almacen.getState().cerrarFlecha();
+              if (p.nodeId) almacen.getState().iniciarConexion(p.nodeId);
+            }}
+            onConnect={alConectar}
+            onConnectEnd={alTerminarConexion}
+            onBeforeDelete={antesDeEliminar}
+            onDelete={alEliminar}
+            isValidConnection={esConexionValida}
+            onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
+            onDoubleClick={(e) => {
+              if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
+            }}
+            onPaneClick={() => {
+              setMenu(null);
+              almacen.getState().cerrarFlecha();
+            }}
+            onMoveStart={() => {
+              setMenu(null);
+              almacen.getState().cerrarFlecha();
+            }}
+            onNodeDragStart={() => almacen.getState().cerrarFlecha()}
+            snapToGrid
+            snapGrid={[10, 10]}
+            minZoom={0.3}
+            maxZoom={2}
+            zoomOnDoubleClick={false}
+            deleteKeyCode={["Delete", "Backspace"]}
+            fitView={ajustarAlInicio}
+            fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
+            proOptions={{ hideAttribution: true }}
+            colorMode={tema === "oscuro" ? "dark" : "light"}
+            className={`lienzo-der${conectando ? " conectando" : ""}`}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
+            {minimapa ? (
+              <MiniMap
+                position="bottom-right"
+                pannable
+                zoomable
+                ariaLabel="Minimapa del diagrama"
+                nodeBorderRadius={3}
+                nodeStrokeWidth={2}
+                nodeColor={(n) => `var(--color-${n.type}-fondo)`}
+                nodeStrokeColor={(n) => `var(--color-${n.type})`}
+                maskColor="color-mix(in oklab, var(--color-fondo) 70%, transparent)"
+                bgColor="var(--color-superficie)"
+              />
+            ) : null}
+            {guias.x !== null || guias.y !== null ? (
+              <ViewportPortal>
+                <svg aria-hidden="true" className="pointer-events-none absolute left-0 top-0 overflow-visible" width={1} height={1}>
+                  {guias.x !== null ? <line x1={guias.x} y1={-100000} x2={guias.x} y2={100000} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
+                  {guias.y !== null ? <line x1={-100000} y1={guias.y} x2={100000} y2={guias.y} className="guia-alineacion" vectorEffect="non-scaling-stroke" /> : null}
+                </svg>
+              </ViewportPortal>
+            ) : null}
+          </ReactFlow>
+        </ContextoObservaciones.Provider>
+        <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
+        <Inspector posicion={posicionPropiedades} />
+        <AvisoLienzo />
+        <MenuRapido lienzo={lienzo} />
+        {menu ? (
+          <MenuCreacion
+            menu={menu}
+            onCerrar={() => setMenu(null)}
+            onElegir={(v) => {
+              const id = almacen.getState().agregar(v, { posicion: menu.flujo, anclaId: menu.origen, anclas: { ancla: menu.anclaOrigen } });
+              setMenu(null);
+              mostrar(id);
+            }}
+          />
+        ) : null}
       </div>
-      <BarraEstado observaciones={observaciones} onIrA={irA} />
+      <EstadoNotacion observaciones={observaciones} onIrA={irA} />
+      <BarraInferior onAgregar={agregar} onOrdenar={() => void ordenar()} ordenando={ordenando} />
       {enRecorrido ? <Recorrido pasos={pasosExtra?.length ? [...PASOS_RECORRIDO, ...pasosExtra] : PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
       <div role="status" aria-live="polite" className="sr-only">
         {anuncio ? <span key={anuncio.id}>{anuncio.texto}</span> : null}

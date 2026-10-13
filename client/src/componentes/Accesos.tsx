@@ -27,7 +27,7 @@ export interface Acceso {
   figura: FiguraChen;
 }
 
-/** Accesos de la página de inicio: hojas amplias con glifo, título en serif y una flecha que avanza al pasar el cursor. */
+/** Accesos de la página de inicio: hojas amplias con glifo, título y una flecha que avanza al pasar el cursor. */
 export function Accesos({ accesos }: { accesos: Acceso[] }) {
   return (
     <div className={`grid gap-4 ${accesos.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
@@ -42,7 +42,7 @@ export function Accesos({ accesos }: { accesos: Acceso[] }) {
         >
           <Link
             to={x.a}
-            className="group flex min-h-[188px] w-full flex-col rounded-lg border border-linea bg-superficie p-6 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+            className="group flex min-h-[176px] w-full flex-col rounded-xl border border-linea bg-superficie p-6 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
           >
             <GlifoChen figura={x.figura} className="transition-transform duration-300 group-hover:scale-110" />
             <h2 className="mt-5 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{x.titulo}</h2>

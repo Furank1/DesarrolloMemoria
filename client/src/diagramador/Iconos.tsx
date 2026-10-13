@@ -1,4 +1,4 @@
-import { Check, CircleHelp, Cloud, LoaderCircle, Map, Minus, PenLine, Plus, Redo2, Scan, Trash2, TriangleAlert, Undo2, Workflow, X } from "lucide-react";
+import { Check, CircleHelp, Cloud, LoaderCircle, Map, Minus, Plus, Redo2, Scan, Trash2, TriangleAlert, Undo2, Workflow, X } from "lucide-react";
 import type { Variante } from "./modelo";
 
 const E = "var(--color-entidad)";
@@ -85,7 +85,6 @@ const ICONOS = {
   girando: LoaderCircle,
   mapa: Map,
   ordenar: Workflow,
-  trazo: PenLine,
 } as const;
 
 export type NombreIcono = keyof typeof ICONOS;

@@ -9,7 +9,7 @@ import { Marca } from "./Marca";
  */
 export function TarjetaAcceso({ titulo, bajada, children, pie }: { titulo: string; bajada?: ReactNode; children?: ReactNode; pie?: ReactNode }) {
   return (
-    <div className="grid min-h-full bg-fondo lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid min-h-full bg-fondo font-acceso lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <aside className="panel-acceso hidden flex-col px-14 py-12 lg:flex">
         <Marca sobreOscuro />
         <div className="flex flex-1 flex-col items-center justify-center">

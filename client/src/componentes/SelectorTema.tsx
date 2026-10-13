@@ -30,7 +30,7 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
             aria-label={conTexto ? undefined : `Tema ${texto.toLowerCase()}`}
             title={conTexto ? undefined : texto}
             onClick={() => fijar(valor)}
-            className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-[7px] px-2 py-[5px] text-[12.5px] font-medium transition-colors ${
+            className={`relative flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-[7px] px-1.5 py-[5px] text-[12.5px] font-medium transition-colors ${
               activo ? "text-tinta" : "text-tinta-3 hover:text-tinta"
             }`}
           >

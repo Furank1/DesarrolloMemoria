@@ -45,3 +45,15 @@ export const ENTRADA = {
   animate: { opacity: 1, y: 0 },
   exit: { opacity: 0, y: -4 },
 } as const;
+
+/**
+ * Ventana que flota sobre el lienzo (minimundo, retroalimentación, propiedades):
+ * se despliega desde arriba creciendo apenas, y al cerrarse se repliega igual,
+ * un poco más rápido para no hacer esperar.
+ */
+export const VENTANA = {
+  initial: { opacity: 0, y: -8, scale: 0.98 },
+  animate: { opacity: 1, y: 0, scale: 1, transition: transicion("normal") },
+  exit: { opacity: 0, y: -8, scale: 0.98, transition: transicion("rapida") },
+  style: { transformOrigin: "top center" },
+} as const;

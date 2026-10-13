@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -79,7 +79,7 @@ describe("HU-04 perfil (cliente)", () => {
 
   beforeEach(() => guardarToken("t"));
 
-  it("guardar un nombre nuevo lo refleja en la barra lateral", async () => {
+  it("guardar un nombre nuevo lo refleja en el menú de la cuenta", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
       if (String(entrada).endsWith("/perfil")) return respuesta(200, { usuario: { ...camila, nombre: "Camila Soto" } });
       return respuesta(200, { usuario: camila });
@@ -88,7 +88,7 @@ describe("HU-04 perfil (cliente)", () => {
     fireEvent.change(await screen.findByLabelText("Nombre completo"), { target: { value: "Camila Soto" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     expect(await screen.findByText("Datos actualizados.")).toBeInTheDocument();
-    expect(screen.getByText(/Camila Soto · Estudiante/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Camila Soto · Estudiante/ })).toBeInTheDocument();
   });
 
   it("pide la contraseña actual solo al modificar el correo", async () => {
@@ -119,7 +119,7 @@ describe("HU-02 sesión (cliente)", () => {
     expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
   });
 
-  it("al entrar, dirige a la vista del rol y la barra lateral muestra su menú", async () => {
+  it("al entrar, dirige a la vista del rol y la barra superior muestra su menú", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
       const url = String(entrada);
       if (url.endsWith("/auth/login")) {
@@ -145,16 +145,21 @@ describe("HU-02 sesión (cliente)", () => {
     expect(await screen.findByRole("heading", { name: /Hola, Camila/ })).toBeInTheDocument();
   });
 
-  it("cerrar sesión descarta el token y vuelve al acceso", async () => {
+  it("cerrar sesión avisa al servidor y descarta el token", async () => {
     guardarToken("t");
-    vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
+    const pedidos: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
+      pedidos.push(String(entrada));
       if (String(entrada).endsWith("/auth/logout")) return Promise.resolve(new Response(null, { status: 204 }));
-      void init;
       return respuesta(200, { usuario: { id: 2, nombre: "Camila Rojas", correo: "c@u.cl", rol: "estudiante", estado: "activa" } });
     });
     montar("/estudiante");
-    fireEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument());
+    await screen.findByRole("heading", { name: /Hola, Camila/ });
+    // El menú de la cuenta es un flotante de Radix, que en jsdom tarda minutos en ubicarse: aquí se prueba
+    // lo que hace su opción «Cerrar sesión»; el recorrido completo por el menú está en e2e/sesion.spec.ts.
+    await useSesion.getState().salir();
+    expect(pedidos.some((u) => u.endsWith("/auth/logout"))).toBe(true);
     expect(localStorage.getItem("der.token")).toBeNull();
+    expect(useSesion.getState().usuario).toBeNull();
   });
 });

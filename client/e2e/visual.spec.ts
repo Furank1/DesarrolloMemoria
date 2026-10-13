@@ -85,6 +85,9 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.getByRole("link", { name: "Biblioteca" }).click();
       await expect(page.getByRole("button", { name: /Guardado/ })).toBeVisible();
       await expect(page.locator(".react-flow__node")).toHaveCount(8);
+      // Un diagrama antiguo se ancla al abrirse y se guarda enseguida: se espera a que termine.
+      await page.waitForTimeout(300);
+      await expect(page.getByText("Guardado", { exact: true })).toBeVisible({ timeout: 8000 });
       await expect(page).toHaveScreenshot(`diagramador-${tema}.png`);
     });
 
@@ -94,15 +97,6 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.getByRole("button", { name: "Nuevo diagrama" }).click();
       await expect(page.getByRole("dialog", { name: "Nuevo diagrama de práctica" })).toBeVisible();
       await expect(page).toHaveScreenshot(`dialogo-${tema}.png`, { mask: fechas(page) });
-    });
-
-    test("paleta de comandos", async ({ page }) => {
-      await prepararSesion(page, tema, ESTUDIANTE);
-      await page.goto("/estudiante");
-      await expect(page.getByRole("heading", { name: /Hola, Camila/ })).toBeVisible();
-      await page.keyboard.press("Control+k");
-      await expect(page.getByRole("option", { name: /Biblioteca/ })).toBeVisible();
-      await expect(page).toHaveScreenshot(`paleta-${tema}.png`);
     });
 
     test("acceso a IA", async ({ page }) => {
@@ -126,9 +120,9 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.goto("/estudiante/ejercicios");
       await page.getByRole("link", { name: /Biblioteca universitaria/ }).click();
       await expect(page.getByRole("button", { name: /Guardado/ })).toBeVisible();
-      await page.getByRole("tab", { name: /Retroalimentación/ }).click();
+      await page.getByRole("button", { name: /^Retroalimentación/ }).click();
       await expect(page.getByText(/idea central/)).toBeVisible();
-      // Con una figura seleccionada aparece el inspector sobre el lienzo, junto a la columna.
+      // Con una figura seleccionada aparece el inspector, corrido a la izquierda de la ventana de retroalimentación.
       await page.locator(".react-flow__node", { hasText: "Alumno" }).click();
       await expect(page.getByRole("complementary", { name: "Propiedades" })).toBeVisible();
       // Un diagrama antiguo se ancla al abrirse y se guarda con la siguiente edición: se espera a que termine.
@@ -142,6 +136,15 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.goto("/docente/ejercicios");
       await expect(page.getByRole("link", { name: "Biblioteca universitaria" })).toBeVisible();
       await expect(page).toHaveScreenshot(`ejercicios-${tema}.png`, { mask: fechas(page) });
+    });
+
+    test("editor del docente", async ({ page }) => {
+      await prepararSesion(page, tema, DOCENTE);
+      await page.goto("/docente/ejercicios");
+      await page.getByRole("link", { name: "Clínica veterinaria" }).click();
+      await expect(page.getByRole("group", { name: "Para publicar" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Guardado/ })).toBeVisible();
+      await expect(page).toHaveScreenshot(`editor-docente-${tema}.png`);
     });
 
     test("grupo del docente", async ({ page }) => {

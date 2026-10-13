@@ -2,9 +2,11 @@ import type { Diagrama, DiagramaGuardado } from "@der/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { MarcoEditor, ROTULO_VENTANA, TituloEditable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
+import { EstadoDelGuardado } from "../../diagramador/Barras";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { useGuardado } from "../../diagramador/useGuardado";
 import { useSesion } from "../../estado/sesion";
@@ -17,7 +19,7 @@ interface Practica {
   contenido: Diagrama;
 }
 
-/** HU-09 y HU-10. Un diagrama de práctica libre, con su enunciado y guardado automático. */
+/** HU-09 y HU-10. Un diagrama de práctica libre, con su enunciado en la ventana fija y guardado automático. */
 export function EditorPractica() {
   const { id } = useParams();
   const ubicacion = useLocation();
@@ -61,7 +63,6 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
   const usuario = useSesion((s) => s.usuario);
   const [titulo, setTitulo] = useState(diagrama.titulo);
   const [enunciado, setEnunciado] = useState(diagrama.enunciado);
-  const [verEnunciado, setVerEnunciado] = useState(true);
   const actual = useRef<Practica>({ titulo: diagrama.titulo, enunciado: diagrama.enunciado, contenido: diagrama.contenido });
 
   const guardar = useCallback(
@@ -84,64 +85,53 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
   const alCambiarDiagrama = useCallback((contenido: Diagrama) => cambiar({ contenido }), [cambiar]);
 
   return (
-    <div className="flex h-screen flex-col px-7 pb-6 pt-5">
-      <header className="mb-3.5 flex items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <nav aria-label="Migas" className="text-[12.5px] text-tinta-3">
-            <Link to="/estudiante/practica" className="hover:text-acento hover:underline">
-              Práctica libre
-            </Link>
-            <span className="mx-1.5">/</span>
-            <span>{titulo.trim() || "Sin título"}</span>
-          </nav>
-          <input
-            aria-label="Título del diagrama"
-            style={{ viewTransitionName: nombreTransicionTitulo("diagrama", diagrama.id) }}
-            value={titulo}
-            maxLength={120}
-            onChange={(e) => {
-              setTitulo(e.target.value);
-              cambiar({ titulo: e.target.value });
+    <MarcoEditor>
+      <div className="absolute inset-0">
+        <Diagramador
+          inicial={diagrama.contenido}
+          onCambio={alCambiarDiagrama}
+          guardado={{ estado, onGuardar: guardarAhora }}
+          recorrido={`der.recorrido.${usuario?.id ?? "anonimo"}`}
+        />
+      </div>
+      <VentanaFija
+        etiqueta={titulo.trim() || diagrama.titulo}
+        volver={{ a: "/estudiante/practica", texto: "Volver a la práctica libre" }}
+        migas={
+          <Link to="/estudiante/practica" className="hover:text-acento hover:underline">
+            Práctica libre
+          </Link>
+        }
+        titulo={
+          <TituloEditable
+            etiqueta="Título del diagrama"
+            valor={titulo}
+            nombreTransicion={nombreTransicionTitulo("diagrama", diagrama.id)}
+            onCambio={(v) => {
+              setTitulo(v);
+              cambiar({ titulo: v });
             }}
-            onBlur={() => {
+            onSalir={() => {
               if (!titulo.trim()) setTitulo(diagrama.titulo);
             }}
-            className="-ml-1 w-full max-w-[640px] rounded-md border border-transparent bg-transparent px-1 font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] outline-none hover:border-linea focus:border-acento focus:bg-superficie"
           />
-        </div>
-        <button type="button" onClick={() => setVerEnunciado((v) => !v)} aria-expanded={verEnunciado} className="text-[12.5px] font-medium text-acento hover:underline">
-          {verEnunciado ? "Ocultar enunciado" : "Ver enunciado"}
-        </button>
-      </header>
-      <div className="flex min-h-0 flex-1 gap-4">
-        {verEnunciado ? (
-          <aside aria-label="Enunciado" className="flex w-[300px] shrink-0 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-            <label htmlFor="enunciado" className="border-b border-linea px-4 py-2.5 text-[12.5px] font-medium text-tinta-2">
-              Enunciado propio
-            </label>
-            <textarea
-              id="enunciado"
-              value={enunciado}
-              maxLength={5000}
-              placeholder="Anota aquí lo que quieres modelar. Es solo una nota de apoyo."
-              onChange={(e) => {
-                setEnunciado(e.target.value);
-                cambiar({ enunciado: e.target.value });
-              }}
-              className="min-h-0 flex-1 resize-none bg-transparent px-4 py-3 font-serif text-[14px] leading-relaxed text-tinta outline-none placeholder:font-sans placeholder:text-tinta-3"
-            />
-          </aside>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <Diagramador
-            inicial={diagrama.contenido}
-            onCambio={alCambiarDiagrama}
-            titulo={titulo.trim() || "Sin título"}
-            guardado={{ estado, onGuardar: guardarAhora }}
-            recorrido={`der.recorrido.${usuario?.id ?? "anonimo"}`}
-          />
-        </div>
-      </div>
-    </div>
+        }
+        estado={<EstadoDelGuardado estado={estado} onGuardar={guardarAhora} />}
+      >
+        <h2 className={`${ROTULO_VENTANA} px-4 pt-3`}>Enunciado</h2>
+        {/* El campo crece con el texto: una nota corta deja libre el lienzo. */}
+        <textarea
+          aria-label="Enunciado propio"
+          value={enunciado}
+          maxLength={5000}
+          placeholder="Anota aquí lo que quieres modelar. Es solo una nota de apoyo."
+          onChange={(e) => {
+            setEnunciado(e.target.value);
+            cambiar({ enunciado: e.target.value });
+          }}
+          className="block min-h-[96px] w-full resize-none bg-transparent px-4 pb-4 pt-1.5 font-serif text-[14.5px] leading-relaxed text-tinta outline-none [field-sizing:content] placeholder:font-sans placeholder:text-tinta-3"
+        />
+      </VentanaFija>
+    </MarcoEditor>
   );
 }

@@ -7,7 +7,7 @@ describe("recorrido guiado del diagramador", () => {
   it("se inicia a pedido, avanza por los pasos y se cierra con Esc", async () => {
     render(
       <div style={{ width: 1000, height: 700 }}>
-        <Diagramador titulo="Prueba" />
+        <Diagramador />
       </div>,
     );
     act(() => {

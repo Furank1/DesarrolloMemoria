@@ -63,7 +63,7 @@ export function FilasEsqueleto({ columnas, filas = 4, texto = "Cargando…" }: {
 /** Página que se está abriendo: título, bajada y una tabla. */
 export function EsqueletoPagina({ texto }: { texto: string }) {
   return (
-    <div className="max-w-[1180px] px-12 pb-16 pt-11">
+    <div className="mx-auto max-w-[1240px] px-8 pb-16 pt-10">
       <Hueso className="h-9 w-72" />
       <Hueso className="mb-8 mt-3 h-4 w-[420px]" />
       <EsqueletoTabla texto={texto} filas={3} />
@@ -72,53 +72,43 @@ export function EsqueletoPagina({ texto }: { texto: string }) {
 }
 
 /**
- * Editor que se está abriendo. Muestra ya el título si se conoce (llega desde
- * la lista), con el mismo nombre de transición, para que la transición de
- * vista lo lleve de la fila al encabezado.
+ * Editor que se está abriendo, con la misma forma que el editor: el lienzo,
+ * la ventana fija con las migas y el título, y la barra inferior. Muestra ya
+ * el título si se conoce (llega desde la lista), con el mismo nombre de
+ * transición, para que la transición de vista lo lleve de la fila a la ventana.
  */
 export function EsqueletoEditor({ migas, titulo, nombreTransicion, texto }: { migas: string; titulo?: string; nombreTransicion?: string; texto: string }) {
   return (
-    <div className="flex h-screen flex-col px-7 pb-6 pt-5">
+    <div className="relative h-full bg-lienzo">
       <Anuncio>{texto}</Anuncio>
-      <header className="mb-3.5">
-        <p className="text-[12.5px] text-tinta-3">{migas}</p>
-        {titulo ? (
-          <h1 style={{ viewTransitionName: nombreTransicion }} className="px-px font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] text-tinta">
-            {titulo}
-          </h1>
-        ) : (
-          <Hueso className="mt-2 h-7 w-64" />
-        )}
-      </header>
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex w-[300px] shrink-0 flex-col gap-3 rounded-lg border border-linea bg-superficie p-4 shadow-hoja">
-          <Hueso className="h-3 w-28" />
+      <div className="absolute left-4 top-4 w-[340px] max-w-[calc(100%-32px)] rounded-xl border border-linea bg-superficie shadow-hoja">
+        <div className="border-b border-linea px-4 pb-3 pt-2.5">
+          <p className="py-1 pl-7 text-[12.5px] text-tinta-3">{migas}</p>
+          {titulo ? (
+            <h1 style={{ viewTransitionName: nombreTransicion }} className="mt-1 font-serif text-[21px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+              {titulo}
+            </h1>
+          ) : (
+            <Hueso className="mt-2 h-5 w-48" />
+          )}
+          <Hueso className="mt-3 h-6 w-52 rounded-full" />
+        </div>
+        <div className="flex flex-col gap-3 p-4">
+          <Hueso className="h-3 w-24" />
           <Hueso className="h-3 w-full" />
           <Hueso className="h-3 w-[85%]" />
           <Hueso className="h-3 w-[70%]" />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-          <div className="flex h-12 items-center gap-3 border-b border-linea px-4">
-            <Hueso className="h-3.5 w-32" />
-            <span className="flex-1" />
-            <Hueso className="h-7 w-24" />
-            <Hueso className="h-7 w-28" />
-          </div>
-          <div className="flex min-h-0 flex-1">
-            <div className="flex w-[192px] flex-col gap-3 border-r border-linea p-4">
-              {Array.from({ length: 7 }, (_, i) => (
-                <Hueso key={i} className="h-3.5" style={{ width: 70 + ((i * 29) % 60) }} />
-              ))}
-            </div>
-            <div className="grid flex-1 place-items-center bg-lienzo">
-              <div className="flex items-center gap-6 opacity-60">
-                <Hueso className="h-10 w-24 rounded-[3px]" />
-                <Hueso className="h-10 w-10 rotate-45 rounded-[3px]" />
-                <Hueso className="h-10 w-24 rounded-[3px]" />
-              </div>
-            </div>
-          </div>
+      </div>
+      <div className="grid h-full place-items-center">
+        <div className="flex items-center gap-6 opacity-60">
+          <Hueso className="h-10 w-24 rounded-[3px]" />
+          <Hueso className="h-10 w-10 rotate-45 rounded-[3px]" />
+          <Hueso className="h-10 w-24 rounded-[3px]" />
         </div>
+      </div>
+      <div className="absolute inset-x-0 bottom-4 flex justify-center">
+        <Hueso className="h-[50px] w-[560px] max-w-[calc(100%-32px)] rounded-xl" />
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ export function AvisoLienzo() {
     return () => clearTimeout(t);
   }, [aviso, cerrar]);
   return (
-    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-4">
+    <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-[84px] z-20 flex justify-center px-4">
       {aviso ? (
         <div key={aviso.id} role="status" className="aparecer pointer-events-auto flex max-w-[520px] items-start gap-2.5 rounded-xl border border-linea bg-superficie px-4 py-3 text-[13px] leading-snug text-tinta shadow-suave">
           <Icono nombre="aviso" className="mt-[1px] h-4 w-4 text-aviso" />
@@ -44,7 +44,7 @@ export function EstadoVacio({ onAgregarEntidad }: { onAgregarEntidad: () => void
         </svg>
         <h2 className="font-serif text-[21px] font-normal tracking-[-0.01em] text-tinta">Tu diagrama está vacío</h2>
         <p className="mt-1 text-[13px] leading-snug text-tinta-2">
-          Agrega una entidad desde la paleta, arrástrala al lienzo o presiona <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[11px]">E</kbd>.
+          Agrega una entidad desde la barra inferior, arrástrala al lienzo o presiona <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[11px]">E</kbd>.
         </p>
         <button
           type="button"

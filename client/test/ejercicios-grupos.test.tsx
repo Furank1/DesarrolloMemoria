@@ -95,7 +95,7 @@ describe("HU-11 editor de ejercicio (cliente)", () => {
     montar("/docente/ejercicios/2");
     const publicar = await screen.findByRole("button", { name: "Publicar" });
     expect(publicar).toBeDisabled();
-    const lista = screen.getByRole("contentinfo", { name: "Para publicar" });
+    const lista = screen.getByRole("group", { name: "Para publicar" });
     expect(within(lista).getByText(/Minimundo redactado/)).toHaveTextContent("(pendiente)");
 
     fireEvent.change(screen.getByLabelText("Minimundo"), { target: { value: "La clínica atiende mascotas." } });

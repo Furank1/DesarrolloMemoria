@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { guardarToken } from "../src/api/cliente";
 import { useSesion } from "../src/estado/sesion";
@@ -63,6 +63,10 @@ function montar() {
 }
 
 describe("HU-18 vista Acceso a IA", () => {
+  // La vista se carga de forma diferida: compilarla la primera vez se hace aquí, con su propio plazo,
+  // y no dentro del primer caso, donde con toda la suite en paralelo podía superar los 5 s.
+  beforeAll(() => import("../src/vistas/comunes/AccesoIA"), 30_000);
+
   it("configura proveedor, clave y modelo, y la clave no queda en la página", async () => {
     montar();
     await screen.findByRole("heading", { name: "¿Qué proveedor usarás?" });

@@ -9,7 +9,7 @@ export function inicioDe(rol: Rol): string {
 
 /**
  * Abre el diálogo de creación de una vista cuando se llega con la marca
- * `crear` (desde la paleta de comandos: "Nuevo diagrama", "Nuevo grupo"…).
+ * `crear` (por ejemplo, desde el inicio: "Nuevo diagrama").
  * La marca se borra del historial para que volver atrás no lo reabra.
  */
 export function useCrearDesdeRuta(abrir: () => void) {

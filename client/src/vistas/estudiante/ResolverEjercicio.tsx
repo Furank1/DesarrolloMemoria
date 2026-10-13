@@ -1,19 +1,17 @@
 import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Observacion, type Resolucion } from "@der/shared";
-import { m } from "motion/react";
-import { CircleCheck, FileText, Loader2, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
-import { Tabs } from "radix-ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, m } from "motion/react";
+import { Check, Loader2, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { avisar } from "../../componentes/Avisos";
-import { useComandos, type Comando } from "../../componentes/Comandos";
+import { CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaDesplegable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
-import { Etiqueta } from "../../componentes/Etiqueta";
-import { Boton, clasesBoton } from "../../componentes/Formulario";
+import { clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
 import { Pista } from "../../componentes/Pista";
 import type { PasoRecorrido } from "../../componentes/Recorrido";
-import { BotonHerramienta } from "../../diagramador/Barras";
+import { EstadoDelGuardado, type IndicadorGuardado } from "../../diagramador/Barras";
 import { Diagramador, type ControlDiagramador } from "../../diagramador/Diagramador";
 import { useGuardado } from "../../diagramador/useGuardado";
 import { useSesion } from "../../estado/sesion";
@@ -24,18 +22,27 @@ import { useRetroalimentacion } from "../../retroalimentacion/useRetroalimentaci
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo } from "../../utilidades/transiciones";
 
-type Pestana = "minimundo" | "retroalimentacion";
+/** Ancho de la ventana de retroalimentación; el panel de propiedades se corre a su izquierda para no quedar tapado. */
+const ANCHO_RETRO = 400;
+
+/** Con la ventana cerrada, el panel de propiedades baja para dejar a la vista el botón flotante (16 + 44 + 12). */
+const PROPIEDADES_CON_BOTON = { derecha: 16, arriba: 72 };
+const PROPIEDADES_CON_VENTANA = { derecha: ANCHO_RETRO + 32, arriba: 16 };
 
 const PASO_IA: PasoRecorrido[] = [
   {
     selector: '[data-recorrido="ia"]',
-    lado: "abajo",
+    lado: "izquierda",
     titulo: "Retroalimentación con IA",
-    texto: "Cuando quieras, pide pistas sobre tu solución (Ctrl+Enter). Se usa tu propio acceso a IA. Al pasar el cursor por una observación, se marcan en el lienzo los elementos que menciona.",
+    texto: "Aquí se abre la retroalimentación. Cuando quieras, pulsa Revisar (o Ctrl+Enter) para recibir pistas sobre tu solución con tu propio acceso a IA. Al pasar el cursor por una observación, se marcan en el lienzo los elementos que menciona.",
   },
 ];
 
-/** HU-13. Resolver un ejercicio: el minimundo junto al diagramador, con guardado automático y retroalimentación (HU-19). */
+/**
+ * HU-13. Resolver un ejercicio: el diagramador ocupa todo bajo la barra
+ * superior; el ejercicio (título, guardado, terminado y minimundo) va en una
+ * ventana fija, y la retroalimentación (HU-19) se despliega desde un botón.
+ */
 export function ResolverEjercicio() {
   const { id } = useParams();
   const ubicacion = useLocation();
@@ -89,9 +96,8 @@ function resumenDe(d: Diagrama) {
 function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const usuario = useSesion((s) => s.usuario);
   const { ejercicio, diagrama } = resolucion;
-  const [terminadoEn, setTerminadoEn] = useState(resolucion.terminadoEn);
-  const [verColumna, setVerColumna] = useState(true);
-  const [pestana, setPestana] = useState<Pestana>("minimundo");
+  const [terminado, setTerminado] = useState(resolucion.terminadoEn !== null);
+  const [verRetro, setVerRetro] = useState(false);
   const [marcando, setMarcando] = useState(false);
   const actual = useRef<Diagrama>(diagrama.contenido);
   const [resumen, setResumen] = useState(() => resumenDe(diagrama.contenido));
@@ -122,10 +128,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
     [alCambiar],
   );
 
-  const mostrarRetroalimentacion = useCallback(() => {
-    setVerColumna(true);
-    setPestana("retroalimentacion");
-  }, []);
+  const mostrarRetroalimentacion = useCallback(() => setVerRetro(true), []);
 
   const retro = useRetroalimentacion(diagrama.id, { guardar: guardarAhora, alLlegar: mostrarRetroalimentacion });
   const pedirRetro = retro.pedir;
@@ -155,52 +158,21 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
     return () => document.removeEventListener("keydown", alPresionar);
   }, [pedir]);
 
-  const comandos = useMemo<Comando[]>(
-    () => [
-      {
-        id: "r-pedir",
-        grupo: "Retroalimentación",
-        texto: "Pedir retroalimentación",
-        atajo: "Ctrl+Enter",
-        palabras: "ia pistas revisar",
-        icono: <Sparkles className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />,
-        ejecutar: () => pedir(),
-      },
-      {
-        id: "r-ver",
-        grupo: "Retroalimentación",
-        texto: "Ver las retroalimentaciones de este ejercicio",
-        palabras: "historial",
-        icono: <Sparkles className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />,
-        ejecutar: mostrarRetroalimentacion,
-      },
-      {
-        id: "r-minimundo",
-        grupo: "Retroalimentación",
-        texto: "Ver el minimundo",
-        palabras: "enunciado",
-        icono: <FileText className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />,
-        ejecutar: () => {
-          setVerColumna(true);
-          setPestana("minimundo");
-        },
-      },
-    ],
-    [pedir, mostrarRetroalimentacion],
-  );
-  useComandos("retroalimentacion", comandos);
-
-  async function marcar(terminado: boolean) {
+  /** El interruptor cambia al instante y vuelve atrás si el servidor no confirma. */
+  async function marcar(nuevo: boolean) {
+    if (marcando) return;
     setMarcando(true);
+    setTerminado(nuevo);
     try {
-      if (terminado && !(await guardarAhora())) {
+      if (nuevo && !(await guardarAhora())) {
+        setTerminado(!nuevo);
         avisar.error("No se pudo guardar tu solución.", "Revisa tu conexión antes de marcarla como terminada.");
         return;
       }
-      const r = await api<{ terminadoEn: string | null }>(`/resolucion/${ejercicio.id}/terminado`, { metodo: "PUT", cuerpo: { terminado } });
-      setTerminadoEn(r.terminadoEn);
-      if (terminado) avisar.conAccion("Marcaste el ejercicio como terminado.", { etiqueta: "Deshacer", alElegir: () => void marcar(false) });
+      const r = await api<{ terminadoEn: string | null }>(`/resolucion/${ejercicio.id}/terminado`, { metodo: "PUT", cuerpo: { terminado: nuevo } });
+      setTerminado(r.terminadoEn !== null);
     } catch (err) {
+      setTerminado(!nuevo);
       avisar.error("No se pudo actualizar el ejercicio.", mensajeDe(err, ""));
     } finally {
       setMarcando(false);
@@ -208,150 +180,167 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   }
 
   const total = retro.historial?.length ?? 0;
-  const bloqueado = !listo || resumen.vacio || resumen.notacion.length > 0;
-  const pistaBoton = !acceso
-    ? "Consultando tu acceso a IA…"
-    : !listo
-      ? "Configura tu acceso a IA para pedir retroalimentación"
-      : resumen.vacio
-        ? "Agrega al menos una entidad para pedirla"
-        : resumen.notacion.length
-          ? "Corrige las observaciones de notación para pedirla"
-          : generando
-            ? "Generando la retroalimentación…"
-            : "Pedir retroalimentación";
-
-  const botonBarra = (
-    <BotonHerramienta
-      etiqueta="Pedir retroalimentación"
-      pista={pistaBoton}
-      atajo={bloqueado ? undefined : "Ctrl+Enter"}
-      onClick={() => pedir()}
-      data-recorrido="ia"
-      activo={generando}
-      aria-disabled={bloqueado || undefined}
-      className={bloqueado ? "opacity-50" : "text-acento hover:text-acento"}
-    >
-      {generando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
-    </BotonHerramienta>
-  );
 
   return (
-    <div className="flex h-screen flex-col px-7 pb-6 pt-5">
-      <header className="mb-3.5 flex items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <nav aria-label="Migas" className="text-[12.5px] text-tinta-3">
-            <Link to="/estudiante/ejercicios" className="hover:text-acento hover:underline">
-              Ejercicios
-            </Link>
-            <span className="mx-1.5">/</span>
-            <span>{ETIQUETA_DIFICULTAD[ejercicio.dificultad]}</span>
-          </nav>
-          <div className="flex items-center gap-3">
-            <h1
-              style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", ejercicio.id) }}
-              className="truncate px-px font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] text-tinta"
-            >
-              {ejercicio.titulo}
-            </h1>
-            {terminadoEn ? <Etiqueta tono="ok">Terminado</Etiqueta> : null}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Pista texto={verColumna ? "Ocultar la columna" : "Ver el minimundo y la retroalimentación"}>
-            <button
-              type="button"
-              onClick={() => setVerColumna((v) => !v)}
-              aria-expanded={verColumna}
-              aria-controls="columna-ejercicio"
-              aria-label={verColumna ? "Ocultar la columna" : "Ver el minimundo y la retroalimentación"}
-              className={clasesBoton("silencioso")}
-            >
-              {verColumna ? <PanelLeftClose aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <PanelLeftOpen aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
-            </button>
-          </Pista>
-          {terminadoEn ? (
-            <Boton variante="silencioso" onClick={() => void marcar(false)} disabled={marcando}>
-              Seguir trabajando
-            </Boton>
-          ) : (
-            <Boton variante="normal" onClick={() => void marcar(true)} disabled={marcando}>
-              <CircleCheck aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              Marcar como terminado
-            </Boton>
-          )}
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1 gap-4">
-        {verColumna ? (
-          <Tabs.Root
-            id="columna-ejercicio"
-            value={pestana}
-            onValueChange={(v) => setPestana(v as Pestana)}
-            className="flex w-[340px] shrink-0 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja"
-          >
-            <Tabs.List aria-label="Columna del ejercicio" className="flex shrink-0 gap-1 border-b border-linea p-1.5">
-              <Pestania valor="minimundo" activa={pestana === "minimundo"}>
-                <FileText aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Minimundo
-              </Pestania>
-              <Pestania valor="retroalimentacion" activa={pestana === "retroalimentacion"}>
-                {generando ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" strokeWidth={2} /> : <Sparkles aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />}
-                Retroalimentación
-                {total ? (
-                  <span aria-label={plural(total, "retroalimentación", "retroalimentaciones")} className="rounded-full bg-superficie-2 px-1.5 text-[11px] tabular-nums text-tinta-2">
-                    {total}
-                  </span>
-                ) : null}
-              </Pestania>
-            </Tabs.List>
-            <Tabs.Content value="minimundo" className="min-h-0 flex-1 overflow-y-auto px-4 py-3 outline-none">
-              <p className="whitespace-pre-wrap font-serif text-[14.5px] leading-relaxed text-tinta">{ejercicio.minimundo}</p>
-            </Tabs.Content>
-            <Tabs.Content value="retroalimentacion" className="flex min-h-0 flex-1 flex-col outline-none">
-              <PanelRetroalimentacion
-                acceso={acceso}
-                historial={retro.historial}
-                errorHistorial={retro.errorHistorial}
-                peticion={retro.peticion}
-                onPedir={() => pedir()}
-                onCancelar={retro.cancelar}
-                huellaActual={resumen.huella}
-                idsActuales={resumen.ids}
-                diagramaVacio={resumen.vacio}
-                notacion={resumen.notacion}
-                control={control}
-              />
-            </Tabs.Content>
-          </Tabs.Root>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <Diagramador
-            ref={control}
-            inicial={diagrama.contenido}
-            onCambio={alCambiarDiagrama}
-            titulo="Tu solución"
-            guardado={{ estado, onGuardar: guardarAhora }}
-            recorrido={`der.recorrido.resolver.${usuario?.id ?? "anonimo"}`}
-            pasosExtra={PASO_IA}
-            acciones={botonBarra}
-          />
-        </div>
+    <MarcoEditor>
+      <div className="absolute inset-0">
+        <Diagramador
+          ref={control}
+          inicial={diagrama.contenido}
+          onCambio={alCambiarDiagrama}
+          guardado={{ estado, onGuardar: guardarAhora }}
+          recorrido={`der.recorrido.resolver.${usuario?.id ?? "anonimo"}`}
+          pasosExtra={PASO_IA}
+          posicionPropiedades={verRetro ? PROPIEDADES_CON_VENTANA : PROPIEDADES_CON_BOTON}
+        />
       </div>
-    </div>
+      <VentanaEjercicio
+        titulo={ejercicio.titulo}
+        nombreTransicion={nombreTransicionTitulo("ejercicio", ejercicio.id)}
+        nivel={ETIQUETA_DIFICULTAD[ejercicio.dificultad]}
+        minimundo={ejercicio.minimundo}
+        guardado={{ estado, onGuardar: guardarAhora }}
+        terminado={terminado}
+        marcando={marcando}
+        onMarcar={(v) => void marcar(v)}
+      />
+      <VentanaDesplegable
+        abierta={verRetro}
+        onAbrir={mostrarRetroalimentacion}
+        ancho={ANCHO_RETRO}
+        idVentana="ventana-retroalimentacion"
+        recorrido="ia"
+        texto="Retroalimentación"
+        etiquetaBoton={total ? `Retroalimentación: ${plural(total, "recibida", "recibidas")}` : "Retroalimentación"}
+        insignia={total}
+        icono={
+          generando ? (
+            <Loader2 aria-hidden="true" className="h-[18px] w-[18px] animate-spin" strokeWidth={2} />
+          ) : (
+            <Sparkles aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          )
+        }
+      >
+        <PanelRetroalimentacion
+          id="ventana-retroalimentacion"
+          onCerrar={() => setVerRetro(false)}
+          acceso={acceso}
+          historial={retro.historial}
+          errorHistorial={retro.errorHistorial}
+          peticion={retro.peticion}
+          onPedir={() => pedir()}
+          onCancelar={retro.cancelar}
+          huellaActual={resumen.huella}
+          idsActuales={resumen.ids}
+          diagramaVacio={resumen.vacio}
+          notacion={resumen.notacion}
+          control={control}
+        />
+      </VentanaDesplegable>
+    </MarcoEditor>
   );
 }
 
-function Pestania({ valor, activa, children }: { valor: Pestana; activa: boolean; children: React.ReactNode }) {
+/**
+ * HU-13. Ventana fija del ejercicio: el título con el estado del guardado y el
+ * interruptor de terminado, y debajo el minimundo.
+ */
+function VentanaEjercicio({
+  titulo,
+  nombreTransicion,
+  nivel,
+  minimundo,
+  guardado,
+  terminado,
+  marcando,
+  onMarcar,
+}: {
+  titulo: string;
+  nombreTransicion: string;
+  nivel: string;
+  minimundo: string;
+  guardado: IndicadorGuardado;
+  terminado: boolean;
+  marcando: boolean;
+  onMarcar: (terminado: boolean) => void;
+}) {
   return (
-    <Tabs.Trigger
-      value={valor}
-      className={`relative flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-acento-suave ${
-        activa ? "text-tinta" : "text-tinta-3 hover:text-tinta-2"
-      }`}
+    <VentanaFija
+      etiqueta={titulo}
+      volver={{ a: "/estudiante/ejercicios", texto: "Volver a los ejercicios" }}
+      migas={
+        <>
+          <Link to="/estudiante/ejercicios" className="hover:text-acento hover:underline">
+            Ejercicios
+          </Link>
+          <span className="mx-1.5">/</span>
+          <span>{nivel}</span>
+        </>
+      }
+      titulo={
+        <h1 style={{ viewTransitionName: nombreTransicion }} className={CLASES_TITULO_VENTANA}>
+          {titulo}
+        </h1>
+      }
+      estado={
+        <>
+          <EstadoDelGuardado {...guardado} />
+          <SeparadorEstado />
+          <InterruptorTerminado terminado={terminado} ocupado={marcando} onCambiar={onMarcar} />
+        </>
+      }
     >
-      {activa ? <m.span layoutId="pestana-ejercicio" transition={RESORTE.suave} className="absolute inset-0 rounded-md bg-superficie-2" /> : null}
-      <span className="relative inline-flex items-center gap-1.5">{children}</span>
-    </Tabs.Trigger>
+      <div className="px-4 pb-4 pt-3">
+        <h2 className={ROTULO_VENTANA}>Minimundo</h2>
+        <p className="mt-1.5 whitespace-pre-wrap font-serif text-[14.5px] leading-relaxed text-tinta">{minimundo}</p>
+      </div>
+    </VentanaFija>
+  );
+}
+
+/**
+ * HU-13. Marcar el ejercicio como terminado, junto al estado del guardado: un
+ * interruptor con su rótulo, para que se lea como «terminado: sí / no». Al
+ * activarlo, la perilla se desliza y la píldora toma el color de lo logrado.
+ */
+function InterruptorTerminado({ terminado, ocupado, onCambiar }: { terminado: boolean; ocupado: boolean; onCambiar: (terminado: boolean) => void }) {
+  return (
+    <Pista texto={terminado ? "Desmárcalo si quieres seguir trabajando en él" : "Márcalo cuando tu solución esté lista"}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={terminado}
+        aria-busy={ocupado || undefined}
+        onClick={() => onCambiar(!terminado)}
+        className={`inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border pl-[5px] pr-2.5 text-[12.5px] font-medium transition-colors duration-200 ${
+          terminado ? "border-ok/30 bg-ok-suave text-ok" : "border-linea text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
+        }`}
+      >
+        <span aria-hidden="true" className={`relative h-4 w-[26px] shrink-0 rounded-full transition-colors duration-200 ${terminado ? "bg-ok" : "bg-linea-2"}`}>
+          <m.span
+            initial={false}
+            animate={{ x: terminado ? 10 : 0 }}
+            transition={RESORTE.firme}
+            className="absolute left-0.5 top-0.5 grid h-3 w-3 place-items-center rounded-full bg-superficie shadow-hoja"
+          >
+            <AnimatePresence initial={false}>
+              {terminado ? (
+                <m.span
+                  key="check"
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.4, opacity: 0 }}
+                  transition={RESORTE.firme}
+                  className="grid place-items-center"
+                >
+                  <Check className="h-2.5 w-2.5 text-ok" strokeWidth={3.5} />
+                </m.span>
+              ) : null}
+            </AnimatePresence>
+          </m.span>
+        </span>
+        Terminado
+      </button>
+    </Pista>
   );
 }

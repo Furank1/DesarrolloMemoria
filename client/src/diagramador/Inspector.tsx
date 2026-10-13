@@ -1,12 +1,12 @@
 import type { Cardinalidad, Participacion, TipoClave } from "@der/shared";
 import { useReactFlow } from "@xyflow/react";
 import { Check } from "lucide-react";
-import { m } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Checkbox } from "radix-ui";
 import { useId, useMemo, useRef, type ReactNode } from "react";
 import { useShallow } from "zustand/shallow";
 import { Pista } from "../componentes/Pista";
-import { RESORTE } from "../movimiento";
+import { RESORTE, VENTANA } from "../movimiento";
 import { useDiagrama } from "./contexto";
 import { Icono } from "./Iconos";
 import { decorarAristas, type AristaDER, type NodoAtributoRF, type NodoDER, type NodoEntidadRF, type NodoRelacionRF } from "./modelo";
@@ -17,14 +17,22 @@ import { decorarAristas, type AristaDER, type NodoAtributoRF, type NodoDER, type
  * participación, la cardinalidad y los roles.
  */
 
-export function Inspector() {
+/** Dónde flota el panel: distancia al borde derecho y al borde superior del lienzo. */
+export type PosicionPanel = { derecha: number; arriba: number };
+
+export function Inspector({ posicion = { derecha: 16, arriba: 16 } }: { posicion?: PosicionPanel }) {
   const nodosSel = useDiagrama(useShallow((s) => s.nodos.filter((n) => n.selected)));
   const aristasSel = useDiagrama(useShallow((s) => s.aristas.filter((a) => a.selected)));
+  const hay = nodosSel.length + aristasSel.length > 0;
+  // Al quitar la selección, el panel se repliega mostrando todavía lo último que tenía.
+  return <AnimatePresence>{hay ? <Panel key="propiedades" posicion={posicion} nodosSel={nodosSel} aristasSel={aristasSel} /> : null}</AnimatePresence>;
+}
+
+function Panel({ posicion, nodosSel, aristasSel }: { posicion: PosicionPanel; nodosSel: NodoDER[]; aristasSel: AristaDER[] }) {
   const seleccionar = useDiagrama((s) => s.seleccionar);
   const { deleteElements } = useReactFlow<NodoDER, AristaDER>();
 
   const total = nodosSel.length + aristasSel.length;
-  if (total === 0) return null;
 
   const eliminar = () => void deleteElements({ nodes: nodosSel, edges: aristasSel });
   const nodo = total === 1 ? nodosSel[0] : undefined;
@@ -43,9 +51,14 @@ export function Inspector() {
   }
 
   return (
-    <aside
+    <m.aside
       aria-label="Propiedades"
-      className="nodrag nopan nowheel absolute right-3 top-3 z-10 flex max-h-[calc(100%-24px)] w-[276px] flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-suave"
+      initial={VENTANA.initial}
+      animate={VENTANA.animate}
+      exit={VENTANA.exit}
+      // Deja libre la barra inferior, sea cual sea su altura de partida.
+      style={{ ...VENTANA.style, right: posicion.derecha, top: posicion.arriba, maxHeight: `calc(100% - ${posicion.arriba + 88}px)` }}
+      className="nodrag nopan nowheel absolute z-10 flex w-[276px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-suave transition-[right,top] duration-300 ease-[var(--curva)]"
     >
       <header className="flex items-center justify-between border-b border-linea px-4 py-2.5">
         <h2 className="text-[12.5px] font-medium text-tinta-2">{titulo}</h2>
@@ -70,7 +83,7 @@ export function Inspector() {
           <kbd className="font-mono text-[10.5px] text-tinta-3">Supr</kbd>
         </button>
       </footer>
-    </aside>
+    </m.aside>
   );
 }
 

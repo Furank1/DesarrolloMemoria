@@ -69,10 +69,11 @@ describe("HU-13 ejercicios del estudiante", () => {
     montar("/estudiante/ejercicios/2");
     expect(await screen.findByRole("heading", { name: "Clínica" })).toBeInTheDocument();
     expect(screen.getByText("Una clínica atiende mascotas.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Marcar como terminado/ }));
-    await waitFor(() => expect(screen.getByText("Terminado")).toBeInTheDocument());
-    expect(peticiones.find((p) => p.url.endsWith("/terminado"))?.cuerpo).toEqual({ terminado: true });
-    expect(screen.getByRole("button", { name: "Seguir trabajando" })).toBeInTheDocument();
+    const interruptor = screen.getByRole("switch", { name: "Terminado" });
+    expect(interruptor).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(interruptor);
+    expect(interruptor).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/terminado"))?.cuerpo).toEqual({ terminado: true }));
   });
 
   it("muestra un error claro si el ejercicio no está disponible", async () => {

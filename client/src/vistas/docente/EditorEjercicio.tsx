@@ -3,10 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { avisar } from "../../componentes/Avisos";
+import { EyeOff, ImageUp } from "lucide-react";
+import { MarcoEditor, ROTULO_VENTANA, SeparadorEstado, TituloEditable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, clasesBoton, Seleccion } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
+import { EstadoDelGuardado } from "../../diagramador/Barras";
 import { Diagramador } from "../../diagramador/Diagramador";
 import { Icono } from "../../diagramador/Iconos";
 import { useGuardado } from "../../diagramador/useGuardado";
@@ -128,128 +131,141 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
   }
 
   return (
-    <div className="flex h-screen flex-col px-7 pb-5 pt-5">
-      <header className="mb-3 flex items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <nav aria-label="Migas" className="text-[12.5px] text-tinta-3">
+    <MarcoEditor>
+      <div className="absolute inset-0">
+        <Diagramador inicial={ejercicio.referencia} onCambio={alCambiarReferencia} guardado={{ estado: guardado.estado, onGuardar: guardado.guardarAhora }} />
+      </div>
+
+      {/* El aviso de un error ocupa el lugar de la nota sobre quién ve el diagrama. */}
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
+        {aviso ? (
+          <div className="pointer-events-auto w-full max-w-[520px] [&>*]:mb-0">
+            <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
+          </div>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-linea bg-superficie/90 px-3 py-1 text-[12.5px] text-tinta-2 shadow-hoja backdrop-blur">
+            <EyeOff aria-hidden="true" className="h-3.5 w-3.5 text-tinta-3" strokeWidth={1.9} />
+            Diagrama de referencia: no visible para los estudiantes
+          </p>
+        )}
+      </div>
+
+      <VentanaFija
+        etiqueta={titulo.trim() || ejercicio.titulo}
+        ancho={360}
+        volver={{ a: "/docente/ejercicios", texto: "Volver a los ejercicios" }}
+        migas={
+          <>
             <Link to="/docente/ejercicios" className="hover:text-acento hover:underline">
               Ejercicios
             </Link>
             <span className="mx-1.5">/</span>
-            <span>{titulo.trim() || "Sin título"}</span>
-          </nav>
-          <div className="flex items-center gap-3">
-            <input
-              aria-label="Título del ejercicio"
-              style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", ejercicio.id) }}
-              value={titulo}
-              maxLength={120}
-              onChange={(e) => {
-                setTitulo(e.target.value);
-                cambiar({ titulo: e.target.value });
-              }}
-              onBlur={() => {
-                if (!titulo.trim()) setTitulo(ejercicio.titulo);
-              }}
-              className="-ml-1 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 font-serif text-[26px] font-normal leading-tight tracking-[-0.015em] outline-none hover:border-linea focus:border-acento focus:bg-superficie"
-            />
+            <span>Diagrama de referencia</span>
+          </>
+        }
+        titulo={
+          <TituloEditable
+            etiqueta="Título del ejercicio"
+            valor={titulo}
+            nombreTransicion={nombreTransicionTitulo("ejercicio", ejercicio.id)}
+            onCambio={(v) => {
+              setTitulo(v);
+              cambiar({ titulo: v });
+            }}
+            onSalir={() => {
+              if (!titulo.trim()) setTitulo(ejercicio.titulo);
+            }}
+          />
+        }
+        estado={
+          <>
             {estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
-          </div>
-        </div>
-        {estado === "borrador" ? (
-          <Boton onClick={() => void cambiarEstado("publicado")} disabled={!listo || cambiandoEstado} title={listo ? undefined : "Completa lo que indica «Para publicar»"}>
-            Publicar
-          </Boton>
-        ) : (
-          <Boton variante="normal" onClick={() => void cambiarEstado("borrador")} disabled={cambiandoEstado}>
-            Despublicar
-          </Boton>
-        )}
-      </header>
-
-      {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
-
-      <div className="flex min-h-0 flex-1 gap-4">
-        <section aria-label="Enunciado del ejercicio" className="flex w-[380px] shrink-0 flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="dificultad" className="text-[13px] font-medium text-tinta">
-              Dificultad
-            </label>
-            <Seleccion
-              id="dificultad"
-              value={dificultad ?? ""}
-              onChange={(e) => {
-                const d = (e.target.value || null) as Dificultad | null;
-                setDificultad(d);
-                cambiar({ dificultad: d });
-              }}
-            >
-              <option value="">Sin indicar</option>
-              {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
-                <option key={d} value={d}>
-                  {ETIQUETA_DIFICULTAD[d]}
-                </option>
+            <SeparadorEstado />
+            <EstadoDelGuardado estado={guardado.estado} onGuardar={guardado.guardarAhora} />
+          </>
+        }
+        pie={
+          <div className="flex flex-col gap-3 px-4 py-3">
+            <div role="group" aria-label="Para publicar" className="flex flex-col gap-1.5 text-[12.5px]">
+              <span className="font-medium text-tinta">Para publicar</span>
+              {requisitos.map((r) => (
+                <span key={r.campo} className={`inline-flex items-center gap-2 ${r.cumple ? "text-ok" : "text-tinta-3"}`}>
+                  <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${r.cumple ? "border-ok" : "border-linea-2"}`} aria-hidden="true">
+                    {r.cumple ? <Icono nombre="check" className="h-3 w-3" /> : null}
+                  </span>
+                  {r.texto}
+                  <span className="sr-only">{r.cumple ? " (listo)" : " (pendiente)"}</span>
+                </span>
               ))}
-            </Seleccion>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-            <div className="flex items-baseline justify-between border-b border-linea px-4 py-2.5">
-              <label htmlFor="minimundo" className="text-[12.5px] font-medium text-tinta-2">
-                Minimundo
-              </label>
-              <span className="font-mono text-[11px] tabular-nums text-tinta-3">{minimundo.length} caracteres</span>
             </div>
-            <textarea
-              id="minimundo"
-              value={minimundo}
-              maxLength={10000}
-              placeholder="Describe en lenguaje natural la realidad que los estudiantes deben modelar."
-              onChange={(e) => {
-                setMinimundo(e.target.value);
-                cambiar({ minimundo: e.target.value });
-              }}
-              className="min-h-0 flex-1 resize-none bg-transparent px-4 py-3 font-serif text-[14.5px] leading-relaxed text-tinta outline-none placeholder:font-sans placeholder:text-tinta-3"
-            />
+            <div className="flex items-center gap-2">
+              {estado === "borrador" ? (
+                <Boton
+                  className="flex-1"
+                  onClick={() => void cambiarEstado("publicado")}
+                  disabled={!listo || cambiandoEstado}
+                  title={listo ? undefined : "Completa lo que indica «Para publicar»"}
+                >
+                  Publicar
+                </Boton>
+              ) : (
+                <Boton variante="normal" className="flex-1" onClick={() => void cambiarEstado("borrador")} disabled={cambiandoEstado}>
+                  Despublicar
+                </Boton>
+              )}
+              <button
+                type="button"
+                disabled
+                aria-label="Importar desde imagen"
+                title="La importación desde una imagen se incorpora en una iteración posterior."
+                className="grid h-10 w-10 shrink-0 cursor-not-allowed place-items-center rounded-md border border-linea text-tinta-3"
+              >
+                <ImageUp aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </div>
-        </section>
-
-        <section aria-label="Diagrama de referencia" className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-tinta">
-              Diagrama de referencia <span className="font-normal text-tinta-3">· no visible para los estudiantes</span>
-            </h2>
-            <button
-              type="button"
-              disabled
-              title="La importación desde una imagen se incorpora en una iteración posterior."
-              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-linea px-2.5 py-1 text-[12px] text-tinta-3"
-            >
-              Importar desde imagen
-            </button>
-          </div>
-          <div className="min-h-0 flex-1">
-            <Diagramador
-              inicial={ejercicio.referencia}
-              onCambio={alCambiarReferencia}
-              titulo="Referencia"
-              guardado={{ estado: guardado.estado, onGuardar: guardado.guardarAhora }}
-            />
-          </div>
-        </section>
-      </div>
-
-      <footer aria-label="Para publicar" className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-lg border border-linea bg-superficie px-5 py-3 text-[13px] shadow-hoja">
-        <span className="font-medium text-tinta">Para publicar</span>
-        {requisitos.map((r) => (
-          <span key={r.campo} className={`inline-flex items-center gap-1.5 ${r.cumple ? "text-ok" : "text-tinta-3"}`}>
-            <span className={`grid h-4 w-4 place-items-center rounded-full border ${r.cumple ? "border-ok" : "border-linea-2"}`} aria-hidden="true">
-              {r.cumple ? <Icono nombre="check" className="h-3 w-3" /> : null}
-            </span>
-            {r.texto}
-            <span className="sr-only">{r.cumple ? " (listo)" : " (pendiente)"}</span>
-          </span>
-        ))}
-      </footer>
-    </div>
+        }
+      >
+        <div className="flex flex-col gap-1.5 px-4 pt-3">
+          <label htmlFor="dificultad" className={ROTULO_VENTANA}>
+            Dificultad
+          </label>
+          <Seleccion
+            id="dificultad"
+            value={dificultad ?? ""}
+            onChange={(e) => {
+              const d = (e.target.value || null) as Dificultad | null;
+              setDificultad(d);
+              cambiar({ dificultad: d });
+            }}
+          >
+            <option value="">Sin indicar</option>
+            {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
+              <option key={d} value={d}>
+                {ETIQUETA_DIFICULTAD[d]}
+              </option>
+            ))}
+          </Seleccion>
+        </div>
+        <div className="mt-4 flex items-baseline justify-between px-4">
+          <label htmlFor="minimundo" className={ROTULO_VENTANA}>
+            Minimundo
+          </label>
+          <span className="font-mono text-[11px] tabular-nums text-tinta-3">{minimundo.length} caracteres</span>
+        </div>
+        {/* El campo crece con el texto: un minimundo corto deja libre el lienzo. */}
+        <textarea
+          id="minimundo"
+          value={minimundo}
+          maxLength={10000}
+          placeholder="Describe en lenguaje natural la realidad que los estudiantes deben modelar."
+          onChange={(e) => {
+            setMinimundo(e.target.value);
+            cambiar({ minimundo: e.target.value });
+          }}
+          className="block min-h-[120px] w-full resize-none bg-transparent px-4 pb-3.5 pt-1.5 font-serif text-[14.5px] leading-relaxed text-tinta outline-none [field-sizing:content] placeholder:font-sans placeholder:text-tinta-3"
+        />
+      </VentanaFija>
+    </MarcoEditor>
   );
 }

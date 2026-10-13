@@ -9,7 +9,8 @@ import { RESORTE, transicion } from "../movimiento";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useDiagrama } from "./contexto";
 import { Icono, type NombreIcono } from "./Iconos";
-import type { AristaDER, NodoDER } from "./modelo";
+import type { AristaDER, NodoDER, Variante } from "./modelo";
+import { Paleta } from "./Paleta";
 import type { EstadoGuardado } from "./useGuardado";
 
 type PropsBoton = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
@@ -22,15 +23,17 @@ type PropsBoton = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   children: ReactNode;
   activo?: boolean;
   deshabilitado?: boolean;
+  /** Lado de la pista flotante; en la barra inferior, arriba. */
+  ladoPista?: "top" | "bottom";
 };
 
 /** Botón de la barra con su pista flotante. Reenvía la referencia para usarse como disparador de Radix. */
 export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(function BotonHerramienta(
-  { etiqueta, pista, atajo, onClick, children, activo, deshabilitado, className = "", ...resto },
+  { etiqueta, pista, atajo, onClick, children, activo, deshabilitado, ladoPista = "top", className = "", ...resto },
   ref,
 ) {
   return (
-    <Pista texto={pista ?? etiqueta} atajo={atajo}>
+    <Pista texto={pista ?? etiqueta} atajo={atajo} lado={ladoPista}>
       <button
         ref={ref}
         type="button"
@@ -38,7 +41,7 @@ export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(functi
         disabled={deshabilitado}
         onClick={onClick}
         {...resto}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
+        className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
           activo ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
         } ${className}`}
       >
@@ -48,9 +51,7 @@ export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(functi
   );
 });
 
-/** Evento para abrir la guía desde fuera de la barra (la paleta de comandos, el recorrido). */
-export const EVENTO_GUIA = "der:guia";
-/** Evento para iniciar el recorrido guiado (desde la guía o la paleta de comandos). */
+/** Evento para iniciar el recorrido guiado desde la guía de uso. */
 export const EVENTO_RECORRIDO = "der:recorrido";
 
 /** Guardado automático (HU-09): qué mostrar y cómo forzarlo. */
@@ -59,61 +60,53 @@ export interface IndicadorGuardado {
   onGuardar: () => void;
 }
 
-/** Barra superior: título, estado del guardado, deshacer y rehacer, zoom y guía de uso. */
-export function BarraHerramientas({
-  titulo,
-  guardado,
-  onOrdenar,
-  ordenando,
-  acciones,
-}: {
-  titulo?: ReactNode;
-  guardado?: IndicadorGuardado;
-  onOrdenar?: () => void;
-  ordenando?: boolean;
-  /** Acciones propias de la vista, al final de la barra (por ejemplo, pedir retroalimentación). */
-  acciones?: ReactNode;
-}) {
+function Separador() {
+  return <span className="mx-1 h-6 w-px shrink-0 bg-linea" aria-hidden="true" />;
+}
+
+/**
+ * Barra flotante al pie del lienzo: las figuras de la notación, deshacer y
+ * rehacer, zoom, orden automático, minimapa y la guía de uso.
+ * Flota sobre el lienzo para que el diagrama ocupe todo el espacio.
+ */
+export function BarraInferior({ onAgregar, onOrdenar, ordenando }: { onAgregar: (variante: Variante) => void; onOrdenar: () => void; ordenando: boolean }) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
-  useEffect(() => {
-    const abrir = () => setGuia(true);
-    window.addEventListener(EVENTO_GUIA, abrir);
-    return () => window.removeEventListener(EVENTO_GUIA, abrir);
-  }, []);
   const puedeDeshacer = useDiagrama((s) => s.pasado.length > 0);
   const puedeRehacer = useDiagrama((s) => s.futuro.length > 0);
   const deshacer = useDiagrama((s) => s.deshacer);
   const rehacer = useDiagrama((s) => s.rehacer);
   const hayVarios = useDiagrama((s) => s.nodos.length > 1);
   const minimapa = usePreferenciasLienzo((s) => s.minimapa);
-  const trazoMano = usePreferenciasLienzo((s) => s.trazoMano);
   const alternar = usePreferenciasLienzo((s) => s.alternar);
 
   return (
-    <div data-recorrido="barra" className="relative flex h-12 shrink-0 items-center gap-1 border-b border-linea bg-superficie px-3.5">
-      <div className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-tinta">{titulo}</div>
-      {guardado ? <EstadoDelGuardado {...guardado} /> : null}
-      <div className="flex items-center gap-0.5">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+      <div
+        role="toolbar"
+        aria-label="Diagramador"
+        data-recorrido="barra"
+        className="nodrag nopan pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-linea bg-superficie px-1.5 py-1 shadow-suave"
+      >
+        <Paleta onAgregar={onAgregar} />
+        <Separador />
         <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" pista="Deshacer" atajo="Ctrl+Z" onClick={deshacer} deshabilitado={!puedeDeshacer}>
           <Icono nombre="deshacer" />
         </BotonHerramienta>
         <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" pista="Rehacer" atajo="Ctrl+Y" onClick={rehacer} deshabilitado={!puedeRehacer}>
           <Icono nombre="rehacer" />
         </BotonHerramienta>
-      </div>
-      <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
-      <div className="flex items-center gap-0.5 rounded-md border border-linea p-0.5">
+        <Separador />
         <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 200 })}>
           <Icono nombre="menos" />
         </BotonHerramienta>
-        <Pista texto="Volver al 100 %">
+        <Pista texto="Volver al 100 %" lado="top">
           <button
             type="button"
             aria-label={`Zoom ${Math.round(zoom * 100)} %. Volver al 100 %`}
             onClick={() => void zoomTo(1, { duration: 200 })}
-            className="h-8 w-[52px] rounded-md font-mono text-[12px] tabular-nums text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
+            className="h-9 w-[52px] shrink-0 rounded-md font-mono text-[12px] tabular-nums text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -121,61 +114,47 @@ export function BarraHerramientas({
         <BotonHerramienta etiqueta="Acercar" onClick={() => void zoomIn({ duration: 200 })}>
           <Icono nombre="mas" />
         </BotonHerramienta>
-      </div>
-      <BotonHerramienta etiqueta="Ajustar a la vista" onClick={() => void fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 })}>
-        <Icono nombre="ajustar" />
-        Ajustar
-      </BotonHerramienta>
-      <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
-      {onOrdenar ? (
+        <BotonHerramienta etiqueta="Ajustar a la vista" onClick={() => void fitView({ padding: 0.2, maxZoom: 1.2, duration: 300 })}>
+          <Icono nombre="ajustar" />
+        </BotonHerramienta>
+        <Separador />
         <BotonHerramienta etiqueta="Ordenar el diagrama" pista="Ordenar automáticamente (se deshace con Ctrl+Z)" onClick={onOrdenar} deshabilitado={!hayVarios || ordenando}>
           <Icono nombre={ordenando ? "girando" : "ordenar"} className={`h-4 w-4 ${ordenando ? "animate-spin" : ""}`} />
-          Ordenar
         </BotonHerramienta>
-      ) : null}
-      <BotonHerramienta etiqueta="Minimapa" pista={minimapa ? "Ocultar el minimapa" : "Mostrar el minimapa"} aria-pressed={minimapa} activo={minimapa} onClick={() => alternar("minimapa")}>
-        <Icono nombre="mapa" />
-      </BotonHerramienta>
-      <BotonHerramienta etiqueta="Trazo a mano" pista={trazoMano ? "Volver al trazo regular" : "Dibujar con trazo a mano"} aria-pressed={trazoMano} activo={trazoMano} onClick={() => alternar("trazoMano")}>
-        <Icono nombre="trazo" />
-      </BotonHerramienta>
-      <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
-      <Popover.Root open={guia} onOpenChange={setGuia}>
-        <Popover.Trigger asChild>
-          <BotonHerramienta etiqueta="Guía de uso" activo={guia}>
-            <Icono nombre="ayuda" />
-            Guía
-          </BotonHerramienta>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content
-            align="end"
-            sideOffset={8}
-            collisionPadding={12}
-            aria-label="Guía de uso del diagramador"
-            className="flotante z-40 w-[400px] rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
-          >
-            <Guia
-              onRecorrido={() => {
-                setGuia(false);
-                window.dispatchEvent(new CustomEvent(EVENTO_RECORRIDO));
-              }}
-            />
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
-      {acciones ? (
-        <>
-          <span className="mx-1 h-5 w-px bg-linea" aria-hidden="true" />
-          {acciones}
-        </>
-      ) : null}
+        <BotonHerramienta etiqueta="Minimapa" pista={minimapa ? "Ocultar el minimapa" : "Mostrar el minimapa"} aria-pressed={minimapa} activo={minimapa} onClick={() => alternar("minimapa")}>
+          <Icono nombre="mapa" />
+        </BotonHerramienta>
+        <Popover.Root open={guia} onOpenChange={setGuia}>
+          <Popover.Trigger asChild>
+            <BotonHerramienta etiqueta="Guía de uso" activo={guia}>
+              <Icono nombre="ayuda" />
+            </BotonHerramienta>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              side="top"
+              align="end"
+              sideOffset={12}
+              collisionPadding={12}
+              aria-label="Guía de uso del diagramador"
+              className="flotante z-40 max-h-[min(640px,calc(100vh-120px))] w-[400px] overflow-y-auto rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
+            >
+              <Guia
+                onRecorrido={() => {
+                  setGuia(false);
+                  window.dispatchEvent(new CustomEvent(EVENTO_RECORRIDO));
+                }}
+              />
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
     </div>
   );
 }
 
 const PASOS: [string, string][] = [
-  ["Agregar", "Haz clic en un elemento de la paleta o arrástralo al lienzo. Con doble clic en un espacio vacío eliges qué crear ahí."],
+  ["Agregar", "En la barra inferior, un clic en una figura la agrega; su flecha muestra las variantes. También puedes arrastrarlas al lienzo, o hacer doble clic en un espacio vacío para elegir qué crear ahí."],
   ["Encadenar", "Con un elemento seleccionado, lo que agregues se conecta a él. Selecciona una entidad y presiona A varias veces para sumarle atributos."],
   ["Flechas", "Pasa el cursor sobre una entidad o relación. Un clic en una de sus flechas crea la figura siguiente en esa dirección; si te detienes en ella, eliges qué crear."],
   ["Conectar", "Arrastra desde una flecha o una cruz del borde hasta otra figura. La línea llega a la cruz donde la sueltes o, si la sueltas sobre la figura, a la más cercana. En un espacio vacío, eliges qué crear conectado."],
@@ -184,7 +163,7 @@ const PASOS: [string, string][] = [
   ["Renombrar", "Doble clic sobre el elemento, o Enter con el elemento seleccionado."],
   ["Cardinalidad", "Selecciona la relación o una de sus líneas y elige participación (parcial o total) y cardinalidad (1 o N) en el panel de propiedades."],
   ["Moverse", "Arrastra el fondo para desplazarte y usa la rueda para acercar o alejar. Mayús + arrastrar selecciona varios elementos."],
-  ["Revisar", "La barra inferior cuenta las observaciones de notación, como una entidad sin clave o un nombre repetido. No impiden guardar."],
+  ["Revisar", "Abajo a la izquierda se cuentan las observaciones de notación, como una entidad sin clave o un nombre repetido. No impiden guardar."],
 ];
 
 const ATAJOS: [string, string][] = [
@@ -235,8 +214,8 @@ function plural(n: number, uno: string, varios: string) {
   return `${n} ${n === 1 ? uno : varios}`;
 }
 
-/** Barra inferior: observaciones de notación, cuántos elementos hay y una pista según lo que se esté haciendo. */
-export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly Observacion[]; onIrA: (ids: string[]) => void }) {
+/** Abajo a la izquierda del lienzo: observaciones de notación y cuántos elementos hay. */
+export function EstadoNotacion({ observaciones, onIrA }: { observaciones: readonly Observacion[]; onIrA: (ids: string[]) => void }) {
   const cuenta = useDiagrama(
     useShallow((s) => ({
       entidades: s.nodos.filter((n) => n.type === "entidad").length,
@@ -244,22 +223,13 @@ export function BarraEstado({ observaciones, onIrA }: { observaciones: readonly 
       atributos: s.nodos.filter((n) => n.type === "atributo").length,
     })),
   );
-  const conectando = useDiagrama((s) => s.conectandoDesde !== null);
-  const haySeleccion = useDiagrama((s) => s.nodos.some((n) => n.selected));
-
-  const pista = conectando
-    ? "Suelta sobre una cruz o un elemento resaltado para conectarlo, o en un espacio vacío para crear uno nuevo."
-    : haySeleccion
-      ? "Doble clic o Enter para renombrar · Supr para eliminar · lo que agregues se conecta a la selección"
-      : "Pasa el cursor por una figura y arrastra desde sus flechas o cruces para conectarla";
 
   return (
-    <div data-recorrido="estado" className="relative flex h-9 shrink-0 items-center gap-4 border-t border-linea bg-fondo/60 px-4 text-[12px]">
+    <div data-recorrido="estado" className="nodrag nopan absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2.5 text-[12.5px]">
       <Observaciones observaciones={observaciones} onIrA={onIrA} />
-      <span className="tabular-nums text-tinta-2">
+      <span className="rounded-md bg-lienzo/85 px-1 tabular-nums text-tinta-2">
         {plural(cuenta.entidades, "entidad", "entidades")} · {plural(cuenta.relaciones, "relación", "relaciones")} · {plural(cuenta.atributos, "atributo", "atributos")}
       </span>
-      <span className="min-w-0 flex-1 truncate text-right text-tinta-3">{pista}</span>
     </div>
   );
 }
@@ -275,8 +245,9 @@ const TEXTO_GUARDADO: Record<EstadoGuardado, string> = {
  * HU-09. El guardado es automático; el indicador permite forzarlo o reintentar.
  * El ícono cambia con una transición: nube (pendiente), giro (guardando),
  * check que aparece con un pequeño resorte (guardado) o aviso (error).
+ * Cada vista lo muestra en su cabecera, junto al título.
  */
-function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
+export function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
   const color = estado === "error" ? "text-error hover:bg-error-suave" : estado === "guardado" ? "text-tinta-3" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta";
   const icono: NombreIcono = estado === "error" ? "aviso" : estado === "guardado" ? "check" : estado === "guardando" ? "girando" : "nube";
   return (
@@ -286,7 +257,7 @@ function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
         onClick={onGuardar}
         disabled={estado === "guardado" || estado === "guardando"}
         aria-live="polite"
-        className={`mr-1 inline-flex h-8 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md px-2 text-[12px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
+        className={`relative -ml-1.5 inline-flex h-7 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[12.5px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <m.span
@@ -322,9 +293,11 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
     if (!hay) setAbierto(false);
   }, [hay]);
 
+  const pastilla = "inline-flex h-8 items-center gap-1.5 rounded-full border bg-superficie px-3 font-medium shadow-hoja";
+
   if (!hay) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-ok">
+      <span className={`${pastilla} border-linea text-ok`}>
         <Icono nombre="check" className="h-3.5 w-3.5" />
         Sin observaciones
       </span>
@@ -334,7 +307,7 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
   return (
     <Popover.Root open={abierto} onOpenChange={setAbierto}>
       <Popover.Trigger asChild>
-        <button type="button" className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-md px-2 font-medium text-aviso transition hover:bg-aviso-suave">
+        <button type="button" className={`${pastilla} border-aviso/30 text-aviso transition-colors hover:bg-aviso-suave data-[state=open]:bg-aviso-suave`}>
           <Icono nombre="aviso" className="h-3.5 w-3.5" />
           {plural(observaciones.length, "observación", "observaciones")}
         </button>

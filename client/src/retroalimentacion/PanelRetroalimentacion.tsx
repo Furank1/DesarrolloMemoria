@@ -1,10 +1,11 @@
 import { PROVEEDORES, ProveedorIA, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, CornerDownLeft, Info, KeyRound, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Info, KeyRound, Loader2, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
+import { InteriorVentana } from "../componentes/Editor";
 import { Hueso } from "../componentes/Esqueletos";
-import { Boton, clasesBoton } from "../componentes/Formulario";
+import { clasesBoton } from "../componentes/Formulario";
 import { Pista } from "../componentes/Pista";
 import type { ControlDiagramador } from "../diagramador/Diagramador";
 import { ENTRADA, transicion } from "../movimiento";
@@ -42,10 +43,13 @@ const nombreProveedor = (p: string) => {
 };
 
 /**
- * HU-19 a HU-22. Pestaña de retroalimentación de la vista de resolución:
- * pedirla, esperarla, leerla junto al diagrama y recorrer las anteriores.
+ * HU-19 a HU-22. Interior de la ventana de retroalimentación de la vista de
+ * resolución, que se despliega sobre el lienzo desde su botón: pedirla, esperarla, leerla junto al diagrama
+ * y recorrer las anteriores.
  */
 export function PanelRetroalimentacion({
+  id,
+  onCerrar,
   acceso,
   historial,
   errorHistorial,
@@ -58,6 +62,8 @@ export function PanelRetroalimentacion({
   notacion,
   control,
 }: {
+  id?: string;
+  onCerrar: () => void;
   acceso: AccesoIA | null;
   historial: Retroalimentacion[] | null;
   errorHistorial: string | null;
@@ -75,98 +81,111 @@ export function PanelRetroalimentacion({
   const total = historial?.length ?? 0;
   // Al llegar una nueva, se muestra la más reciente.
   useEffect(() => setIndice(null), [total]);
-  // Al dejar la pestaña, no quedan marcas en el lienzo.
+  // Al cerrar la ventana, no quedan marcas en el lienzo.
   useEffect(() => () => control.current?.marcar(null), [control]);
 
+  const ventana = (contenido: React.ReactNode, extras?: { extra?: React.ReactNode; pie?: React.ReactNode }) => (
+    <InteriorVentana id={id} titulo="Retroalimentación" etiquetaCerrar="Cerrar la retroalimentación" onCerrar={onCerrar} extra={extras?.extra} pie={extras?.pie}>
+      {contenido}
+    </InteriorVentana>
+  );
+
   if (!acceso) {
-    return (
+    return ventana(
       <div className="space-y-3 p-4" role="status" aria-label="Cargando">
         <Hueso className="h-9 rounded-md" />
         <Hueso className="h-24 rounded-md" />
-      </div>
+      </div>,
     );
   }
 
   if (acceso.estado !== "listo") {
-    return <SinAcceso ilegible={acceso.estado === "ilegible"} />;
+    return ventana(<SinAcceso ilegible={acceso.estado === "ilegible"} />);
   }
 
   const actual = historial && total ? historial[indice ?? total - 1]! : null;
   const generando = peticion.fase === "generando";
   const cambio = actual && actual.huella !== huellaActual;
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-linea px-4 pb-3.5 pt-3">
-        <Boton className="w-full" onClick={onPedir} disabled={generando || diagramaVacio || notacion.length > 0}>
-          <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          {total ? "Pedir otra retroalimentación" : "Pedir retroalimentación"}
-          <kbd className="ml-1 inline-flex items-center gap-0.5 rounded bg-marfil/15 px-1 font-mono text-[10.5px] leading-4 text-marfil/80">
-            Ctrl <CornerDownLeft aria-hidden="true" className="h-2.5 w-2.5" strokeWidth={2.5} />
-          </kbd>
-        </Boton>
-        <p className="mt-2 flex items-center justify-between gap-2 text-[11.5px] text-tinta-3">
-          <span className="min-w-0 truncate">
-            {acceso.proveedor ? PROVEEDORES[acceso.proveedor].nombre : ""} · <span className="font-mono">{acceso.modelo}</span>
+  const pie = (
+    <div className="flex flex-col gap-2 px-3.5 pb-3.5 pt-3">
+      <Pista texto="Pedir retroalimentación sobre tu diagrama" atajo="Ctrl+Enter">
+        <button
+          type="button"
+          onClick={onPedir}
+          disabled={generando || diagramaVacio || notacion.length > 0}
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-acento px-3.5 text-[14px] font-medium text-sobre-intenso transition-colors hover:bg-acento-hover disabled:cursor-default disabled:bg-acento/45"
+        >
+          {generando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
+          Revisar
+        </button>
+      </Pista>
+      <p className="flex items-center justify-between gap-2 text-[11.5px] text-tinta-3">
+        <span className="min-w-0 truncate">
+          {acceso.proveedor ? PROVEEDORES[acceso.proveedor].nombre : ""} · <span className="font-mono">{acceso.modelo}</span>
+        </span>
+        <Pista texto="Las pistas las escribe un modelo de lenguaje y pueden contener imprecisiones. Contrástalas siempre con el minimundo.">
+          <span tabIndex={0} className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-full bg-superficie-2 px-2 py-[2px] font-medium text-tinta-2 outline-none focus-visible:ring-2 focus-visible:ring-acento-suave">
+            <Info aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+            Apoyo automatizado
           </span>
-          <Pista texto="Las pistas las escribe un modelo de lenguaje y pueden contener imprecisiones. Contrástalas siempre con el minimundo.">
-            <span tabIndex={0} className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-full bg-superficie-2 px-2 py-[2px] font-medium text-tinta-2 outline-none focus-visible:ring-2 focus-visible:ring-acento-suave">
-              <Info aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
-              Apoyo automatizado
-            </span>
-          </Pista>
-        </p>
-        {diagramaVacio ? (
-          <p className="mt-2 text-[12px] text-tinta-3">Agrega al menos una entidad para poder pedirla.</p>
-        ) : notacion.length ? (
-          <NotacionPendiente observaciones={notacion} control={control} />
-        ) : null}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <AnimatePresence mode="wait" initial={false}>
-          {peticion.fase === "generando" ? (
-            <m.div key="generando" {...ENTRADA} transition={transicion("normal")}>
-              <Generando desde={peticion.desde} onCancelar={onCancelar} />
-            </m.div>
-          ) : (
-            <m.div key={`r-${actual?.id ?? "nada"}`} {...ENTRADA} transition={transicion("normal")} className="px-4 py-4">
-              {peticion.fase === "error" ? <ErrorPeticion mensaje={peticion.mensaje} codigo={peticion.codigo} onReintentar={onPedir} /> : null}
-              {errorHistorial ? <p className="mb-3 text-[12.5px] text-error">{errorHistorial}</p> : null}
-              {!historial && !errorHistorial ? (
-                <div className="space-y-2" role="status" aria-label="Cargando el historial">
-                  <Hueso className="h-4 w-3/4 rounded" />
-                  <Hueso className="h-16 rounded-md" />
-                </div>
-              ) : actual ? (
-                <>
-                  <Navegacion total={total} posicion={(indice ?? total - 1) + 1} fecha={actual.creadoEn} onIr={(n) => setIndice(n - 1)} />
-                  {cambio ? (
-                    <p className="mb-3 flex items-start gap-2 rounded-md bg-superficie-2 px-3 py-2 text-[12.5px] leading-snug text-tinta-2">
-                      <RotateCw aria-hidden="true" className="mt-[1px] h-3.5 w-3.5 shrink-0 text-tinta-3" strokeWidth={2} />
-                      Tu diagrama cambió desde esta retroalimentación. Pide otra para revisar la versión actual.
-                    </p>
-                  ) : null}
-                  <p className="mb-4 font-serif text-[15px] leading-relaxed text-tinta">{actual.resumen}</p>
-                  {actual.observaciones.length ? (
-                    <ul aria-label="Observaciones" className="space-y-2.5">
-                      {actual.observaciones.map((o, i) => (
-                        <TarjetaObservacion key={`${actual.id}-${i}`} observacion={o} indice={i} idsActuales={idsActuales} control={control} />
-                      ))}
-                    </ul>
-                  ) : null}
-                  <p className="mt-4 text-[11.5px] text-tinta-3">
-                    Generada con {nombreProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>
-                  </p>
-                </>
-              ) : peticion.fase !== "error" ? (
-                <Invitacion />
-              ) : null}
-            </m.div>
-          )}
-        </AnimatePresence>
-      </div>
+        </Pista>
+      </p>
     </div>
+  );
+
+  return ventana(
+    <>
+      {diagramaVacio ? (
+        <p className="mx-4 mt-3.5 text-[12.5px] text-tinta-3">Agrega al menos una entidad para poder pedirla.</p>
+      ) : notacion.length ? (
+        <div className="px-4 pt-3.5">
+          <NotacionPendiente observaciones={notacion} control={control} />
+        </div>
+      ) : null}
+      <AnimatePresence mode="wait" initial={false}>
+        {peticion.fase === "generando" ? (
+          <m.div key="generando" {...ENTRADA} transition={transicion("normal")}>
+            <Generando desde={peticion.desde} onCancelar={onCancelar} />
+          </m.div>
+        ) : (
+          <m.div key={`r-${actual?.id ?? "nada"}`} {...ENTRADA} transition={transicion("normal")} className="px-4 py-4">
+            {peticion.fase === "error" ? <ErrorPeticion mensaje={peticion.mensaje} codigo={peticion.codigo} onReintentar={onPedir} /> : null}
+            {errorHistorial ? <p className="mb-3 text-[12.5px] text-error">{errorHistorial}</p> : null}
+            {!historial && !errorHistorial ? (
+              <div className="space-y-2" role="status" aria-label="Cargando el historial">
+                <Hueso className="h-4 w-3/4 rounded" />
+                <Hueso className="h-16 rounded-md" />
+              </div>
+            ) : actual ? (
+              <>
+                <Navegacion total={total} posicion={(indice ?? total - 1) + 1} fecha={actual.creadoEn} onIr={(n) => setIndice(n - 1)} />
+                {cambio ? (
+                  <p className="mb-3 flex items-start gap-2 rounded-md bg-superficie-2 px-3 py-2 text-[12.5px] leading-snug text-tinta-2">
+                    <RotateCw aria-hidden="true" className="mt-[1px] h-3.5 w-3.5 shrink-0 text-tinta-3" strokeWidth={2} />
+                    Tu diagrama cambió desde esta retroalimentación. Pide otra para revisar la versión actual.
+                  </p>
+                ) : null}
+                <p className="mb-4 font-serif text-[15px] leading-relaxed text-tinta">{actual.resumen}</p>
+                {actual.observaciones.length ? (
+                  <ul aria-label="Observaciones" className="space-y-2.5">
+                    {actual.observaciones.map((o, i) => (
+                      <TarjetaObservacion key={`${actual.id}-${i}`} observacion={o} indice={i} idsActuales={idsActuales} control={control} />
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="mt-4 text-[11.5px] text-tinta-3">
+                  Generada con {nombreProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>
+                </p>
+              </>
+            ) : peticion.fase !== "error" ? (
+              <Invitacion />
+            ) : null}
+          </m.div>
+        )}
+      </AnimatePresence>
+    </>,
+    { pie },
   );
 }
 
@@ -215,7 +234,7 @@ function ErrorPeticion({ mensaje, codigo, onReintentar }: { mensaje: string; cod
   );
 }
 
-/** Cuántas observaciones se listan en el panel; el resto queda en la barra inferior del diagramador. */
+/** Cuántas observaciones se listan en la ventana; el resto queda en el indicador de notación del diagramador. */
 const MAX_NOTACION = 5;
 
 /**
@@ -227,7 +246,7 @@ function NotacionPendiente({ observaciones, control }: { observaciones: readonly
   const resto = observaciones.length - MAX_NOTACION;
   const marcar = (ids: string[] | null) => control.current?.marcar(ids, "aviso");
   return (
-    <div role="status" className="aparecer mt-3 rounded-md bg-aviso-suave px-3 pb-2 pt-2.5">
+    <div role="status" className="aparecer rounded-md bg-aviso-suave px-3 pb-2 pt-2.5">
       <p className="flex items-start gap-2 text-[12.5px] font-medium leading-snug text-aviso">
         <TriangleAlert aria-hidden="true" className="mt-[1px] h-3.5 w-3.5 shrink-0" strokeWidth={2} />
         Corrige {observaciones.length === 1 ? "la observación" : `las ${observaciones.length} observaciones`} de notación para pedirla
@@ -250,7 +269,7 @@ function NotacionPendiente({ observaciones, control }: { observaciones: readonly
           </li>
         ))}
       </ul>
-      {resto > 0 ? <p className="pb-0.5 pl-[22px] pt-1 text-[12px] text-tinta-3">{resto === 1 ? "Hay otra" : `Hay ${resto} más`} en la barra inferior del diagramador.</p> : null}
+      {resto > 0 ? <p className="pb-0.5 pl-[22px] pt-1 text-[12px] text-tinta-3">{resto === 1 ? "Hay otra" : `Hay ${resto} más`} en el indicador de notación, abajo a la izquierda.</p> : null}
     </div>
   );
 }

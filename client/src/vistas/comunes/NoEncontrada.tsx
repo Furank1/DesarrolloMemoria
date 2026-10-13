@@ -19,7 +19,7 @@ export function NoEncontrada() {
           </Link>
         }
       >
-        Puede que el enlace esté incompleto o que el elemento se haya eliminado. También puedes buscar lo que necesitas con Ctrl+K.
+        Puede que el enlace esté incompleto o que el elemento se haya eliminado.
       </EstadoIlustrado>
     </Pagina>
   );
