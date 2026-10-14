@@ -9,7 +9,7 @@
     "start": "node --import tsx src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "db:migrar": "tsx src/db/migrar.ts"
+    "db:migrar": "tsx src/db/comandoMigrar.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.1",

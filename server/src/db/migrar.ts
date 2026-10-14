@@ -36,10 +36,3 @@ export function aplicarMigraciones(db: Database.Database): string[] {
   return aplicadas;
 }
 
-// Uso directo: `npm run db:migrar`
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { db } = await import("./conexion.js");
-  const conexion = db();
-  const hechas = conexion.prepare("SELECT nombre FROM migracion ORDER BY nombre").all() as { nombre: string }[];
-  console.log(`Migraciones aplicadas: ${hechas.map((m) => m.nombre).join(", ") || "ninguna"}`);
-}
