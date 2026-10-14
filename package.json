@@ -16,12 +16,18 @@
     "start": "node scripts/iniciar-produccion.mjs",
     "test": "npm run test -w server && npm run test -w client",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "lint": "eslint .",
     "db:migrar": "npm run db:migrar -w server",
     "test:visual": "npm run test:visual -w client"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.13.0",
     "npm-run-all": "^4.1.5",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.71.2"
   },
   "engines": {
     "node": ">=20"

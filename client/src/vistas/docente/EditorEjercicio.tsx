@@ -85,13 +85,14 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
     [ejercicio.id],
   );
   const guardado = useGuardado<Borrador>(actual.current, guardar);
+  const { alCambiar } = guardado;
 
   const cambiar = useCallback(
     (parcial: Partial<Borrador>) => {
       actual.current = { ...actual.current, ...parcial };
-      guardado.alCambiar(actual.current);
+      alCambiar(actual.current);
     },
-    [guardado.alCambiar],
+    [alCambiar],
   );
   const alCambiarReferencia = useCallback(
     (d: Diagrama) => {

@@ -64,7 +64,6 @@ export function Asistente({
     return () => {
       vigente = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modo, acceso?.proveedor]);
 
   async function pedirModelos(p: ProveedorIA, claveNueva: string | undefined): Promise<ModeloIA[] | null> {

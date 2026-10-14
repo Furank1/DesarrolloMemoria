@@ -13,7 +13,6 @@ function respuesta(estado: number, cuerpo?: unknown) {
 
 const docente = { id: 1, nombre: "Renzo Angles", correo: "r@u.cl", rol: "docente", estado: "activa" };
 const vacio = { version: 1, nodos: [], aristas: [] };
-const conEntidad = { version: 1, nodos: [{ id: "ent-1", tipo: "entidad", nombre: "Socio", x: 0, y: 0, debil: false }], aristas: [] };
 
 const resumenes = [
   { id: 1, titulo: "Biblioteca", dificultad: "basico", estado: "publicado", grupos: 1, soluciones: 4, actualizadoEn: "2026-09-28 12:00:00" },
@@ -110,7 +109,7 @@ describe("HU-11 editor de ejercicio (cliente)", () => {
     await waitFor(() => expect(peticiones.some((p) => p.metodo === "PUT")).toBe(true), { timeout: 3000 });
     const put = peticiones.filter((p) => p.metodo === "PUT").at(-1)!;
     expect(put.cuerpo).toMatchObject({ minimundo: "La clínica atiende mascotas.", dificultad: "intermedio" });
-    expect((put.cuerpo as { referencia: typeof conEntidad }).referencia.nodos).toHaveLength(1);
+    expect((put.cuerpo as { referencia: { nodos: unknown[] } }).referencia.nodos).toHaveLength(1);
   }, 15_000); // Monta el diagramador completo: con toda la suite en paralelo puede pasar de los 5 s por defecto.
 });
 

@@ -10,12 +10,13 @@ Todos se ejecutan **en la raíz** (workspaces de npm). Dentro de `client/` o `se
 npm run dev          # servidor (3000) y cliente (5173)
 npm test             # Vitest de servidor y cliente
 npm run typecheck    # shared, server y client
+npm run lint         # ESLint en los tres paquetes
 npm run test:visual  # regresión visual con Playwright (levanta su propia instancia)
 ```
 
 - Una prueba suelta: `npm test -w server -- grupos` o `npm test -w client -- diagramador/estado`.
 - `node scripts/dev-verificacion.mjs`: instancia aparte (cliente 5175, API 3002) con base en memoria y docente de prueba; `node scripts/sembrar-verificacion.mjs` le carga datos de ejemplo. Úsala para revisar vistas sin tocar `server/data/` ni `server/.env`.
-- Antes de dar algo por terminado: `npm run typecheck` y `npm test`. Si cambió la interfaz, también `npm run test:visual`.
+- Antes de dar algo por terminado: `npm run typecheck`, `npm run lint` y `npm test`. Si cambió la interfaz, también `npm run test:visual`.
 
 ## Estructura
 

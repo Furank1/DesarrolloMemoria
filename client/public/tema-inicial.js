@@ -7,6 +7,8 @@
     var guardada = localStorage.getItem("der.tema");
     if (guardada === "oscuro") tema = guardada;
     else if (guardada === "sistema" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) tema = "oscuro";
-  } catch (e) {}
+  } catch {
+    // Sin almacenamiento: se queda el tema claro.
+  }
   document.documentElement.dataset.tema = tema;
 })();

@@ -5,6 +5,8 @@ import { leerSesion } from "./jwt.js";
 import { buscarPorId } from "./servicio.js";
 
 declare global {
+  // Es la forma que define @types/express para extender Request.
+  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       usuario?: UsuarioPublico;

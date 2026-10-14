@@ -33,6 +33,7 @@ El servidor queda en `http://localhost:3000` y el cliente en `http://localhost:5
 | `npm run dev` | Levanta servidor y cliente a la vez |
 | `npm test` | Ejecuta las pruebas de servidor y cliente con Vitest |
 | `npm run typecheck` | Comprueba tipos en los tres paquetes |
+| `npm run lint` | Revisión estática con ESLint (variables sin uso, dependencias de hooks) |
 | `npm run db:migrar` | Aplica las migraciones pendientes sin levantar el servidor |
 
 ## Despliegue

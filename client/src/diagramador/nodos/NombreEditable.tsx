@@ -37,6 +37,7 @@ export function NombreEditable({ id, nombre, className = "" }: { id: string; nom
     enfocar();
     return () => cancelAnimationFrame(marco);
     // Depende solo de `editando`: el nombre cambia mientras se escribe y no debe reiniciar el campo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 
   if (!editando) {
