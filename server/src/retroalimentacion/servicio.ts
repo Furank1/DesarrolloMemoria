@@ -135,8 +135,8 @@ function guardarRetroalimentacion(
     db()
       .prepare(
         `INSERT INTO retroalimentacion (diagrama_id, instantanea_json, texto, proveedor, modelo, contenido_json, modelo_respuesta,
-           version_prompt, huella_ejercicio, duracion_ms, tokens_entrada, tokens_salida)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           version_prompt, huella_ejercicio, duracion_ms, tokens_entrada, tokens_salida, cortada, descartadas)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         diagramaId,
@@ -151,17 +151,36 @@ function guardarRetroalimentacion(
         duracionMs,
         respuesta.tokensEntrada,
         respuesta.tokensSalida,
+        respuesta.cortada ? 1 : 0,
+        interpretada.descartadas,
       ).lastInsertRowid,
   );
   return aRetroalimentacion(db().prepare(`SELECT ${COLUMNAS_RETRO} FROM retroalimentacion WHERE id = ?`).get(id) as FilaRetro);
 }
 
 /** HU-22. Deja constancia de un intento fallido, solo con el motivo: nunca con el contenido. */
-function registrarIntento(diagramaId: number, origen: Origen, error: unknown): void {
+function registrarIntento(diagramaId: number, origen: Origen, error: unknown, duracionMs: number): void {
   const codigo = error instanceof ErrorIA ? error.codigoIA : "error";
   db()
-    .prepare("INSERT INTO retroalimentacion_intento (diagrama_id, proveedor, modelo, codigo) VALUES (?, ?, ?, ?)")
-    .run(diagramaId, origen.proveedor, origen.modelo, codigo);
+    .prepare("INSERT INTO retroalimentacion_intento (diagrama_id, proveedor, modelo, codigo, version_prompt, duracion_ms) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(diagramaId, origen.proveedor, origen.modelo, codigo, VERSION_PROMPT, duracionMs);
+}
+
+/**
+ * Interpreta la respuesta. Si no se puede leer y además venía cortada por el
+ * límite de tokens, el motivo real es el corte, no el formato.
+ */
+function interpretar(respuesta: RespuestaIA, revision: Revision, aReal: Record<string, string>): Interpretacion {
+  try {
+    return interpretarRespuesta(respuesta.texto, {
+      aReal,
+      solucion: revision.solucion,
+      prohibidas: palabrasSoloDeReferencia(revision.referencia, revision.enunciado.minimundo, revision.solucion),
+    });
+  } catch (error) {
+    if (respuesta.cortada && error instanceof ErrorIA && error.codigoIA === "respuesta-invalida") throw new ErrorIA("respuesta-cortada");
+    throw error;
+  }
 }
 
 /**
@@ -177,14 +196,10 @@ export async function generarRetroalimentacion(usuarioId: number, diagramaId: nu
   const inicio = performance.now();
   try {
     const respuesta = await conProveedor(proveedor, () => adaptadores[proveedor].generar(clave, modelo, solicitud, { senal }));
-    const interpretada = interpretarRespuesta(respuesta.texto, {
-      aReal: descripcion.aReal,
-      solucion: revision.solucion,
-      prohibidas: palabrasSoloDeReferencia(revision.referencia, revision.enunciado.minimundo, revision.solucion),
-    });
+    const interpretada = interpretar(respuesta, revision, descripcion.aReal);
     return guardarRetroalimentacion(diagramaId, revision, { proveedor, modelo }, respuesta, interpretada, Math.round(performance.now() - inicio));
   } catch (error) {
-    registrarIntento(diagramaId, { proveedor, modelo }, error);
+    registrarIntento(diagramaId, { proveedor, modelo }, error, Math.round(performance.now() - inicio));
     throw error;
   }
 }

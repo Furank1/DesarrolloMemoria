@@ -27,6 +27,7 @@ function accionesDe(codigo?: string): { acceso?: string; reintentar?: boolean } 
     case "rechazo-del-modelo":
       return { acceso: "Elegir otro modelo" };
     case "respuesta-invalida":
+    case "respuesta-cortada":
       return { acceso: "Elegir otro modelo", reintentar: true };
     case "tiempo-agotado":
     case "proveedor-no-disponible":

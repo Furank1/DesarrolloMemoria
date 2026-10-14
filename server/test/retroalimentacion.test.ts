@@ -9,6 +9,7 @@ import { manejadorErrores } from "../src/errores.js";
 import type { RespuestaIA, SolicitudIA } from "../src/ia/adaptadores/tipos.js";
 import { ErrorIA } from "../src/ia/errores.js";
 import { adaptadores } from "../src/ia/proveedores.js";
+import { VERSION_PROMPT } from "../src/retroalimentacion/prompt.js";
 import { crearRutasRetroalimentacion } from "../src/retroalimentacion/rutas.js";
 
 const camila = { nombre: "Camila Rojas", correo: "camila@prueba.cl", contrasena: "Segura123" };
@@ -133,6 +134,7 @@ describe("HU-19 pedir retroalimentación", () => {
     expect(retro.observaciones[1].elementos).toEqual([{ id: "alumno", nombre: "Alumno", tipo: "entidad" }]);
     expect(retro.observaciones[2].elementos).toEqual([{ id: "p1", nombre: "Alumno – Pide", tipo: "participacion" }]);
     expect(retro.huella).toContain("«Alumno»");
+    expect(db().prepare("SELECT cortada, descartadas, version_prompt FROM retroalimentacion").get()).toEqual({ cortada: 0, descartadas: 0, version_prompt: VERSION_PROMPT });
 
     const [clave, modelo] = generar.mock.calls[0]!;
     expect(clave).toBe(CLAVE);
@@ -260,6 +262,16 @@ describe("HU-22 cuando la retroalimentación no está disponible", () => {
     const r = await pedir(tokenCamila);
     expect(r.status).toBe(502);
     expect(r.body.codigo).toBe("respuesta-invalida");
+  });
+
+  it("una respuesta cortada por el límite de tokens se informa como corte y deja la versión del prompt", async () => {
+    generar.mockResolvedValueOnce(respuestaModelo('{"resumen": "Vas bien, pero', { cortada: true }));
+    const r = await pedir(tokenCamila);
+    expect(r.status).toBe(502);
+    expect(r.body.codigo).toBe("respuesta-cortada");
+    const intento = db().prepare("SELECT codigo, version_prompt, duracion_ms FROM retroalimentacion_intento").get() as Record<string, unknown>;
+    expect(intento).toMatchObject({ codigo: "respuesta-cortada", version_prompt: VERSION_PROMPT });
+    expect(intento.duracion_ms).toEqual(expect.any(Number));
   });
 
   it("atiende una solicitud a la vez por estudiante", async () => {

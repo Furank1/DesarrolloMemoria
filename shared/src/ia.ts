@@ -150,6 +150,7 @@ export const CodigoErrorIA = z.enum([
   "proveedor-no-disponible",
   "tiempo-agotado",
   "respuesta-invalida",
+  "respuesta-cortada",
   "rechazo-del-modelo",
   "en-curso",
   "cancelada",
