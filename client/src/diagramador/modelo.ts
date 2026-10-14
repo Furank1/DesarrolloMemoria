@@ -1,4 +1,4 @@
-import type { Ancla, Cardinalidad, Diagrama, AristaNueva, Participacion, TipoClave, TipoNodo } from "@der/shared";
+import type { Ancla, AristaNueva, Cardinalidad, Diagrama, NodoAtributo, NodoEntidad, NodoRelacion, Participacion, TipoNodo } from "@der/shared";
 import type { Edge, Node } from "@xyflow/react";
 import { SEPARACION_PARALELAS, type Punto } from "./geometria";
 
@@ -9,9 +9,16 @@ import { SEPARACION_PARALELAS, type Punto } from "./geometria";
 
 /** Tamaño elegido a mano con los puntos de la selección; sin él, la figura se ajusta a su nombre. */
 export type DatosTamano = { ancho?: number; alto?: number };
-export type DatosEntidad = { nombre: string; debil: boolean } & DatosTamano;
-export type DatosRelacion = { nombre: string; identificadora: boolean } & DatosTamano;
-export type DatosAtributo = { nombre: string; clave: TipoClave; multivaluado: boolean; derivado: boolean; compuesto: boolean } & DatosTamano;
+/**
+ * Los datos de cada figura son los del documento menos lo que React Flow
+ * guarda aparte (id, tipo y posición). Derivarlos del esquema compartido hace
+ * que un rasgo nuevo aparezca aquí solo, y que el compilador avise si
+ * aDocumento o desdeDocumento no lo copian.
+ */
+type SinLoDeReactFlow<T> = Omit<T, "id" | "tipo" | "x" | "y">;
+export type DatosEntidad = SinLoDeReactFlow<NodoEntidad>;
+export type DatosRelacion = SinLoDeReactFlow<NodoRelacion>;
+export type DatosAtributo = SinLoDeReactFlow<NodoAtributo>;
 
 export type NodoEntidadRF = Node<DatosEntidad, "entidad">;
 export type NodoRelacionRF = Node<DatosRelacion, "relacion">;
@@ -49,7 +56,6 @@ interface DefinicionVariante {
   etiqueta: string;
   /** Qué representa, en una frase; se muestra en las pistas de la paleta y del menú rápido. */
   descripcion: string;
-  atajo?: string;
   nombreBase: string;
   datos: Omit<DatosEntidad, "nombre"> | Omit<DatosRelacion, "nombre"> | Omit<DatosAtributo, "nombre">;
 }
@@ -67,7 +73,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "entidad",
     etiqueta: "Entidad fuerte",
     descripcion: "Un objeto del minimundo con existencia propia, identificado por un atributo clave.",
-    atajo: "E",
     nombreBase: "Entidad",
     datos: { debil: false },
   },
@@ -75,7 +80,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "entidad",
     etiqueta: "Entidad débil",
     descripcion: "Depende de otra entidad para identificarse; se une a ella con una relación identificadora.",
-    atajo: "Mayús+E",
     nombreBase: "Entidad",
     datos: { debil: true },
   },
@@ -83,7 +87,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "relacion",
     etiqueta: "Relación",
     descripcion: "Asocia dos o más entidades, como un socio que pide un libro.",
-    atajo: "R",
     nombreBase: "Relación",
     datos: { identificadora: false },
   },
@@ -91,7 +94,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "relacion",
     etiqueta: "Relación identificadora",
     descripcion: "Une una entidad débil con la entidad de la que depende.",
-    atajo: "Mayús+R",
     nombreBase: "Relación",
     datos: { identificadora: true },
   },
@@ -99,7 +101,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "atributo",
     etiqueta: "Atributo simple",
     descripcion: "Una propiedad de una entidad o de una relación.",
-    atajo: "A",
     nombreBase: "atributo",
     datos: atributo({}),
   },
@@ -107,7 +108,6 @@ export const VARIANTES: Record<Variante, DefinicionVariante> = {
     tipo: "atributo",
     etiqueta: "Atributo clave",
     descripcion: "Identifica de forma única a cada instancia de la entidad. Se subraya.",
-    atajo: "K",
     nombreBase: "id",
     datos: atributo({ clave: "clave" }),
   },

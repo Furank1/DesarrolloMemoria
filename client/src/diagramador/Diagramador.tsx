@@ -1,4 +1,4 @@
-import { ETIQUETA_TIPO_NODO, validarConexion, validarDiagrama, type Ancla, type Diagrama, type Observacion } from "@der/shared";
+import { ETIQUETA_TIPO_NODO, validarDiagrama, type Ancla, type Diagrama, type Observacion } from "@der/shared";
 import {
   Background,
   BackgroundVariant,
@@ -8,16 +8,10 @@ import {
   ReactFlowProvider,
   useReactFlow,
   ViewportPortal,
-  type Connection,
   type EdgeTypes,
-  type FinalConnectionState,
-  type IsValidConnection,
-  type NodeChange,
   type NodeTypes,
-  type OnBeforeDelete,
 } from "@xyflow/react";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ForwardedRef } from "react";
-import { avisar } from "../componentes/Avisos";
 import { Dialogo } from "../componentes/Dialogo";
 import { Boton } from "../componentes/Formulario";
 import { Proveedores } from "../componentes/Proveedores";
@@ -25,19 +19,23 @@ import { Recorrido, type PasoRecorrido } from "../componentes/Recorrido";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useTema } from "../estado/tema";
 import { AristaChen, LineaConexion } from "./AristaChen";
-import { BarraInferior, EstadoNotacion, EVENTO_RECORRIDO, type IndicadorGuardado } from "./Barras";
+import { BarraInferior, EstadoNotacion, type IndicadorGuardado } from "./Barras";
 import { ContextoObservaciones, ProveedorDiagrama, useAlmacen, useDiagrama } from "./contexto";
-import { confirmacionEliminar } from "./eliminacion";
 import type { TonoMarca } from "./estado";
-import { alinear, anclaDeHandle, anclaMasCercana, type Caja, type Punto } from "./geometria";
+import type { Punto } from "./geometria";
 import { Inspector, type PosicionPanel } from "./Inspector";
 import { MenuRapido } from "./MenuRapido";
-import { calcularOrden, suavizar } from "./ordenar";
-import { aDocumento, decorarAristas, VARIANTES, type AristaDER, type NodoDER, type Variante } from "./modelo";
+import { aDocumento, decorarAristas, type AristaDER, type NodoDER, type Variante } from "./modelo";
 import { Atributo, Entidad, Relacion } from "./nodos/Formas";
-import { TIPO_ARRASTRE } from "./Paleta";
 import { AvisoLienzo, EstadoVacio, MenuCreacion, type MenuAbierto } from "./Superposiciones";
-import { cajaDeNodo } from "./ubicacion";
+import { aGrilla } from "./ubicacion";
+import { useArrastrePaleta } from "./useArrastrePaleta";
+import { useAtajos } from "./useAtajos";
+import { useConexiones } from "./useConexiones";
+import { useEliminacion } from "./useEliminacion";
+import { useGuiasAlineacion } from "./useGuiasAlineacion";
+import { useOrdenar } from "./useOrdenar";
+import { useRecorrido } from "./useRecorrido";
 
 const tiposNodo: NodeTypes = { entidad: Entidad, relacion: Relacion, atributo: Atributo };
 const tiposArista: EdgeTypes = { chen: AristaChen };
@@ -47,6 +45,8 @@ export interface PropsDiagramador {
   inicial?: Diagrama;
   /** Se llama con el documento cada vez que el diagrama cambia; el guardado automático (HU-09) lo usa. */
   onCambio?: (diagrama: Diagrama) => void;
+  /** Se llama con las observaciones de notación (HU-08) cada vez que se recalculan, para no volver a calcularlas fuera. */
+  onObservaciones?: (observaciones: Observacion[]) => void;
   /** Estado del guardado automático, si la vista guarda (HU-09). Ctrl+S llama a su onGuardar; el indicador lo muestra la vista. */
   guardado?: IndicadorGuardado;
   /**
@@ -79,7 +79,7 @@ export interface ControlDiagramador {
  * ejercicios y editor del diagrama de referencia del docente.
  */
 export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(function Diagramador(
-  { inicial, onCambio, guardado, recorrido, pasosExtra, posicionPropiedades },
+  { inicial, onCambio, onObservaciones, guardado, recorrido, pasosExtra, posicionPropiedades },
   control,
 ) {
   // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
@@ -89,6 +89,7 @@ export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(func
         <ReactFlowProvider>
           <Marco
             onCambio={onCambio}
+            onObservaciones={onObservaciones}
             guardado={guardado}
             ajustarAlInicio={!!inicial?.nodos.length}
             recorrido={recorrido}
@@ -147,6 +148,7 @@ const ALTO_MENU = 360;
 
 interface PropsMarco {
   onCambio?: (d: Diagrama) => void;
+  onObservaciones?: (observaciones: Observacion[]) => void;
   guardado?: IndicadorGuardado;
   ajustarAlInicio: boolean;
   recorrido?: string;
@@ -155,15 +157,20 @@ interface PropsMarco {
   control: ForwardedRef<ControlDiagramador>;
 }
 
-function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, posicionPropiedades, control }: PropsMarco) {
+/**
+ * El lienzo con todo lo que flota sobre él. Cada interacción vive en su hook
+ * (recorrido, arrastre desde la paleta, conexiones, guías, orden, eliminación
+ * y atajos); aquí solo se componen.
+ */
+function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido, pasosExtra, posicionPropiedades, control }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
   const conectando = useDiagrama((s) => s.conectandoDesde !== null);
   const aplicarCambiosNodos = useDiagrama((s) => s.aplicarCambiosNodos);
   const aplicarCambiosAristas = useDiagrama((s) => s.aplicarCambiosAristas);
-  const aristasVisibles = useMemo(() => decorarAristas(aristas), [aristas]);
   const anuncio = useDiagrama((s) => s.anuncio);
+  const aristasVisibles = useMemo(() => decorarAristas(aristas), [aristas]);
   // Cada figura se anuncia por su tipo y su nombre al recorrerlas con Tab.
   const nodosAccesibles = useMemo(
     () =>
@@ -178,39 +185,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
   const lienzo = useRef<HTMLDivElement>(null);
   const minimapa = usePreferenciasLienzo((s) => s.minimapa);
   const [menu, setMenu] = useState<MenuAbierto | null>(null);
-  const [guias, setGuias] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
-  const [ordenando, setOrdenando] = useState(false);
-  const [enRecorrido, setEnRecorrido] = useState(false);
-
-  // El recorrido comienza solo la primera vez (y nunca en las pruebas automáticas); luego, a pedido.
-  useEffect(() => {
-    if (!recorrido || import.meta.env.MODE === "test") return;
-    let visto = false;
-    try {
-      visto = localStorage.getItem(recorrido) === "visto";
-    } catch {
-      visto = true;
-    }
-    if (visto) return;
-    const t = window.setTimeout(() => setEnRecorrido(true), 700);
-    return () => window.clearTimeout(t);
-  }, [recorrido]);
-  useEffect(() => {
-    const iniciar = () => setEnRecorrido(true);
-    window.addEventListener(EVENTO_RECORRIDO, iniciar);
-    return () => window.removeEventListener(EVENTO_RECORRIDO, iniciar);
-  }, []);
-  const terminarRecorrido = useCallback(() => {
-    setEnRecorrido(false);
-    if (recorrido) {
-      try {
-        localStorage.setItem(recorrido, "visto");
-      } catch {
-        // Sin almacenamiento: volverá a mostrarse la próxima vez.
-      }
-    }
-  }, [recorrido]);
-  const [confirmacion, setConfirmacion] = useState<{ mensaje: string; responder: (si: boolean) => void } | null>(null);
+  const cerrarMenu = useCallback(() => setMenu(null), []);
 
   // HU-08. Se recalcula con cada cambio; en diagramas del tamaño de un ejercicio toma una fracción de milisegundo.
   const observaciones = useMemo(() => validarDiagrama(aDocumento(nodos, aristas)), [nodos, aristas]);
@@ -219,6 +194,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
     for (const o of observaciones) for (const id of o.elementos) mapa.set(id, [...(mapa.get(id) ?? []), o]);
     return mapa;
   }, [observaciones]);
+  useEffect(() => onObservaciones?.(observaciones), [observaciones, onObservaciones]);
 
   useEffect(() => {
     if (!onCambio) return;
@@ -262,26 +238,6 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
     [almacen, centroVista, mostrar],
   );
 
-  // Arrastre desde la paleta. Si se suelta sobre un elemento compatible, queda conectado a él.
-  function alArrastrarEncima(e: React.DragEvent) {
-    if (!e.dataTransfer.types.includes(TIPO_ARRASTRE)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
-  }
-  function alSoltar(e: React.DragEvent) {
-    const variante = e.dataTransfer.getData(TIPO_ARRASTRE) as Variante;
-    if (!(variante in VARIANTES)) return;
-    e.preventDefault();
-    const s = almacen.getState();
-    const debajo = document.elementFromPoint(e.clientX, e.clientY)?.closest(".react-flow__node")?.getAttribute("data-id");
-    if (debajo) {
-      const id = s.agregar(variante, { anclaId: debajo, respaldo: rf.screenToFlowPosition({ x: e.clientX + 60, y: e.clientY + 60 }) });
-      mostrar(id);
-      return;
-    }
-    s.agregar(variante, { posicion: ajustarAGrilla(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY })) });
-  }
-
   const abrirMenu = useCallback(
     (cliente: Punto, origen: string | null, anclaOrigen?: Ancla) => {
       const r = lienzo.current?.getBoundingClientRect();
@@ -291,68 +247,12 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
           x: Math.max(8, Math.min(cliente.x - r.left, r.width - ANCHO_MENU - 8)),
           y: Math.max(8, Math.min(cliente.y - r.top, r.height - ALTO_MENU - 8)),
         },
-        flujo: ajustarAGrilla(rf.screenToFlowPosition(cliente)),
+        flujo: aGrilla(rf.screenToFlowPosition(cliente)),
         origen,
         anclaOrigen,
       });
     },
     [rf],
-  );
-
-  // Última posición del puntero sobre el lienzo: al soltar una conexión sobre el cuerpo de una figura, decide la cruz.
-  const puntero = useRef<Punto | null>(null);
-
-  /**
-   * Cruz donde se ancla una conexión en un elemento: la del punto de conexión
-   * `handle` (cruz o flecha) o, si se soltó sobre el cuerpo, la más cercana al
-   * puntero. Las líneas nunca llegan al centro de una figura.
-   */
-  const anclaDe = useCallback(
-    (nodoId: string, handle: string | null | undefined, cliente?: Punto | null) => {
-      const nodo = almacen.getState().nodos.find((n) => n.id === nodoId);
-      if (!nodo) return undefined;
-      const fija = anclaDeHandle(nodo.type, handle);
-      if (fija || !cliente) return fija;
-      return anclaMasCercana(nodo.type, cajaDeNodo(nodo), rf.screenToFlowPosition(cliente));
-    },
-    [almacen, rf],
-  );
-
-  const alConectar = useCallback(
-    (c: Connection) => {
-      const r = almacen.getState().conectar(c.source, c.target, { a: anclaDe(c.source, c.sourceHandle), b: anclaDe(c.target, c.targetHandle, puntero.current) });
-      if (!r.ok) almacen.getState().avisar(r.motivo);
-    },
-    [almacen, anclaDe],
-  );
-
-  const esConexionValida: IsValidConnection<AristaDER> = useCallback(
-    (c) => {
-      const s = almacen.getState();
-      return validarConexion(aDocumento(s.nodos, s.aristas), c.source, c.target).ok;
-    },
-    [almacen],
-  );
-
-  const alTerminarConexion = useCallback(
-    (evento: MouseEvent | TouchEvent, estado: FinalConnectionState) => {
-      const s = almacen.getState();
-      const desde = s.conectandoDesde;
-      s.terminarConexion();
-      if (!desde || estado.isValid) return;
-      const hacia = estado.toNode?.id;
-      const anclaOrigen = anclaDe(desde, estado.fromHandle?.id);
-      const p = "changedTouches" in evento ? evento.changedTouches[0] : evento;
-      const cliente = p ? { x: p.clientX, y: p.clientY } : null;
-      if (hacia && hacia !== desde) {
-        // Soltó sobre un elemento: o se conecta (si solo erró el punto exacto) o se explica por qué no.
-        const r = s.conectar(desde, hacia, { a: anclaOrigen, b: anclaDe(hacia, estado.toHandle?.id, cliente) });
-        if (!r.ok) s.avisar(r.motivo);
-        return;
-      }
-      if (!hacia && cliente) abrirMenu(cliente, desde, anclaOrigen);
-    },
-    [almacen, abrirMenu, anclaDe],
   );
 
   /**
@@ -391,112 +291,18 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
     [almacen, irA],
   );
 
-  /**
-   * Guías de alineación: al arrastrar una sola figura, se ajusta a los centros
-   * y bordes de las demás que queden cerca, y se muestran las líneas guía.
-   */
-  const alCambiarNodos = useCallback(
-    (cambios: NodeChange<NodoDER>[]) => {
-      const arrastres = cambios.filter((c) => c.type === "position" && c.dragging && c.position);
-      if (arrastres.length === 1) {
-        const c = arrastres[0] as Extract<NodeChange<NodoDER>, { type: "position" }>;
-        const nodos = almacen.getState().nodos;
-        const movido = nodos.find((n) => n.id === c.id);
-        const cajaDe = (n: NodoDER, centro = n.position): Caja => ({ x: centro.x, y: centro.y, ancho: n.measured?.width ?? 0, alto: n.measured?.height ?? 0 });
-        if (movido && c.position) {
-          const otras = nodos.filter((n) => n.id !== c.id && !n.selected && n.measured?.width).map((n) => cajaDe(n));
-          const r = alinear(cajaDe(movido, c.position), otras, 6 / rf.getZoom());
-          setGuias((g) => (g.x === r.guiaX && g.y === r.guiaY ? g : { x: r.guiaX, y: r.guiaY }));
-          aplicarCambiosNodos(cambios.map((x) => (x === c ? { ...c, position: { x: r.x, y: r.y } } : x)));
-          return;
-        }
-      }
-      if (cambios.some((c) => c.type === "position" && c.dragging === false)) setGuias({ x: null, y: null });
-      aplicarCambiosNodos(cambios);
-    },
-    [almacen, aplicarCambiosNodos, rf],
-  );
+  const { enRecorrido, terminarRecorrido } = useRecorrido(recorrido);
+  const { alArrastrarEncima, alSoltar } = useArrastrePaleta(mostrar);
+  const { alMoverPuntero, alIniciarConexion, alConectar, esConexionValida, alTerminarConexion } = useConexiones(abrirMenu);
+  const { guias, alCambiarNodos } = useGuiasAlineacion(aplicarCambiosNodos);
+  const { ordenar, ordenando } = useOrdenar();
+  const { antesDeEliminar, alEliminar, confirmacion, responderConfirmacion } = useEliminacion();
+  useAtajos(agregar, cerrarMenu, !!menu, guardado?.onGuardar);
 
-  /** Ordena el diagrama con ELK y anima cada figura hasta su lugar; se deshace en un paso. */
-  const ordenar = useCallback(async () => {
-    const s = almacen.getState();
-    if (s.nodos.length < 2 || ordenando) return;
-    setOrdenando(true);
-    try {
-      const elementos = s.nodos.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, ancho: n.measured?.width ?? 120, alto: n.measured?.height ?? 46 }));
-      const destino = await calcularOrden(elementos, s.aristas);
-      const origen = new Map(s.nodos.map((n) => [n.id, n.position]));
-      const reducido = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      // Durante el reacomodo las conexiones siguen a las figuras como flotantes; al final se anclan de nuevo.
-      almacen.getState().reubicar(origen, { registrar: true, flotantes: true });
-      await new Promise<void>((listo) => {
-        const inicio = performance.now();
-        const duracion = reducido ? 0 : 650;
-        const paso = (ahora: number) => {
-          const t = duracion ? Math.min(1, (ahora - inicio) / duracion) : 1;
-          const k = suavizar(t);
-          const intermedias = new Map<string, Punto>();
-          for (const [id, d] of destino) {
-            const o = origen.get(id) ?? d;
-            intermedias.set(id, { x: o.x + (d.x - o.x) * k, y: o.y + (d.y - o.y) * k });
-          }
-          almacen.getState().reubicar(intermedias);
-          if (t < 1) requestAnimationFrame(paso);
-          else listo();
-        };
-        requestAnimationFrame(paso);
-      });
-      // Ya en su lugar, cada conexión vuelve a una cruz: la enfrentada a la otra figura.
-      almacen.getState().anclarTodas();
-      void rf.fitView({ padding: 0.2, maxZoom: 1.1, duration: 400 });
-    } finally {
-      setOrdenando(false);
-    }
-  }, [almacen, ordenando, rf]);
-
-  /**
-   * Tras eliminar, un aviso lo confirma y ofrece deshacer. Solo deshace si la
-   * eliminación sigue siendo el último paso (si después se hizo otra cosa, el
-   * botón ya no aplica y se ignora).
-   */
-  const alEliminar = useCallback(
-    ({ nodes, edges }: { nodes: NodoDER[]; edges: AristaDER[] }) => {
-      const paso = almacen.getState().pasado.length;
-      const texto =
-        nodes.length === 1
-          ? `Se eliminó «${nodes[0]!.data.nombre}».`
-          : nodes.length > 1
-            ? `Se eliminaron ${nodes.length} elementos.`
-            : edges.length === 1
-              ? "Se eliminó una conexión."
-              : `Se eliminaron ${edges.length} conexiones.`;
-      avisar.conAccion(texto, {
-        etiqueta: "Deshacer",
-        alElegir: () => {
-          if (almacen.getState().pasado.length === paso) almacen.getState().deshacer();
-        },
-      });
-    },
-    [almacen],
-  );
-
-  /** HU-07. Pide confirmación solo cuando se pierde más de lo seleccionado. */
-  const antesDeEliminar: OnBeforeDelete<NodoDER, AristaDER> = useCallback(({ nodes, edges }) => {
-    const mensaje = confirmacionEliminar(nodes, edges);
-    if (!mensaje) return Promise.resolve(true);
-    return new Promise<boolean>((responder) => setConfirmacion({ mensaje, responder }));
-  }, []);
-
-  const responderConfirmacion = useCallback(
-    (si: boolean) => {
-      confirmacion?.responder(si);
-      setConfirmacion(null);
-    },
-    [confirmacion],
-  );
-
-  useAtajos(agregar, () => setMenu(null), !!menu, guardado?.onGuardar);
-
+  const cerrarFlotantes = useCallback(() => {
+    setMenu(null);
+    almacen.getState().cerrarFlecha();
+  }, [almacen]);
 
   return (
     <div className="relative h-full min-h-[420px] overflow-hidden bg-lienzo">
@@ -506,7 +312,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
         className="absolute inset-0"
         onDragOver={alArrastrarEncima}
         onDrop={alSoltar}
-        onPointerMove={(e) => (puntero.current = { x: e.clientX, y: e.clientY })}
+        onPointerMove={alMoverPuntero}
       >
         <ContextoObservaciones.Provider value={observacionesPorElemento}>
           <ReactFlow<NodoDER, AristaDER>
@@ -524,10 +330,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
             connectionMode={ConnectionMode.Loose}
             connectOnClick={false}
             connectionDragThreshold={4}
-            onConnectStart={(_, p) => {
-              almacen.getState().cerrarFlecha();
-              if (p.nodeId) almacen.getState().iniciarConexion(p.nodeId);
-            }}
+            onConnectStart={alIniciarConexion}
             onConnect={alConectar}
             onConnectEnd={alTerminarConexion}
             onBeforeDelete={antesDeEliminar}
@@ -537,14 +340,8 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
             onDoubleClick={(e) => {
               if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
             }}
-            onPaneClick={() => {
-              setMenu(null);
-              almacen.getState().cerrarFlecha();
-            }}
-            onMoveStart={() => {
-              setMenu(null);
-              almacen.getState().cerrarFlecha();
-            }}
+            onPaneClick={cerrarFlotantes}
+            onMoveStart={cerrarFlotantes}
             onNodeDragStart={() => almacen.getState().cerrarFlecha()}
             snapToGrid
             snapGrid={[10, 10]}
@@ -590,7 +387,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
         {menu ? (
           <MenuCreacion
             menu={menu}
-            onCerrar={() => setMenu(null)}
+            onCerrar={cerrarMenu}
             onElegir={(v) => {
               const id = almacen.getState().agregar(v, { posicion: menu.flujo, anclaId: menu.origen, anclas: { ancla: menu.anclaOrigen } });
               setMenu(null);
@@ -620,83 +417,10 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
             </>
           }
         >
-          <p>{confirmacion.mensaje}</p>
+          <p>{confirmacion}</p>
           <p className="mt-2 text-tinta-3">Puedes recuperarlo con Deshacer (Ctrl+Z).</p>
         </Dialogo>
       ) : null}
     </div>
   );
-}
-
-function ajustarAGrilla(p: Punto): Punto {
-  return { x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 };
-}
-
-function escribiendo(objetivo: EventTarget | null): boolean {
-  const el = objetivo as HTMLElement | null;
-  return !!el?.closest?.("input, textarea, select, [contenteditable='true']");
-}
-
-/**
- * Atajos de teclado: E entidad, R relación, A atributo, K atributo clave
- * (Mayús + E o R para débil o identificadora), Enter o F2 renombrar, Esc
- * cancelar, Ctrl+Z deshacer, Ctrl+Y o Ctrl+Mayús+Z rehacer y Ctrl+S guardar.
- * No actúan mientras se escribe en un campo, salvo Ctrl+S.
- */
-function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuAbierto: boolean, guardar?: () => void) {
-  const almacen = useAlmacen();
-  useEffect(() => {
-    function alPresionar(e: KeyboardEvent) {
-      if (e.defaultPrevented) return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-        const tecla = e.key.toLowerCase();
-        if (tecla === "s") {
-          // Siempre se intercepta: el guardado del navegador descargaría la página.
-          e.preventDefault();
-          guardar?.();
-          return;
-        }
-        if (escribiendo(e.target)) return;
-        if (tecla === "z" && !e.shiftKey) {
-          e.preventDefault();
-          almacen.getState().deshacer();
-        } else if (tecla === "y" || (tecla === "z" && e.shiftKey)) {
-          e.preventDefault();
-          almacen.getState().rehacer();
-        }
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target)) return;
-      const s = almacen.getState();
-      if (e.key === "Escape") {
-        if (menuAbierto) cerrarMenu();
-        else s.seleccionar([]);
-        return;
-      }
-      if (e.key === "Enter" || e.key === "F2") {
-        // Enter sobre un botón lo activa; solo renombra si el foco está en el lienzo o en ninguna parte.
-        if ((e.target as HTMLElement).closest?.("button, a")) return;
-        const sel = s.nodos.filter((n) => n.selected);
-        const unico = sel.length === 1 ? sel[0] : undefined;
-        if (unico) {
-          e.preventDefault();
-          s.editar(unico.id);
-        }
-        return;
-      }
-      const atajos: Record<string, Variante> = {
-        e: e.shiftKey ? "entidad-debil" : "entidad",
-        r: e.shiftKey ? "relacion-identificadora" : "relacion",
-        a: "atributo",
-        k: "atributo-clave",
-      };
-      const variante = atajos[e.key.toLowerCase()];
-      if (variante) {
-        e.preventDefault();
-        agregar(variante);
-      }
-    }
-    document.addEventListener("keydown", alPresionar);
-    return () => document.removeEventListener("keydown", alPresionar);
-  }, [almacen, agregar, cerrarMenu, menuAbierto, guardar]);
 }

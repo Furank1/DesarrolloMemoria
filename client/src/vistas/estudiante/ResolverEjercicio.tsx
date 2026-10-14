@@ -4,6 +4,7 @@ import { Check, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
+import { useCarga } from "../../api/useCarga";
 import { avisar } from "../../componentes/Avisos";
 import { CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaDesplegable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
@@ -46,16 +47,8 @@ const PASO_IA: PasoRecorrido[] = [
 export function ResolverEjercicio() {
   const { id } = useParams();
   const ubicacion = useLocation();
-  const [resolucion, setResolucion] = useState<Resolucion | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setResolucion(null);
-    setError(null);
-    api<Resolucion>(`/resolucion/${id}`, { metodo: "POST" })
-      .then(setResolucion)
-      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo abrir el ejercicio.")));
-  }, [id]);
+  // Abrir crea la solución vacía la primera vez, por eso es POST.
+  const { datos: resolucion, error } = useCarga<Resolucion>(`/resolucion/${id}`, { metodo: "POST", mensajeError: "No se pudo abrir el ejercicio." });
 
   if (error) {
     return (
@@ -83,15 +76,15 @@ export function ResolverEjercicio() {
 
 /** Lo que el panel necesita saber del diagrama actual. Cambia solo si cambia el significado. */
 function resumenDe(d: Diagrama) {
-  const notacion: readonly Observacion[] = validarDiagrama(d);
   return {
     huella: huellaSemantica(d),
     ids: new Set([...d.nodos.map((n) => n.id), ...d.aristas.map((a) => a.id)]),
     vacio: d.nodos.length === 0,
-    notacion,
-    claveNotacion: notacion.map((o) => `${o.codigo}:${o.elementos.join()}`).join("|"),
   };
 }
+
+/** Las observaciones de notación cambian de objeto con cada movimiento; esta clave dice si cambiaron de verdad. */
+const claveNotacion = (obs: readonly Observacion[]) => obs.map((o) => `${o.codigo}:${o.elementos.join()}`).join("|");
 
 function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const usuario = useSesion((s) => s.usuario);
@@ -101,6 +94,13 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const [marcando, setMarcando] = useState(false);
   const actual = useRef<Diagrama>(diagrama.contenido);
   const [resumen, setResumen] = useState(() => resumenDe(diagrama.contenido));
+  // Las calcula el diagramador (HU-08); aquí solo se reciben.
+  const [notacion, setNotacion] = useState<readonly Observacion[]>(() => validarDiagrama(diagrama.contenido));
+  const notacionActual = useRef(notacion);
+  const alCambiarNotacion = useCallback((obs: Observacion[]) => {
+    notacionActual.current = obs;
+    setNotacion((previa) => (claveNotacion(previa) === claveNotacion(obs) ? previa : obs));
+  }, []);
   const control = useRef<ControlDiagramador>(null);
   const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
@@ -122,7 +122,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
       alCambiar(contenido);
       const nuevo = resumenDe(contenido);
       setResumen((previo) =>
-        previo.huella === nuevo.huella && previo.ids.size === nuevo.ids.size && previo.claveNotacion === nuevo.claveNotacion ? previo : nuevo,
+        previo.huella === nuevo.huella && previo.ids.size === nuevo.ids.size ? previo : nuevo,
       );
     },
     [alCambiar],
@@ -142,7 +142,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const pedir = useCallback(() => {
     mostrarRetroalimentacion();
     if (!listo || generando || actual.current.nodos.length === 0) return;
-    if (validarDiagrama(actual.current).length > 0) return;
+    if (notacionActual.current.length > 0) return;
     void pedirRetro();
   }, [generando, listo, mostrarRetroalimentacion, pedirRetro]);
 
@@ -188,6 +188,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
           ref={control}
           inicial={diagrama.contenido}
           onCambio={alCambiarDiagrama}
+          onObservaciones={alCambiarNotacion}
           guardado={{ estado, onGuardar: guardarAhora }}
           recorrido={`der.recorrido.resolver.${usuario?.id ?? "anonimo"}`}
           pasosExtra={PASO_IA}
@@ -233,7 +234,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
           huellaActual={resumen.huella}
           idsActuales={resumen.ids}
           diagramaVacio={resumen.vacio}
-          notacion={resumen.notacion}
+          notacion={notacion}
           control={control}
         />
       </VentanaDesplegable>

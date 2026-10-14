@@ -11,6 +11,7 @@ import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
@@ -255,15 +256,11 @@ function DialogoCrear({ onCerrar }: { onCerrar: () => void }) {
 }
 
 function DialogoEliminar({ ejercicio, onCerrar, onEliminado }: { ejercicio: EjercicioResumen; onCerrar: () => void; onEliminado: () => Promise<void> }) {
-  const [impacto, setImpacto] = useState<ImpactoEjercicio | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState(false);
 
-  useEffect(() => {
-    api<ImpactoEjercicio>(`/ejercicios/${ejercicio.id}/impacto`)
-      .then(setImpacto)
-      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo calcular qué se perdería.")));
-  }, [ejercicio.id]);
+  const carga = useCarga<ImpactoEjercicio>(`/ejercicios/${ejercicio.id}/impacto`, { mensajeError: "No se pudo calcular qué se perdería." });
+  const impacto = carga.datos;
 
   async function eliminar() {
     setEliminando(true);
@@ -293,7 +290,7 @@ function DialogoEliminar({ ejercicio, onCerrar, onEliminado }: { ejercicio: Ejer
         </>
       }
     >
-      {error ? <Aviso>{error}</Aviso> : null}
+      {error ?? carga.error ? <Aviso>{error ?? carga.error}</Aviso> : null}
       {!impacto ? (
         <p>Revisando qué está asociado a este ejercicio…</p>
       ) : asociado ? (

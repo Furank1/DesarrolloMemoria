@@ -1,7 +1,8 @@
 import { ETIQUETA_DIFICULTAD, requisitosPublicacion, type Diagrama, type Dificultad, type Ejercicio, type EstadoEjercicio } from "@der/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
+import { useCarga } from "../../api/useCarga";
 import { avisar } from "../../componentes/Avisos";
 import { EyeOff, ImageUp } from "lucide-react";
 import { MarcoEditor, ROTULO_VENTANA, SeparadorEstado, TituloEditable, VentanaFija } from "../../componentes/Editor";
@@ -27,16 +28,8 @@ interface Borrador {
 export function EditorEjercicio() {
   const { id } = useParams();
   const ubicacion = useLocation();
-  const [ejercicio, setEjercicio] = useState<Ejercicio | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEjercicio(null);
-    setError(null);
-    api<{ ejercicio: Ejercicio }>(`/ejercicios/${id}`)
-      .then((r) => setEjercicio(r.ejercicio))
-      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo abrir el ejercicio.")));
-  }, [id]);
+  const { datos, error } = useCarga<{ ejercicio: Ejercicio }>(`/ejercicios/${id}`, { mensajeError: "No se pudo abrir el ejercicio." });
+  const ejercicio = datos?.ejercicio;
 
   if (error) {
     return (

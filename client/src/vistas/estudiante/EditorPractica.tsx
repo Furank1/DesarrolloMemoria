@@ -1,7 +1,8 @@
 import type { Diagrama, DiagramaGuardado } from "@der/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { api, mensajeDe } from "../../api/cliente";
+import { api } from "../../api/cliente";
+import { useCarga } from "../../api/useCarga";
 import { MarcoEditor, ROTULO_VENTANA, TituloEditable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { clasesBoton } from "../../componentes/Formulario";
@@ -23,16 +24,8 @@ interface Practica {
 export function EditorPractica() {
   const { id } = useParams();
   const ubicacion = useLocation();
-  const [diagrama, setDiagrama] = useState<DiagramaGuardado | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDiagrama(null);
-    setError(null);
-    api<{ diagrama: DiagramaGuardado }>(`/diagramas/${id}`)
-      .then((r) => setDiagrama(r.diagrama))
-      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo abrir el diagrama.")));
-  }, [id]);
+  const { datos, error } = useCarga<{ diagrama: DiagramaGuardado }>(`/diagramas/${id}`, { mensajeError: "No se pudo abrir el diagrama." });
+  const diagrama = datos?.diagrama;
 
   if (error) {
     return (

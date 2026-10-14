@@ -8,6 +8,7 @@ import { Pista } from "../componentes/Pista";
 import { RESORTE, transicion } from "../movimiento";
 import { plural } from "../utilidades/texto";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
+import { ATAJOS_EDICION, ATAJOS_FIGURAS_SIMPLES } from "./atajos";
 import { useDiagrama } from "./contexto";
 import { Icono, type NombreIcono } from "./Iconos";
 import type { AristaDER, NodoDER, Variante } from "./modelo";
@@ -167,18 +168,6 @@ const PASOS: [string, string][] = [
   ["Revisar", "Abajo a la izquierda se cuentan las observaciones de notación, como una entidad sin clave o un nombre repetido. No impiden guardar."],
 ];
 
-const ATAJOS: [string, string][] = [
-  ["E", "Entidad"],
-  ["R", "Relación"],
-  ["A", "Atributo"],
-  ["K", "Atributo clave"],
-  ["Enter", "Renombrar"],
-  ["Supr", "Eliminar"],
-  ["Ctrl+Z", "Deshacer"],
-  ["Ctrl+Y", "Rehacer"],
-  ["Esc", "Cancelar"],
-];
-
 function Guia({ onRecorrido }: { onRecorrido: () => void }) {
   return (
     <>
@@ -199,10 +188,10 @@ function Guia({ onRecorrido }: { onRecorrido: () => void }) {
       <div className="mt-4 border-t border-linea pt-3">
         <h3 className="mb-2 text-[12px] font-medium text-tinta-3">Atajos de teclado</h3>
         <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px] text-tinta-2">
-          {ATAJOS.map(([k, t]) => (
-            <li key={k} className="flex items-center gap-2">
-              <kbd className="min-w-[40px] rounded border border-linea bg-superficie-2 px-1.5 text-center font-mono text-[11px] leading-5 text-tinta">{k}</kbd>
-              {t}
+          {[...ATAJOS_FIGURAS_SIMPLES, ...ATAJOS_EDICION].map(({ tecla, accion }) => (
+            <li key={tecla} className="flex items-center gap-2">
+              <kbd className="min-w-[40px] rounded border border-linea bg-superficie-2 px-1.5 text-center font-mono text-[11px] leading-5 text-tinta">{tecla}</kbd>
+              {accion}
             </li>
           ))}
         </ul>

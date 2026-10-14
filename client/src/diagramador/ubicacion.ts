@@ -10,7 +10,8 @@ import { TAMANO_ESTIMADO, type AristaDER, type NodoDER } from "./modelo";
  */
 
 const GRILLA = 10;
-const aGrilla = (p: Punto): Punto => ({ x: Math.round(p.x / GRILLA) * GRILLA, y: Math.round(p.y / GRILLA) * GRILLA });
+/** Ajusta un punto a la grilla del lienzo. */
+export const aGrilla = (p: Punto): Punto => ({ x: Math.round(p.x / GRILLA) * GRILLA, y: Math.round(p.y / GRILLA) * GRILLA });
 
 function tamano(n: NodoDER) {
   const estimado = TAMANO_ESTIMADO[n.type];

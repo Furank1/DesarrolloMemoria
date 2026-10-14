@@ -19,6 +19,7 @@ import {
   type NodoDER,
   type Variante,
 } from "./modelo";
+import { crearMenuRapido } from "./estadoMenuRapido";
 import { cajaDeNodo, lugarLibre, posicionEnDireccion, posicionJunto } from "./ubicacion";
 
 export interface OpcionesAgregar {
@@ -199,11 +200,8 @@ export function crearEstado(inicial?: Diagrama) {
   // Como `arrastre`, pero al cambiar el tamaño con los puntos de la selección.
   let redimension: Instantanea | null = null;
 
-  // Esperas del menú rápido: abrir sin parpadeos al pasar de largo, cerrar con margen para llegar a él.
-  let esperaAbrir: ReturnType<typeof setTimeout> | undefined;
-  let esperaCerrar: ReturnType<typeof setTimeout> | undefined;
-
   return createStore<EstadoDiagrama>()((set, get) => {
+    const menu = crearMenuRapido(set, get);
     const instantanea = (): Instantanea => ({ nodos: conSeleccion(get().nodos, null), aristas: conSeleccion(get().aristas, null) });
 
     /** Guarda el estado actual antes de modificarlo. */
@@ -333,10 +331,10 @@ export function crearEstado(inicial?: Diagrama) {
         return id;
       },
 
+      ...menu,
+
       agregarEnDireccion: (nodoId, lado, variante) => {
-        clearTimeout(esperaAbrir);
-        clearTimeout(esperaCerrar);
-        set({ flecha: null });
+        menu.cerrarFlecha();
         const s = get();
         const origen = s.nodos.find((n) => n.id === nodoId);
         if (!origen) return "";
@@ -345,27 +343,6 @@ export function crearEstado(inicial?: Diagrama) {
           posicion: posicionEnDireccion(origen, lado, VARIANTES[variante].tipo, s.nodos),
           anclas: { ancla: ANCLA_LADO[lado], nuevo: ANCLA_LADO[OPUESTO[lado]] },
         });
-      },
-
-      apuntarFlecha: (nodoId, lado) => {
-        clearTimeout(esperaCerrar);
-        clearTimeout(esperaAbrir);
-        const actual = get().flecha;
-        if (actual?.nodoId === nodoId && actual.lado === lado) return;
-        // Si el menú ya estaba abierto (otra flecha), cambia de inmediato.
-        if (actual) set({ flecha: { nodoId, lado } });
-        else esperaAbrir = setTimeout(() => set({ flecha: { nodoId, lado } }), 260);
-      },
-      soltarFlecha: () => {
-        clearTimeout(esperaAbrir);
-        clearTimeout(esperaCerrar);
-        esperaCerrar = setTimeout(() => set({ flecha: null }), 280);
-      },
-      mantenerFlecha: () => clearTimeout(esperaCerrar),
-      cerrarFlecha: () => {
-        clearTimeout(esperaAbrir);
-        clearTimeout(esperaCerrar);
-        if (get().flecha) set({ flecha: null });
       },
 
       conectar: (a, b, anclas) => {

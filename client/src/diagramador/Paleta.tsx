@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState } from "react";
 import { Pista } from "../componentes/Pista";
+import { atajoDe } from "./atajos";
 import { IconoVariante } from "./Iconos";
 import { VARIANTES, type Variante } from "./modelo";
 
@@ -60,9 +61,9 @@ export function DetalleElemento({ variante, indicacion = "Clic para agregar, o a
         </span>
         <div className="min-w-0">
           <p className="font-serif text-[16px] leading-tight text-tinta">{def.etiqueta}</p>
-          {def.atajo ? (
+          {atajoDe(variante) ? (
             <p className="mt-0.5 text-[11.5px] text-tinta-3">
-              Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{def.atajo}</kbd>
+              Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{atajoDe(variante)}</kbd>
             </p>
           ) : null}
         </div>
@@ -135,7 +136,7 @@ function GrupoPaleta({ grupo, onAgregar }: { grupo: Grupo; onAgregar: (variante:
                   >
                     <IconoVariante variante={v.variante} className="h-4 w-[26px] transition-transform duration-200 group-hover:scale-110" />
                     <span className="flex-1">{v.texto}</span>
-                    {def.atajo ? <kbd className="font-mono text-[11px] text-tinta-3">{def.atajo}</kbd> : null}
+                    {atajoDe(v.variante) ? <kbd className="font-mono text-[11px] text-tinta-3">{atajoDe(v.variante)}</kbd> : null}
                   </button>
                 </li>
               );

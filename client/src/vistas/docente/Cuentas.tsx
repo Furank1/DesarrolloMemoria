@@ -2,6 +2,7 @@ import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacio
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../api/cliente";
+import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
@@ -226,16 +227,12 @@ export function CuentasDocente() {
 }
 
 function DialogoEliminar({ cuenta, onCerrar, onEliminada }: { cuenta: CuentaEstudiante; onCerrar: () => void; onEliminada: () => Promise<void> }) {
-  const [impacto, setImpacto] = useState<ImpactoEliminacion | null>(null);
   const [confirmacion, setConfirmacion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [eliminando, setEliminando] = useState(false);
 
-  useEffect(() => {
-    api<ImpactoEliminacion>(`/cuentas/${cuenta.id}/impacto`)
-      .then(setImpacto)
-      .catch((err: unknown) => setError(mensajeDe(err, "No se pudo calcular qué datos se perderían.")));
-  }, [cuenta.id]);
+  const carga = useCarga<ImpactoEliminacion>(`/cuentas/${cuenta.id}/impacto`, { mensajeError: "No se pudo calcular qué datos se perderían." });
+  const impacto = carga.datos;
 
   const coincide = confirmacion.trim().toLowerCase() === cuenta.correo.toLowerCase();
 
@@ -266,7 +263,7 @@ function DialogoEliminar({ cuenta, onCerrar, onEliminada }: { cuenta: CuentaEstu
         </>
       }
     >
-      {error ? <Aviso>{error}</Aviso> : null}
+      {error ?? carga.error ? <Aviso>{error ?? carga.error}</Aviso> : null}
       <div className="mb-3 rounded-md bg-error-suave px-3.5 py-3 text-error">
         <p className="font-semibold">Esta acción no se puede deshacer.</p>
         {impacto ? (

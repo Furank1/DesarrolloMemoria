@@ -9,6 +9,7 @@ import { Hueso } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { ATAJOS_FIGURAS_SIMPLES } from "../../diagramador/atajos";
 import { useAccesoIA } from "../../ia/estado";
 import { useSesion } from "../../estado/sesion";
 import { transicion } from "../../movimiento";
@@ -242,13 +243,6 @@ function EstadoIA() {
   );
 }
 
-const ATAJOS: [string, string][] = [
-  ["E", "Entidad"],
-  ["R", "Relación"],
-  ["A", "Atributo"],
-  ["K", "Clave"],
-];
-
 function Atajos() {
   return (
     <Tarjeta aria-labelledby="titulo-atajos" className="flex flex-col gap-3 px-6 py-5">
@@ -256,10 +250,10 @@ function Atajos() {
         Atajos del diagramador
       </h2>
       <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px] text-tinta-2">
-        {ATAJOS.map(([tecla, texto]) => (
+        {ATAJOS_FIGURAS_SIMPLES.map(({ tecla, accion }) => (
           <li key={tecla} className="flex items-center gap-2">
             <kbd className="min-w-[24px] rounded-[5px] border border-linea-2 border-b-2 px-1.5 text-center font-mono text-[11.5px] leading-5 text-tinta">{tecla}</kbd>
-            {texto}
+            {accion}
           </li>
         ))}
       </ul>
