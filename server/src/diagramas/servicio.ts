@@ -1,7 +1,7 @@
 import { Diagrama, type ActualizarDiagramaEntrada, type CrearDiagramaEntrada, type DiagramaGuardado, type DiagramaResumen } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
-import { puedeResolver } from "../resolucion/servicio.js";
+import { puedeResolver } from "../resolucion/acceso.js";
 
 interface FilaDiagrama {
   id: number;
@@ -80,8 +80,12 @@ export function actualizar(usuarioId: number, id: number, datos: ActualizarDiagr
   if (fila.ejercicio_id !== null) {
     try {
       puedeResolver(usuarioId, fila.ejercicio_id);
-    } catch {
-      throw new ErrorHttp(409, "Este ejercicio ya no está disponible, así que tu solución no se puede modificar.");
+    } catch (error) {
+      // Solo "no disponible" se traduce; cualquier otro fallo sigue su curso como error inesperado.
+      if (error instanceof ErrorHttp && error.estado === 404) {
+        throw new ErrorHttp(409, "Este ejercicio ya no está disponible, así que tu solución no se puede modificar.");
+      }
+      throw error;
     }
   }
   const cambios: string[] = [];

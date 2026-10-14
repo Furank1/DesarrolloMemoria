@@ -1,3 +1,4 @@
+import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app.js";
@@ -65,6 +66,14 @@ describe("HU-02 sesión", () => {
     expect(a.status).toBe(401);
     expect(b.status).toBe(401);
     expect(a.body.error).toBe(b.body.error);
+  });
+
+  it("compara la contraseña aunque el correo no exista, para que el tiempo no lo delate", async () => {
+    const comparar = vi.spyOn(bcrypt, "compareSync");
+    const r = await request(app).post("/api/auth/login").send({ correo: "nadie@prueba.cl", contrasena: "Segura123" });
+    expect(r.status).toBe(401);
+    expect(comparar).toHaveBeenCalledTimes(1);
+    comparar.mockRestore();
   });
 
   it("la cuenta de docente se crea en la puesta en marcha y puede entrar", async () => {

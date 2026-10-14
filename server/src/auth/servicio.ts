@@ -43,6 +43,14 @@ export function registrar(datos: RegistroEntrada): UsuarioPublico {
   return buscarPorId(Number(resultado.lastInsertRowid))!;
 }
 
+/**
+ * Hash contra el que se compara cuando el correo no existe: así esa respuesta
+ * tarda lo mismo que una contraseña incorrecta y el tiempo no revela qué
+ * correos están registrados. Se calcula la primera vez que hace falta.
+ */
+let hashFicticio: string | null = null;
+const hashDeRelleno = () => (hashFicticio ??= bcrypt.hashSync(crypto.randomBytes(16).toString("hex"), 10));
+
 /** HU-02. */
 export function iniciarSesion(datos: LoginEntrada): SesionRespuesta {
   const fila = db()
@@ -50,8 +58,8 @@ export function iniciarSesion(datos: LoginEntrada): SesionRespuesta {
     .get(datos.correo) as FilaUsuario | undefined;
   // Mismo mensaje para correo inexistente y contraseña incorrecta, para no revelar cuál falló.
   const credencialesMal = new ErrorHttp(401, "Correo o contraseña incorrectos.");
-  if (!fila) throw credencialesMal;
-  if (!bcrypt.compareSync(datos.contrasena, fila.contrasena_hash)) throw credencialesMal;
+  const coincide = bcrypt.compareSync(datos.contrasena, fila?.contrasena_hash ?? hashDeRelleno());
+  if (!fila || !coincide) throw credencialesMal;
   if (fila.estado === "desactivada") {
     throw new ErrorHttp(403, "Esta cuenta está desactivada. Contacta al docente.");
   }

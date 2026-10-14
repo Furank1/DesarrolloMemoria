@@ -327,4 +327,12 @@ describe("HU-21 historial", () => {
     expect(r.body.retroalimentaciones[0]).toMatchObject({ proveedor: "openrouter", modelo: "meta/llama-3.3:free" });
     expect((await verHistorial(tokenTomas)).status).toBe(404);
   });
+
+  it("una fila dañada no impide ver el resto del historial", async () => {
+    await pedir(tokenCamila);
+    db().prepare("UPDATE retroalimentacion SET contenido_json = '{dañado', instantanea_json = 'tampoco'").run();
+    const r = await verHistorial(tokenCamila);
+    expect(r.status).toBe(200);
+    expect(r.body.retroalimentaciones[0]).toMatchObject({ observaciones: [], huella: "" });
+  });
 });
