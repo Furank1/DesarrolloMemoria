@@ -1,4 +1,4 @@
-import { LoginEntrada } from "@der/shared";
+import { camposDeZod, LoginEntrada } from "@der/shared";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ErrorDeApi } from "../../api/cliente";
@@ -6,7 +6,6 @@ import { inicioDe } from "../../utilidades/rutas";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { TarjetaAcceso } from "../../componentes/TarjetaAcceso";
 import { useSesion } from "../../estado/sesion";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 /** HU-02 */
 export function Login() {
@@ -22,7 +21,7 @@ export function Login() {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = LoginEntrada.safeParse(valores);
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     setErrores({});
     setEnviando(true);
     try {

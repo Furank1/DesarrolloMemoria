@@ -1,4 +1,4 @@
-import { validarConexion, validarDiagrama, type Ancla, type Diagrama, type Observacion } from "@der/shared";
+import { ETIQUETA_TIPO_NODO, validarConexion, validarDiagrama, type Ancla, type Diagrama, type Observacion } from "@der/shared";
 import {
   Background,
   BackgroundVariant,
@@ -168,7 +168,7 @@ function Marco({ onCambio, guardado, ajustarAlInicio, recorrido, pasosExtra, pos
   const nodosAccesibles = useMemo(
     () =>
       nodos.map((n) => {
-        const etiqueta = `${n.type === "entidad" ? "Entidad" : n.type === "relacion" ? "Relación" : "Atributo"} «${n.data.nombre}»`;
+        const etiqueta = `${ETIQUETA_TIPO_NODO[n.type]} «${n.data.nombre}»`;
         return n.ariaLabel === etiqueta ? n : { ...n, ariaLabel: etiqueta };
       }),
     [nodos],

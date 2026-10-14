@@ -1,8 +1,7 @@
 import { Router } from "express";
-import { z } from "zod";
 import { AgregarIntegranteEntrada, GrupoEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
-import { ErrorHttp } from "../errores.js";
+import { idDeRuta } from "../parametros.js";
 import { actualizarGrupo, agregarIntegrante, crearGrupo, eliminarGrupo, listarGrupos, obtenerGrupo, quitarIntegrante } from "./servicio.js";
 
 export const rutasGrupos = Router();
@@ -10,13 +9,7 @@ export const rutasGrupos = Router();
 // La vista del estudiante sobre sus grupos (HU-16) tendrá sus propias rutas; estas son del docente.
 rutasGrupos.use(requiereRol("docente"));
 
-const Id = z.coerce.number().int().positive();
-
-function idDe(valor: string, mensaje = "No existe un grupo con ese identificador."): number {
-  const id = Id.safeParse(valor);
-  if (!id.success) throw new ErrorHttp(404, mensaje);
-  return id.data;
-}
+const idDe = (valor: string | undefined, mensaje = "No existe un grupo con ese identificador.") => idDeRuta(valor, mensaje);
 
 /** HU-14. */
 rutasGrupos.get("/", (_req, res) => {

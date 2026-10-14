@@ -1,10 +1,9 @@
-import { RecuperarEntrada } from "@der/shared";
+import { camposDeZod, RecuperarEntrada } from "@der/shared";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ErrorDeApi } from "../../api/cliente";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { TarjetaAcceso } from "../../componentes/TarjetaAcceso";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 /** HU-03. Solicita el enlace de recuperación. */
 export function Recuperar() {
@@ -18,7 +17,7 @@ export function Recuperar() {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = RecuperarEntrada.safeParse({ correo });
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     setErrores({});
     setEnviando(true);
     try {

@@ -1,11 +1,10 @@
-import { RegistroEntrada } from "@der/shared";
+import { camposDeZod, RegistroEntrada } from "@der/shared";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ErrorDeApi } from "../../api/cliente";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { TarjetaAcceso } from "../../componentes/TarjetaAcceso";
 import { useSesion } from "../../estado/sesion";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 /** HU-01. No ofrece elegir rol: la cuenta es siempre de estudiante. */
 export function Registro() {
@@ -20,7 +19,7 @@ export function Registro() {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = RegistroEntrada.safeParse(valores);
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     setErrores({});
     setEnviando(true);
     try {

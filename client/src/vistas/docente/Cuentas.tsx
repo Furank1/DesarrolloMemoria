@@ -7,14 +7,12 @@ import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { FilaMensaje } from "../../componentes/Tabla";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
+import { plural } from "../../utilidades/texto";
 
 type Filtro = "todas" | EstadoCuenta;
-
-function plural(n: number, singular: string, pluralTexto: string): string {
-  return `${n} ${n === 1 ? singular : pluralTexto}`;
-}
 
 /** HU-05 */
 export function CuentasDocente() {
@@ -114,9 +112,9 @@ export function CuentasDocente() {
             {cuentas === null ? (
               <FilasEsqueleto columnas={6} />
             ) : cuentas.length === 0 ? (
-              <FilaMensaje>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
+              <FilaMensaje columnas={6}>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
             ) : visibles.length === 0 ? (
-              <FilaMensaje>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
+              <FilaMensaje columnas={6}>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((c, i) => (
                 <m.tr key={c.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
@@ -224,16 +222,6 @@ export function CuentasDocente() {
         />
       ) : null}
     </Pagina>
-  );
-}
-
-function FilaMensaje({ children }: { children: React.ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={6} className="px-5 py-12 text-center text-tinta-3">
-        {children}
-      </td>
-    </tr>
   );
 }
 

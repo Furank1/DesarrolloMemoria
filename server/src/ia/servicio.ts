@@ -1,5 +1,6 @@
 import {
   PROVEEDORES,
+  SIN_ACCESO,
   ProveedorIA,
   proveedorDeClave,
   sufijoClave,
@@ -42,15 +43,6 @@ function filaDe(usuarioId: number): FilaAcceso | undefined {
     )
     .get(usuarioId) as FilaAcceso | undefined;
 }
-
-const SIN_ACCESO: AccesoIA = {
-  estado: "sin-configurar",
-  proveedor: null,
-  modelo: null,
-  sufijo: null,
-  verificadoEn: null,
-  actualizadoEn: null,
-};
 
 export function estadoAcceso(usuarioId: number): AccesoIA {
   const fila = filaDe(usuarioId);

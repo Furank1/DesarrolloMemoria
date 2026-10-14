@@ -1,4 +1,4 @@
-import { duenioDe, participacionesDe, type ContenidoDiagrama, type Nodo } from "./diagrama.js";
+import { duenioDe, ETIQUETA_TIPO_NODO, participacionesDe, type ContenidoDiagrama, type Nodo } from "./diagrama.js";
 
 /*
  * Validación de notación (HU-08). A diferencia de validarConexion, que impide
@@ -29,8 +29,6 @@ export function normalizarNombre(nombre: string): string {
   return nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-const TIPO: Record<Nodo["tipo"], string> = { entidad: "entidad", relacion: "relación", atributo: "atributo" };
-
 /** Agrupa por nombre normalizado y devuelve los grupos con más de un elemento. */
 function repetidos(nodos: readonly Nodo[]): Nodo[][] {
   const grupos = new Map<string, Nodo[]>();
@@ -50,7 +48,7 @@ export function validarDiagrama(d: ContenidoDiagrama): Observacion[] {
     d.aristas.flatMap((a) => (a.tipo === "pertenencia" && a.duenio === id ? d.nodos.filter((n) => n.id === a.atributo) : []));
 
   for (const n of d.nodos) {
-    if (!normalizarNombre(n.nombre)) obs.push({ codigo: "sin-nombre", mensaje: `Hay un${n.tipo === "relacion" ? "a" : ""} ${TIPO[n.tipo]} sin nombre.`, elementos: [n.id] });
+    if (!normalizarNombre(n.nombre)) obs.push({ codigo: "sin-nombre", mensaje: `Hay un${n.tipo === "relacion" ? "a" : ""} ${ETIQUETA_TIPO_NODO[n.tipo].toLowerCase()} sin nombre.`, elementos: [n.id] });
   }
 
   for (const e of entidades) {

@@ -17,15 +17,6 @@ interface EstadoAccesoIA {
   fijar: (acceso: AccesoIA) => void;
 }
 
-export const SIN_ACCESO: AccesoIA = {
-  estado: "sin-configurar",
-  proveedor: null,
-  modelo: null,
-  sufijo: null,
-  verificadoEn: null,
-  actualizadoEn: null,
-};
-
 export const useAccesoIA = create<EstadoAccesoIA>((set, get) => ({
   acceso: null,
   cargando: false,

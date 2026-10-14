@@ -1,4 +1,4 @@
-import { CambioContrasenaEntrada, PerfilEntrada, type UsuarioPublico } from "@der/shared";
+import { camposDeZod, CambioContrasenaEntrada, PerfilEntrada, type UsuarioPublico } from "@der/shared";
 import { useState, type ReactNode } from "react";
 import { api, ErrorDeApi } from "../../api/cliente";
 import { avisar } from "../../componentes/Avisos";
@@ -6,7 +6,6 @@ import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { SelectorTema } from "../../componentes/SelectorTema";
 import { Pagina } from "../../componentes/Shell";
 import { useSesion } from "../../estado/sesion";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -50,7 +49,7 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = PerfilEntrada.safeParse({ ...valores, contrasenaActual: cambiaCorreo ? valores.contrasenaActual : undefined });
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     if (cambiaCorreo && !valores.contrasenaActual) {
       return setErrores({ contrasenaActual: "Confirma tu contraseña para cambiar el correo." });
     }
@@ -118,7 +117,7 @@ function CambioContrasena() {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = CambioContrasenaEntrada.safeParse({ actual: valores.actual, nueva: valores.nueva });
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     // La repetición solo existe en el formulario; el servidor no la recibe.
     if (valores.repetir !== valores.nueva) return setErrores({ repetir: "Las contraseñas no coinciden." });
     setErrores({});

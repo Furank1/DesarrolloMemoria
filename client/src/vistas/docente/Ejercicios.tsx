@@ -17,6 +17,7 @@ import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
+import { FilaMensaje } from "../../componentes/Tabla";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
@@ -135,9 +136,9 @@ export function EjerciciosDocente() {
             {ejercicios === null ? (
               <FilasEsqueleto columnas={7} />
             ) : ejercicios.length === 0 ? (
-              <FilaMensaje>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
+              <FilaMensaje columnas={7}>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
             ) : visibles.length === 0 ? (
-              <FilaMensaje>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
+              <FilaMensaje columnas={7}>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((e, i) => (
                 <m.tr key={e.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
@@ -196,16 +197,6 @@ export function EjerciciosDocente() {
         />
       ) : null}
     </Pagina>
-  );
-}
-
-function FilaMensaje({ children }: { children: React.ReactNode }) {
-  return (
-    <tr>
-      <td colSpan={7} className="px-5 py-12 text-center text-tinta-3">
-        {children}
-      </td>
-    </tr>
   );
 }
 

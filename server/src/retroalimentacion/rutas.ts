@@ -1,11 +1,10 @@
 import { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
-import { z } from "zod";
 import { asincrono } from "../asincrono.js";
 import { requiereRol } from "../auth/middleware.js";
 import { config } from "../config.js";
-import { ErrorHttp } from "../errores.js";
 import { ErrorIA } from "../ia/errores.js";
+import { idDeRuta } from "../parametros.js";
 import { generarRetroalimentacion, historial } from "./servicio.js";
 
 interface OpcionesRutas {
@@ -13,13 +12,7 @@ interface OpcionesRutas {
   limite?: number;
 }
 
-const Id = z.coerce.number().int().positive();
-
-function idDe(valor: string): number {
-  const id = Id.safeParse(valor);
-  if (!id.success) throw new ErrorHttp(404, "No existe un diagrama tuyo con ese identificador.");
-  return id.data;
-}
+const idDe = (valor: string | undefined) => idDeRuta(valor, "No existe un diagrama tuyo con ese identificador.");
 
 /**
  * HU-19 a HU-22. Es una fábrica para que cada aplicación tenga su propio
@@ -52,7 +45,7 @@ export function crearRutasRetroalimentacion({ limite = config.esPrueba ? 1000 : 
     limiteSolicitudes,
     asincrono(async (req, res) => {
       const usuarioId = req.usuario!.id;
-      const diagramaId = idDe(req.params.diagramaId ?? "");
+      const diagramaId = idDe(req.params.diagramaId);
       if (enCurso.has(usuarioId)) throw new ErrorIA("en-curso");
       enCurso.add(usuarioId);
       // Si el navegador cancela o se desconecta, se cancela también la llamada al

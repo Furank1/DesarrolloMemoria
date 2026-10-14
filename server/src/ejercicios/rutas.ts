@@ -1,8 +1,7 @@
 import { Router } from "express";
-import { z } from "zod";
 import { ActualizarEjercicioEntrada, CambioEstadoEjercicioEntrada, CrearEjercicioEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
-import { ErrorHttp } from "../errores.js";
+import { idDeRuta } from "../parametros.js";
 import {
   actualizarEjercicio,
   cambiarEstadoEjercicio,
@@ -18,13 +17,7 @@ export const rutasEjercicios = Router();
 // La resolución por parte del estudiante (HU-13) tendrá sus propias rutas; estas son del docente.
 rutasEjercicios.use(requiereRol("docente"));
 
-const Id = z.coerce.number().int().positive();
-
-function idDe(valor: string): number {
-  const id = Id.safeParse(valor);
-  if (!id.success) throw new ErrorHttp(404, "No existe un ejercicio con ese identificador.");
-  return id.data;
-}
+const idDe = (valor: string | undefined) => idDeRuta(valor, "No existe un ejercicio con ese identificador.");
 
 /** HU-12. Listado; la búsqueda y los filtros se aplican en el cliente. */
 rutasEjercicios.get("/", (_req, res) => {

@@ -1,8 +1,7 @@
 import { Router } from "express";
-import { z } from "zod";
 import { ActualizarDiagramaEntrada, CrearDiagramaEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
-import { ErrorHttp } from "../errores.js";
+import { idDeRuta } from "../parametros.js";
 import { actualizar, crearPractica, eliminarPractica, listarPractica, obtener } from "./servicio.js";
 
 export const rutasDiagramas = Router();
@@ -10,13 +9,7 @@ export const rutasDiagramas = Router();
 // El docente construye sus diagramas dentro de los ejercicios (HU-11), no aquí.
 rutasDiagramas.use(requiereRol("estudiante"));
 
-const Id = z.coerce.number().int().positive();
-
-function idDe(valor: string): number {
-  const id = Id.safeParse(valor);
-  if (!id.success) throw new ErrorHttp(404, "No existe un diagrama tuyo con ese identificador.");
-  return id.data;
-}
+const idDe = (valor: string | undefined) => idDeRuta(valor, "No existe un diagrama tuyo con ese identificador.");
 
 /** HU-10. Listado de práctica libre. */
 rutasDiagramas.get("/", (req, res) => {

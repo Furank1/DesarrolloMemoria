@@ -1,6 +1,6 @@
+import { plural } from "../utilidades/texto";
 import type { AristaDER, NodoDER } from "./modelo";
 
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /**
  * HU-07. Decide si una eliminación merece confirmación y, si la merece,

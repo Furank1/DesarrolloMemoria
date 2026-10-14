@@ -6,6 +6,7 @@ import type { Observacion } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
 import { Pista } from "../componentes/Pista";
 import { RESORTE, transicion } from "../movimiento";
+import { plural } from "../utilidades/texto";
 import { usePreferenciasLienzo } from "../estado/preferenciasLienzo";
 import { useDiagrama } from "./contexto";
 import { Icono, type NombreIcono } from "./Iconos";
@@ -208,10 +209,6 @@ function Guia({ onRecorrido }: { onRecorrido: () => void }) {
       </div>
     </>
   );
-}
-
-function plural(n: number, uno: string, varios: string) {
-  return `${n} ${n === 1 ? uno : varios}`;
 }
 
 /** Abajo a la izquierda del lienzo: observaciones de notación y cuántos elementos hay. */

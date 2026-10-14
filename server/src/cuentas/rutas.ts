@@ -1,21 +1,14 @@
 import { Router } from "express";
-import { z } from "zod";
 import { CambioEstadoEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
-import { ErrorHttp } from "../errores.js";
+import { idDeRuta } from "../parametros.js";
 import { cambiarEstado, eliminarCuenta, impactoEliminacion, listarCuentas, listarEliminadas } from "./servicio.js";
 
 export const rutasCuentas = Router();
 
 rutasCuentas.use(requiereRol("docente"));
 
-const Id = z.coerce.number().int().positive();
-
-function idDe(valor: string): number {
-  const id = Id.safeParse(valor);
-  if (!id.success) throw new ErrorHttp(404, "No existe una cuenta de estudiante con ese identificador.");
-  return id.data;
-}
+const idDe = (valor: string | undefined) => idDeRuta(valor, "No existe una cuenta de estudiante con ese identificador.");
 
 /** HU-05. Listado; la búsqueda y el filtro por estado se aplican en el cliente. */
 rutasCuentas.get("/", (_req, res) => {

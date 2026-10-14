@@ -29,7 +29,6 @@
   /* Botón principal: pizarra con texto marfil (en modo oscuro se invierte). */
   --color-pizarra: #1f1e1d;
   --color-pizarra-hover: #3a3936;
-  --color-pizarra-2: #2b2a28;
   --color-marfil: #faf9f5;
   /* Texto sobre rellenos intensos (error, aviso, acento). */
   --color-sobre-intenso: #fffefb;
@@ -104,7 +103,6 @@
 
   --color-pizarra: #f0eee6;
   --color-pizarra-hover: #ffffff;
-  --color-pizarra-2: #e3e0d6;
   --color-marfil: #1f1e1d;
   --color-sobre-intenso: #1a1918;
 

@@ -1,4 +1,4 @@
-import type { Cardinalidad, Participacion, TipoClave } from "@der/shared";
+import { ETIQUETA_TIPO_NODO, type Cardinalidad, type Participacion, type TipoClave } from "@der/shared";
 import { useReactFlow } from "@xyflow/react";
 import { Check } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
@@ -42,7 +42,7 @@ function Panel({ posicion, nodosSel, aristasSel }: { posicion: PosicionPanel; no
   let textoEliminar = "Eliminar selección";
   if (nodo) {
     textoEliminar = "Eliminar";
-    titulo = nodo.type === "entidad" ? "Entidad" : nodo.type === "relacion" ? "Relación" : "Atributo";
+    titulo = ETIQUETA_TIPO_NODO[nodo.type];
     cuerpo = nodo.type === "entidad" ? <PanelEntidad nodo={nodo} /> : nodo.type === "relacion" ? <PanelRelacion nodo={nodo} /> : <PanelAtributo nodo={nodo} />;
   } else if (arista) {
     titulo = "Conexión";

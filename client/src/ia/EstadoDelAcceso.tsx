@@ -1,4 +1,4 @@
-import { PROVEEDORES, type AccesoIA } from "@der/shared";
+import { PROVEEDORES, SIN_ACCESO, type AccesoIA } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
 import { Activity, CircleCheck, KeyRound, Loader2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -9,7 +9,7 @@ import { Etiqueta } from "../componentes/Etiqueta";
 import { Boton } from "../componentes/Formulario";
 import { ENTRADA, transicion } from "../movimiento";
 import { formatearFecha } from "../utilidades/fechas";
-import { SIN_ACCESO, useAccesoIA } from "./estado";
+import { useAccesoIA } from "./estado";
 import { Monograma } from "./Monograma";
 
 type Prueba = { ok: true; latenciaMs: number } | { ok: false; mensaje: string } | null;

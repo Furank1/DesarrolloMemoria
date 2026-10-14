@@ -1,4 +1,4 @@
-import { GrupoEntrada, type GrupoResumen } from "@der/shared";
+import { camposDeZod, GrupoEntrada, type GrupoResumen } from "@der/shared";
 import { m } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -11,7 +11,6 @@ import { Pagina } from "../../componentes/Shell";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 /** HU-14. Grupos del curso con sus cantidades. */
 export function GruposDocente() {
@@ -100,7 +99,7 @@ export function DialogoGrupo({ grupo, onCerrar, onGuardado }: { grupo?: { id: nu
     e.preventDefault();
     const datos = GrupoEntrada.safeParse({ nombre, descripcion });
     if (!datos.success) {
-      setErrores(erroresPorCampo(datos.error));
+      setErrores(camposDeZod(datos.error));
       return;
     }
     setEnviando(true);

@@ -75,6 +75,9 @@ export const Nodo = z.discriminatedUnion("tipo", [NodoEntidad, NodoRelacion, Nod
 export type Nodo = z.infer<typeof Nodo>;
 export type TipoNodo = Nodo["tipo"];
 
+/** Nombre de cada tipo de elemento, para mostrarlo. */
+export const ETIQUETA_TIPO_NODO: Record<TipoNodo, string> = { entidad: "Entidad", relacion: "Relación", atributo: "Atributo" };
+
 /** Participación total: línea doble. Parcial: línea simple. */
 export const Participacion = z.enum(["parcial", "total"]);
 export type Participacion = z.infer<typeof Participacion>;

@@ -10,3 +10,4 @@ export * from "./ia.js";
 export * from "./resolucion.js";
 export * from "./serializacion.js";
 export * from "./retroalimentacion.js";
+export * from "./errores.js";

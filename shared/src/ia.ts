@@ -63,18 +63,15 @@ export const PROVEEDORES: Record<ProveedorIA, InfoProveedor> = {
 
 export const ORDEN_PROVEEDORES: ProveedorIA[] = ["openrouter", "gemini", "openai", "anthropic"];
 
-/**
- * Proveedor al que pertenece una clave según su prefijo, o null si no se
- * reconoce. Los prefijos más largos van primero: "sk-ant-" y "sk-or-" también
- * empiezan con el "sk-" de OpenAI.
- */
+/** Prefijos de todos los proveedores, de más largo a más corto: "sk-ant-" y "sk-or-" también empiezan con el "sk-" de OpenAI. */
+const PREFIJOS = Object.values(PROVEEDORES)
+  .flatMap((p) => p.prefijos.map((prefijo) => ({ prefijo, proveedor: p.id })))
+  .sort((a, b) => b.prefijo.length - a.prefijo.length);
+
+/** Proveedor al que pertenece una clave según su prefijo, o null si no se reconoce. */
 export function proveedorDeClave(clave: string): ProveedorIA | null {
   const limpia = clave.trim();
-  if (limpia.startsWith("sk-ant-")) return "anthropic";
-  if (limpia.startsWith("sk-or-")) return "openrouter";
-  if (limpia.startsWith("AIza")) return "gemini";
-  if (limpia.startsWith("sk-")) return "openai";
-  return null;
+  return PREFIJOS.find((p) => limpia.startsWith(p.prefijo))?.proveedor ?? null;
 }
 
 /** Últimos caracteres de la clave, lo único que se vuelve a mostrar después de guardarla. */
@@ -129,6 +126,16 @@ export interface AccesoIA {
   verificadoEn: string | null;
   actualizadoEn: string | null;
 }
+
+/** El acceso de una cuenta que aún no lo configura. */
+export const SIN_ACCESO: AccesoIA = {
+  estado: "sin-configurar",
+  proveedor: null,
+  modelo: null,
+  sufijo: null,
+  verificadoEn: null,
+  actualizadoEn: null,
+};
 
 /** Motivos por los que una operación con IA puede fallar. El cliente arma su mensaje y su acción con ellos. */
 export const CodigoErrorIA = z.enum([

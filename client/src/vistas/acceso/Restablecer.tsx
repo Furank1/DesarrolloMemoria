@@ -1,10 +1,9 @@
-import { RestablecerEntrada } from "@der/shared";
+import { camposDeZod, RestablecerEntrada } from "@der/shared";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ErrorDeApi } from "../../api/cliente";
 import { Aviso, Boton, Campo } from "../../componentes/Formulario";
 import { TarjetaAcceso } from "../../componentes/TarjetaAcceso";
-import { erroresPorCampo } from "../../utilidades/validacion";
 
 const pedirOtro = <Link to="/recuperar" className="font-semibold underline">Solicita uno nuevo</Link>;
 
@@ -23,7 +22,7 @@ export function Restablecer() {
     e.preventDefault();
     setErrorGeneral(null);
     const parseo = RestablecerEntrada.safeParse({ token, contrasena: valores.contrasena });
-    if (!parseo.success) return setErrores(erroresPorCampo(parseo.error));
+    if (!parseo.success) return setErrores(camposDeZod(parseo.error));
     // La repetición solo existe en el formulario; el servidor no la recibe.
     if (valores.repetir !== valores.contrasena) return setErrores({ repetir: "Las contraseñas no coinciden." });
     setErrores({});

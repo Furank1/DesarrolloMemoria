@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     // Los mismos puertos que server/.env (cliente 5173, API 3000). Las
-    // instancias de scripts/dev-estetica.mjs y dev-verificacion.mjs los cambian.
+    // instancia de scripts/dev-verificacion.mjs los cambia.
     port: Number(process.env.PUERTO_CLIENTE ?? 5173),
     strictPort: true,
     proxy: {

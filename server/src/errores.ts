@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
-import type { ErrorApi } from "@der/shared";
+import { camposDeZod, type ErrorApi } from "@der/shared";
 
 /** Error con código HTTP, para lanzar desde los servicios. */
 export class ErrorHttp extends Error {
@@ -13,16 +13,6 @@ export class ErrorHttp extends Error {
   ) {
     super(mensaje);
   }
-}
-
-/** Convierte un ZodError en el mapa campo -> primer mensaje. */
-export function camposDeZod(error: ZodError): Record<string, string> {
-  const campos: Record<string, string> = {};
-  for (const problema of error.issues) {
-    const clave = problema.path.join(".") || "_";
-    if (!(clave in campos)) campos[clave] = problema.message;
-  }
-  return campos;
 }
 
 export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => {
