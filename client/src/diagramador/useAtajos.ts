@@ -11,11 +11,12 @@ function escribiendo(objetivo: EventTarget | null): boolean {
 /**
  * Atajos de teclado: los de ATAJOS_FIGURAS y ATAJOS_EDICION, más Ctrl+Mayús+Z
  * para rehacer y F2 para renombrar. No actúan mientras se escribe en un
- * campo, salvo Ctrl+S.
+ * campo, salvo Ctrl+S, ni en un diagramador de solo lectura (`activos`).
  */
-export function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuAbierto: boolean, guardar?: () => void) {
+export function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void, menuAbierto: boolean, guardar?: () => void, activos = true) {
   const almacen = useAlmacen();
   useEffect(() => {
+    if (!activos) return;
     function alPresionar(e: KeyboardEvent) {
       if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -62,5 +63,5 @@ export function useAtajos(agregar: (v: Variante) => void, cerrarMenu: () => void
     }
     document.addEventListener("keydown", alPresionar);
     return () => document.removeEventListener("keydown", alPresionar);
-  }, [almacen, agregar, cerrarMenu, menuAbierto, guardar]);
+  }, [almacen, agregar, cerrarMenu, menuAbierto, guardar, activos]);
 }

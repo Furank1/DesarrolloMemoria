@@ -69,9 +69,20 @@ function Separador() {
 /**
  * Barra flotante al pie del lienzo: las figuras de la notación, deshacer y
  * rehacer, zoom, orden automático, minimapa y la guía de uso.
- * Flota sobre el lienzo para que el diagrama ocupe todo el espacio.
+ * Flota sobre el lienzo para que el diagrama ocupe todo el espacio. En solo
+ * lectura quedan el zoom y el minimapa.
  */
-export function BarraInferior({ onAgregar, onOrdenar, ordenando }: { onAgregar: (variante: Variante) => void; onOrdenar: () => void; ordenando: boolean }) {
+export function BarraInferior({
+  onAgregar,
+  onOrdenar,
+  ordenando,
+  soloLectura = false,
+}: {
+  onAgregar: (variante: Variante) => void;
+  onOrdenar: () => void;
+  ordenando: boolean;
+  soloLectura?: boolean;
+}) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow<NodoDER, AristaDER>();
   const { zoom } = useViewport();
   const [guia, setGuia] = useState(false);
@@ -91,15 +102,19 @@ export function BarraInferior({ onAgregar, onOrdenar, ordenando }: { onAgregar: 
         data-recorrido="barra"
         className="nodrag nopan pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-linea bg-superficie px-1.5 py-1 shadow-suave"
       >
-        <Paleta onAgregar={onAgregar} />
-        <Separador />
-        <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" pista="Deshacer" atajo="Ctrl+Z" onClick={deshacer} deshabilitado={!puedeDeshacer}>
-          <Icono nombre="deshacer" />
-        </BotonHerramienta>
-        <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" pista="Rehacer" atajo="Ctrl+Y" onClick={rehacer} deshabilitado={!puedeRehacer}>
-          <Icono nombre="rehacer" />
-        </BotonHerramienta>
-        <Separador />
+        {soloLectura ? null : (
+          <>
+            <Paleta onAgregar={onAgregar} />
+            <Separador />
+            <BotonHerramienta etiqueta="Deshacer (Ctrl+Z)" pista="Deshacer" atajo="Ctrl+Z" onClick={deshacer} deshabilitado={!puedeDeshacer}>
+              <Icono nombre="deshacer" />
+            </BotonHerramienta>
+            <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" pista="Rehacer" atajo="Ctrl+Y" onClick={rehacer} deshabilitado={!puedeRehacer}>
+              <Icono nombre="rehacer" />
+            </BotonHerramienta>
+            <Separador />
+          </>
+        )}
         <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 200 })}>
           <Icono nombre="menos" />
         </BotonHerramienta>
@@ -120,36 +135,40 @@ export function BarraInferior({ onAgregar, onOrdenar, ordenando }: { onAgregar: 
           <Icono nombre="ajustar" />
         </BotonHerramienta>
         <Separador />
-        <BotonHerramienta etiqueta="Ordenar el diagrama" pista="Ordenar automáticamente (se deshace con Ctrl+Z)" onClick={onOrdenar} deshabilitado={!hayVarios || ordenando}>
-          <Icono nombre={ordenando ? "girando" : "ordenar"} className={`h-4 w-4 ${ordenando ? "animate-spin" : ""}`} />
-        </BotonHerramienta>
+        {soloLectura ? null : (
+          <BotonHerramienta etiqueta="Ordenar el diagrama" pista="Ordenar automáticamente (se deshace con Ctrl+Z)" onClick={onOrdenar} deshabilitado={!hayVarios || ordenando}>
+            <Icono nombre={ordenando ? "girando" : "ordenar"} className={`h-4 w-4 ${ordenando ? "animate-spin" : ""}`} />
+          </BotonHerramienta>
+        )}
         <BotonHerramienta etiqueta="Minimapa" pista={minimapa ? "Ocultar el minimapa" : "Mostrar el minimapa"} aria-pressed={minimapa} activo={minimapa} onClick={() => alternar("minimapa")}>
           <Icono nombre="mapa" />
         </BotonHerramienta>
-        <Popover.Root open={guia} onOpenChange={setGuia}>
-          <Popover.Trigger asChild>
-            <BotonHerramienta etiqueta="Guía de uso" activo={guia}>
-              <Icono nombre="ayuda" />
-            </BotonHerramienta>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content
-              side="top"
-              align="end"
-              sideOffset={12}
-              collisionPadding={12}
-              aria-label="Guía de uso del diagramador"
-              className="flotante z-40 max-h-[min(640px,calc(100vh-120px))] w-[400px] overflow-y-auto rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
-            >
-              <Guia
-                onRecorrido={() => {
-                  setGuia(false);
-                  window.dispatchEvent(new CustomEvent(EVENTO_RECORRIDO));
-                }}
-              />
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+        {soloLectura ? null : (
+          <Popover.Root open={guia} onOpenChange={setGuia}>
+            <Popover.Trigger asChild>
+              <BotonHerramienta etiqueta="Guía de uso" activo={guia}>
+                <Icono nombre="ayuda" />
+              </BotonHerramienta>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                side="top"
+                align="end"
+                sideOffset={12}
+                collisionPadding={12}
+                aria-label="Guía de uso del diagramador"
+                className="flotante z-40 max-h-[min(640px,calc(100vh-120px))] w-[400px] overflow-y-auto rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
+              >
+                <Guia
+                  onRecorrido={() => {
+                    setGuia(false);
+                    window.dispatchEvent(new CustomEvent(EVENTO_RECORRIDO));
+                  }}
+                />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        )}
       </div>
     </div>
   );

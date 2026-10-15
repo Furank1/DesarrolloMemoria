@@ -61,6 +61,12 @@ export interface PropsDiagramador {
    * suyo en esa esquina (una ventana o un botón), para no taparlo.
    */
   posicionPropiedades?: PosicionPanel;
+  /**
+   * HU-17. Solo para mirar, como la solución de un estudiante que abre el
+   * docente: se puede desplazar y hacer zoom, pero no seleccionar, mover,
+   * conectar, renombrar ni agregar.
+   */
+  soloLectura?: boolean;
 }
 
 /**
@@ -79,7 +85,7 @@ export interface ControlDiagramador {
  * ejercicios y editor del diagrama de referencia del docente.
  */
 export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(function Diagramador(
-  { inicial, onCambio, onObservaciones, guardado, recorrido, pasosExtra, posicionPropiedades },
+  { inicial, onCambio, onObservaciones, guardado, recorrido, pasosExtra, posicionPropiedades, soloLectura = false },
   control,
 ) {
   // Proveedores propios: el diagramador también se monta fuera de la aplicación (pruebas).
@@ -95,6 +101,7 @@ export const Diagramador = forwardRef<ControlDiagramador, PropsDiagramador>(func
             recorrido={recorrido}
             pasosExtra={pasosExtra}
             posicionPropiedades={posicionPropiedades}
+            soloLectura={soloLectura}
             control={control}
           />
         </ReactFlowProvider>
@@ -154,6 +161,7 @@ interface PropsMarco {
   recorrido?: string;
   pasosExtra?: PasoRecorrido[];
   posicionPropiedades?: PosicionPanel;
+  soloLectura: boolean;
   control: ForwardedRef<ControlDiagramador>;
 }
 
@@ -162,7 +170,7 @@ interface PropsMarco {
  * (recorrido, arrastre desde la paleta, conexiones, guías, orden, eliminación
  * y atajos); aquí solo se componen.
  */
-function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido, pasosExtra, posicionPropiedades, control }: PropsMarco) {
+function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido, pasosExtra, posicionPropiedades, soloLectura, control }: PropsMarco) {
   const almacen = useAlmacen();
   const nodos = useDiagrama((s) => s.nodos);
   const aristas = useDiagrama((s) => s.aristas);
@@ -297,7 +305,7 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
   const { guias, alCambiarNodos } = useGuiasAlineacion(aplicarCambiosNodos);
   const { ordenar, ordenando } = useOrdenar();
   const { antesDeEliminar, alEliminar, confirmacion, responderConfirmacion } = useEliminacion();
-  useAtajos(agregar, cerrarMenu, !!menu, guardado?.onGuardar);
+  useAtajos(agregar, cerrarMenu, !!menu, guardado?.onGuardar, !soloLectura);
 
   const cerrarFlotantes = useCallback(() => {
     setMenu(null);
@@ -310,9 +318,9 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
         ref={lienzo}
         data-recorrido="lienzo"
         className="absolute inset-0"
-        onDragOver={alArrastrarEncima}
-        onDrop={alSoltar}
-        onPointerMove={alMoverPuntero}
+        onDragOver={soloLectura ? undefined : alArrastrarEncima}
+        onDrop={soloLectura ? undefined : alSoltar}
+        onPointerMove={soloLectura ? undefined : alMoverPuntero}
       >
         <ContextoObservaciones.Provider value={observacionesPorElemento}>
           <ReactFlow<NodoDER, AristaDER>
@@ -336,9 +344,13 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
             onBeforeDelete={antesDeEliminar}
             onDelete={alEliminar}
             isValidConnection={esConexionValida}
-            onNodeDoubleClick={(_, n) => almacen.getState().editar(n.id)}
+            nodesDraggable={!soloLectura}
+            nodesConnectable={!soloLectura}
+            elementsSelectable={!soloLectura}
+            edgesReconnectable={!soloLectura}
+            onNodeDoubleClick={soloLectura ? undefined : (_, n) => almacen.getState().editar(n.id)}
             onDoubleClick={(e) => {
-              if ((e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
+              if (!soloLectura && (e.target as Element).classList.contains("react-flow__pane")) abrirMenu({ x: e.clientX, y: e.clientY }, null);
             }}
             onPaneClick={cerrarFlotantes}
             onMoveStart={cerrarFlotantes}
@@ -348,12 +360,12 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
             minZoom={0.3}
             maxZoom={2}
             zoomOnDoubleClick={false}
-            deleteKeyCode={["Delete", "Backspace"]}
+            deleteKeyCode={soloLectura ? null : ["Delete", "Backspace"]}
             fitView={ajustarAlInicio}
             fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
             proOptions={{ hideAttribution: true }}
             colorMode={tema === "oscuro" ? "dark" : "light"}
-            className={`lienzo-der${conectando ? " conectando" : ""}`}
+            className={`lienzo-der${conectando ? " conectando" : ""}${soloLectura ? " solo-lectura" : ""}`}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} color="var(--color-cuadricula)" />
             {minimapa ? (
@@ -380,10 +392,14 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
             ) : null}
           </ReactFlow>
         </ContextoObservaciones.Provider>
-        <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
-        <Inspector posicion={posicionPropiedades} />
-        <AvisoLienzo />
-        <MenuRapido lienzo={lienzo} />
+        {soloLectura ? null : (
+          <>
+            <EstadoVacio onAgregarEntidad={() => agregar("entidad")} />
+            <Inspector posicion={posicionPropiedades} />
+            <AvisoLienzo />
+            <MenuRapido lienzo={lienzo} />
+          </>
+        )}
         {menu ? (
           <MenuCreacion
             menu={menu}
@@ -396,8 +412,8 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
           />
         ) : null}
       </div>
-      <EstadoNotacion observaciones={observaciones} onIrA={irA} />
-      <BarraInferior onAgregar={agregar} onOrdenar={() => void ordenar()} ordenando={ordenando} />
+      {soloLectura ? null : <EstadoNotacion observaciones={observaciones} onIrA={irA} />}
+      <BarraInferior onAgregar={agregar} onOrdenar={() => void ordenar()} ordenando={ordenando} soloLectura={soloLectura} />
       {enRecorrido ? <Recorrido pasos={pasosExtra?.length ? [...PASOS_RECORRIDO, ...pasosExtra] : PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
       <div role="status" aria-live="polite" className="sr-only">
         {anuncio ? <span key={anuncio.id}>{anuncio.texto}</span> : null}

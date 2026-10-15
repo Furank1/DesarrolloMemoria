@@ -127,3 +127,26 @@ describe("HU-06 diagramador (interfaz)", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
+
+describe("HU-17 diagramador de solo lectura", () => {
+  const diagrama = {
+    version: 1 as const,
+    nodos: [{ id: "socio", tipo: "entidad" as const, nombre: "Socio", x: 100, y: 100, debil: false }],
+    aristas: [],
+  };
+
+  it("muestra el diagrama con zoom, sin paleta, deshacer ni atajos para agregar", () => {
+    render(
+      <div style={{ width: 1000, height: 700 }}>
+        <Diagramador inicial={diagrama} soloLectura />
+      </div>,
+    );
+    expect(screen.getByText("Socio")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Elementos" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deshacer (Ctrl+Z)" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Acercar" })).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "e" });
+    expect(screen.queryByRole("textbox", { name: "Nombre del elemento" })).toBeNull();
+    expect(screen.getAllByText("Socio")).toHaveLength(1);
+  });
+});

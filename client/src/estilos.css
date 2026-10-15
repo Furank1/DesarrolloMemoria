@@ -714,3 +714,12 @@ button:not(:disabled):active {
     transform: none;
   }
 }
+
+/*
+ * HU-17. Diagramador de solo lectura: los puntos de conexión siguen en el DOM,
+ * porque las líneas se anclan en ellos, pero no se ven ni reciben el puntero.
+ */
+.lienzo-der.solo-lectura .react-flow__handle {
+  visibility: hidden;
+  pointer-events: none;
+}
