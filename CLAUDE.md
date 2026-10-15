@@ -16,6 +16,7 @@ npm run test:visual  # regresión visual con Playwright (levanta su propia insta
 
 - Una prueba suelta: `npm test -w server -- grupos` o `npm test -w client -- diagramador/estado`.
 - `node scripts/dev-verificacion.mjs`: instancia aparte (cliente 5175, API 3002) con base en memoria y docente de prueba; `node scripts/sembrar-verificacion.mjs` le carga datos de ejemplo. Úsala para revisar vistas sin tocar `server/data/` ni `server/.env`.
+- `node scripts/dev-verificacion.mjs --volumen`: la misma instancia, pero sobre `server/data/volumen.db`, que la primera vez se llena con un semestre de datos (`server/src/db/volumen.ts`: 72 estudiantes, cuatro grupos, rutas, soluciones y retroalimentaciones). Para ver la plataforma con volumen real; se regenera borrando ese archivo.
 - Antes de dar algo por terminado: `npm run typecheck`, `npm run lint` y `npm test`. Si cambió la interfaz, también `npm run test:visual`.
 
 ## Estructura
