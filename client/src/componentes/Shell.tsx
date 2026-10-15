@@ -35,7 +35,7 @@ const menuDocente: Item[] = [
 ];
 
 /** Vistas con diagramador: el lienzo ocupa todo el alto que queda, sin desplazar la página. */
-const VISTAS_EDITOR = [/^\/estudiante\/ejercicios\/[^/]+$/, /^\/estudiante\/practica\/[^/]+$/, /^\/docente\/ejercicios\/[^/]+$/];
+const VISTAS_EDITOR = [/^\/estudiante\/ejercicios\/[^/]+$/, /^\/estudiante\/practica\/[^/]+$/, /^\/docente\/ejercicios\/[^/]+$/, /^\/docente\/grupos\/[^/]+\/soluciones\//];
 
 /**
  * Ítem de navegación. El activo se marca con una "hoja" que se desliza de un

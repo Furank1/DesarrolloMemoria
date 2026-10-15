@@ -2,6 +2,7 @@ import { Router } from "express";
 import { AgregarIntegranteEntrada, AsignarEjercicioEntrada, GrupoEntrada, ReordenarNivelEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
 import { idDeRuta } from "../parametros.js";
+import { avanceGrupo, solucionDeIntegrante } from "./avance.js";
 import { asignarEjercicio, quitarEjercicio, reordenarNivel } from "./ruta.js";
 import { actualizarGrupo, agregarIntegrante, crearGrupo, eliminarGrupo, listarGrupos, obtenerGrupo, quitarIntegrante } from "./servicio.js";
 
@@ -70,4 +71,16 @@ rutasGrupos.delete("/:id/ruta/:ejercicioId", (req, res) => {
   const id = idDe(req.params.id);
   quitarEjercicio(id, idDe(req.params.ejercicioId, "Ese ejercicio no está en la ruta de este grupo."));
   res.json({ grupo: obtenerGrupo(id) });
+});
+
+/** HU-17. Avance de los integrantes por la ruta del grupo. */
+rutasGrupos.get("/:id/avance", (req, res) => {
+  res.json({ avance: avanceGrupo(idDe(req.params.id)) });
+});
+
+/** HU-17. La solución de un integrante en un ejercicio de la ruta, solo para mirarla. */
+rutasGrupos.get("/:id/integrantes/:usuarioId/soluciones/:ejercicioId", (req, res) => {
+  const usuarioId = idDe(req.params.usuarioId, "Ese estudiante no integra este grupo.");
+  const ejercicioId = idDe(req.params.ejercicioId, "Ese ejercicio no está en la ruta de este grupo.");
+  res.json({ solucion: solucionDeIntegrante(idDe(req.params.id), usuarioId, ejercicioId) });
 });

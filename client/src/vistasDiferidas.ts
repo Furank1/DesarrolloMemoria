@@ -23,6 +23,7 @@ export const editorEjercicio = diferida(() => import("./vistas/docente/EditorEje
 export const ejerciciosDocente = diferida(() => import("./vistas/docente/Ejercicios").then((m) => ({ default: m.EjerciciosDocente })));
 export const gruposDocente = diferida(() => import("./vistas/docente/Grupos").then((m) => ({ default: m.GruposDocente })));
 export const grupoDetalle = diferida(() => import("./vistas/docente/GrupoDetalle").then((m) => ({ default: m.GrupoDetalle })));
+export const solucionIntegrante = diferida(() => import("./vistas/docente/SolucionIntegrante").then((m) => ({ default: m.SolucionIntegrante })));
 export const cuentasDocente = diferida(() => import("./vistas/docente/Cuentas").then((m) => ({ default: m.CuentasDocente })));
 export const perfil = diferida(() => import("./vistas/comunes/Perfil").then((m) => ({ default: m.Perfil })));
 export const accesoIA = diferida(() => import("./vistas/comunes/AccesoIA").then((m) => ({ default: m.AccesoIA })));
@@ -34,6 +35,7 @@ const PRECARGAS: [RegExp, () => unknown][] = [
   [/^\/estudiante\/grupos\/.+/, grupoEstudiante.precargar],
   [/^\/docente\/ejercicios\/.+/, editorEjercicio.precargar],
   [/^\/docente\/ejercicios$/, ejerciciosDocente.precargar],
+  [/^\/docente\/grupos\/[^/]+\/soluciones\/.+/, solucionIntegrante.precargar],
   [/^\/docente\/grupos\/.+/, grupoDetalle.precargar],
   [/^\/docente\/grupos$/, gruposDocente.precargar],
   [/^\/docente\/cuentas$/, cuentasDocente.precargar],

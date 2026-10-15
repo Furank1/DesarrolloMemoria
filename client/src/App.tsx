@@ -27,6 +27,7 @@ import {
   gruposDocente,
   perfil,
   resolverEjercicio,
+  solucionIntegrante,
 } from "./vistasDiferidas";
 
 const EditorPractica = editorPractica.Componente;
@@ -36,6 +37,7 @@ const EditorEjercicio = editorEjercicio.Componente;
 const EjerciciosDocente = ejerciciosDocente.Componente;
 const GruposDocente = gruposDocente.Componente;
 const GrupoDetalle = grupoDetalle.Componente;
+const SolucionIntegrante = solucionIntegrante.Componente;
 const CuentasDocente = cuentasDocente.Componente;
 const Perfil = perfil.Componente;
 const AccesoIA = accesoIA.Componente;
@@ -96,6 +98,7 @@ function Rutas() {
           <Route path="/docente/ejercicios/:id" element={<EditorEjercicio />} />
           <Route path="/docente/grupos" element={<GruposDocente />} />
           <Route path="/docente/grupos/:id" element={<GrupoDetalle />} />
+          <Route path="/docente/grupos/:id/soluciones/:usuarioId/:ejercicioId" element={<SolucionIntegrante />} />
           <Route path="/docente/cuentas" element={<CuentasDocente />} />
         </Route>
       </Route>

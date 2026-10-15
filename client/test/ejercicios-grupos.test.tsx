@@ -42,11 +42,22 @@ let grupo: {
   ruta: ReturnType<typeof nivelesVacios>;
 };
 let peticiones: { metodo: string; url: string; cuerpo: unknown }[];
+let avance: { integrantes: unknown[]; ejercicios: unknown[] };
+
+const SOLUCION = {
+  grupo: { id: 3, nombre: "Sección 1" },
+  integrante: { id: 5, nombre: "Camila Rojas" },
+  ejercicio: { id: 7, titulo: "Hotel", minimundo: "Un hotel registra a sus huéspedes.", dificultad: "basico" },
+  contenido: { version: 1, nodos: [{ id: "h", tipo: "entidad", nombre: "Huésped", x: 0, y: 0, debil: false }], aristas: [] },
+  terminadoEn: "2026-10-10 12:00:00",
+  actualizadoEn: "2026-10-10 12:00:00",
+};
 
 beforeEach(() => {
   guardarToken("t");
   useSesion.setState({ usuario: null, cargando: true });
   peticiones = [];
+  avance = { integrantes: [], ejercicios: [] };
   grupo = { id: 3, nombre: "Sección 1", descripcion: "Primer semestre", ejercicios: 0, creadoEn: "2026-09-28 10:00:00", integrantes: [], ruta: nivelesVacios() };
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
     const url = String(entrada);
@@ -63,6 +74,8 @@ beforeEach(() => {
       grupo = { ...grupo, integrantes: [{ id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", agregadoEn: "2026-09-28 12:00:00" }] };
       return respuesta(201, { grupo });
     }
+    if (url.endsWith("/grupos/3/avance")) return respuesta(200, { avance });
+    if (url.endsWith("/grupos/3/integrantes/5/soluciones/7")) return respuesta(200, { solucion: SOLUCION });
     if (url.endsWith("/grupos/3/ruta") && metodo === "POST") return respuesta(201, { grupo });
     if (url.endsWith("/grupos/3/ruta/orden")) return respuesta(200, { grupo });
     return respuesta(404, { error: "no" });
@@ -183,4 +196,42 @@ describe("HU-15 ruta del grupo (cliente)", () => {
     expect(await screen.findByText(/2 integrantes ya tienen una solución/)).toBeInTheDocument();
     expect(peticiones.some((p) => p.metodo === "DELETE")).toBe(false);
   });
+});
+
+describe("HU-17 avance del grupo (cliente)", () => {
+  beforeEach(() => {
+    avance = {
+      integrantes: [
+        { id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", nivel: "intermedio", completados: 1, estados: { 7: "terminado", 9: "sin-empezar" } },
+        { id: 6, nombre: "Ana Pérez", correo: "ana@u.cl", nivel: "basico", completados: 0, estados: { 7: "en-curso", 9: "sin-empezar" } },
+      ],
+      ejercicios: [
+        { id: 7, titulo: "Hotel", nivel: "basico", completados: 1 },
+        { id: 9, titulo: "Clínica", nivel: "intermedio", completados: 0 },
+      ],
+    };
+  });
+
+  it("muestra el avance por integrante y por ejercicio, ordenable, con enlace a cada solución empezada", async () => {
+    montar("/docente/grupos/3");
+    const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
+    const filas = await within(seccion).findAllByRole("row");
+    expect(within(filas[1]!).getByText("Ana Pérez")).toBeInTheDocument();
+    expect(within(seccion).getByText("Básico · 1 de 2")).toBeInTheDocument();
+    expect(within(seccion).getByRole("link", { name: /Ver la solución de Camila Rojas en «Hotel»/ })).toHaveAttribute("href", "/docente/grupos/3/soluciones/5/7");
+    // Sin empezar no hay nada que abrir.
+    expect(within(seccion).queryByRole("link", { name: /«Clínica»/ })).toBeNull();
+
+    fireEvent.change(within(seccion).getByRole("combobox"), { target: { value: "mas" } });
+    expect(within(within(seccion).getAllByRole("row")[1]!).getByText("Camila Rojas")).toBeInTheDocument();
+  });
+
+  it("abre la solución de un integrante en solo lectura, con el minimundo", async () => {
+    montar("/docente/grupos/3/soluciones/5/7");
+    expect(await screen.findByText("Un hotel registra a sus huéspedes.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Hotel" })).toBeInTheDocument();
+    expect(screen.getByText("Huésped")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Elementos" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver al grupo" })).toHaveAttribute("href", "/docente/grupos/3");
+  }, 15_000);
 });

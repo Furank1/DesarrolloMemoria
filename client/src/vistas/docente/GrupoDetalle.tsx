@@ -12,13 +12,14 @@ import { Pagina } from "../../componentes/Shell";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
+import { AvanceGrupo } from "./grupo/AvanceGrupo";
 import { RutaGrupo } from "./grupo/RutaGrupo";
 import { DialogoGrupo } from "./Grupos";
 
 /** Cuántos estudiantes se sugieren como máximo al buscar. */
 const MAX_SUGERENCIAS = 8;
 
-/** HU-14 y HU-15. Un grupo: sus datos, sus integrantes y su ruta de ejercicios. */
+/** HU-14, HU-15 y HU-17. Un grupo: sus datos, sus integrantes, su ruta de ejercicios y el avance de cada integrante. */
 export function GrupoDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -213,6 +214,8 @@ export function GrupoDetalle() {
       </section>
 
       <RutaGrupo grupo={grupo} onCambio={setGrupo} onError={mostrarError} />
+
+      <AvanceGrupo grupo={grupo} />
 
       {editando ? (
         <DialogoGrupo

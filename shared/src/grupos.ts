@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { Diagrama } from "./diagrama.js";
 import { Dificultad, ETIQUETA_DIFICULTAD } from "./ejercicios.js";
+import type { EnunciadoEjercicio, EstadoResolucion } from "./resolucion.js";
 
 /*
  * Grupos de trabajo (HU-14): el docente reúne estudiantes de un curso o
@@ -106,4 +108,40 @@ export function huecoEnRuta(cantidades: Record<Dificultad, number>): Dificultad 
 /** HU-15. Por qué un nivel no puede quedar vacío, en palabras del docente. */
 export function mensajeHueco(nivel: Dificultad): string {
   return `El nivel ${ETIQUETA_DIFICULTAD[nivel]} no puede quedar vacío entre otros dos niveles con ejercicios.`;
+}
+
+/** HU-17. Avance de un integrante por la ruta del grupo. */
+export interface AvanceIntegrante {
+  id: number;
+  nombre: string;
+  correo: string;
+  /** El nivel más alto que desbloqueó; null si la ruta está vacía. */
+  nivel: Dificultad | null;
+  completados: number;
+  /** Estado de cada ejercicio de la ruta, por id. */
+  estados: Record<number, EstadoResolucion>;
+}
+
+/** HU-17. Un ejercicio de la ruta con cuántos integrantes lo completaron. */
+export interface AvanceEjercicio {
+  id: number;
+  titulo: string;
+  nivel: Dificultad;
+  completados: number;
+}
+
+/** HU-17. Avance del grupo: por integrante y por ejercicio. No incluye retroalimentaciones. */
+export interface AvanceGrupo {
+  integrantes: AvanceIntegrante[];
+  ejercicios: AvanceEjercicio[];
+}
+
+/** HU-17. La solución de un integrante, para que el docente la mire sin modificarla. */
+export interface SolucionIntegrante {
+  grupo: { id: number; nombre: string };
+  integrante: { id: number; nombre: string };
+  ejercicio: EnunciadoEjercicio;
+  contenido: Diagrama;
+  terminadoEn: string | null;
+  actualizadoEn: string;
 }

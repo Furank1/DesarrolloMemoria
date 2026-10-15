@@ -227,3 +227,62 @@ describe("HU-15 ruta del grupo", () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe("HU-17 avance del grupo", () => {
+  async function preparar() {
+    const id = await crear();
+    await como("post", `/${id}/integrantes`).send({ usuarioId: idCamila });
+    await como("post", `/${id}/integrantes`).send({ usuarioId: idTomas });
+    const [a, b] = [ejercicio("Biblioteca", "basico"), ejercicio("Clínica", "intermedio")];
+    await como("post", `/${id}/ruta`).send({ ejercicioId: a });
+    await como("post", `/${id}/ruta`).send({ ejercicioId: b });
+    const tokenCamila = (await request(app).post("/api/auth/login").send({ correo: camila.correo, contrasena: camila.contrasena })).body.token;
+    const resolver = (ruta: string) => request(app).post(`/api/resolucion${ruta}`).set("Authorization", `Bearer ${tokenCamila}`);
+    const { diagrama } = (await resolver(`/${a}`)).body;
+    const contenido = { version: 1, nodos: [{ id: "e1", tipo: "entidad", nombre: "Socio", x: 0, y: 0, debil: false }], aristas: [] };
+    await request(app).put(`/api/diagramas/${diagrama.id}`).set("Authorization", `Bearer ${tokenCamila}`).send({ contenido });
+    await request(app).put(`/api/resolucion/${a}/terminado`).set("Authorization", `Bearer ${tokenCamila}`).send({ terminado: true });
+    // Una retroalimentación que el docente no debe ver.
+    db().prepare("INSERT INTO retroalimentacion (diagrama_id, instantanea_json, texto, proveedor, modelo) VALUES (?, '{}', 'Pista privada', 'p', 'm')").run(diagrama.id);
+    return { id, a, b };
+  }
+
+  it("muestra por integrante el nivel y los completados, y por ejercicio cuántos lo completaron", async () => {
+    const { id, a, b } = await preparar();
+    const r = await como("get", `/${id}/avance`);
+    expect(r.status).toBe(200);
+    const [deCamila, deTomas] = r.body.avance.integrantes;
+    expect(deCamila).toMatchObject({ nombre: "Camila Rojas", nivel: "intermedio", completados: 1, estados: { [a]: "terminado", [b]: "sin-empezar" } });
+    expect(deTomas).toMatchObject({ nombre: "Tomás Muñoz", nivel: "basico", completados: 0 });
+    expect(r.body.avance.ejercicios).toEqual([
+      { id: a, titulo: "Biblioteca", nivel: "basico", completados: 1 },
+      { id: b, titulo: "Clínica", nivel: "intermedio", completados: 0 },
+    ]);
+    expect(JSON.stringify(r.body)).not.toContain("Pista privada");
+  });
+
+  it("abre la solución de un integrante sin su historial de retroalimentaciones", async () => {
+    const { id, a } = await preparar();
+    const r = await como("get", `/${id}/integrantes/${idCamila}/soluciones/${a}`);
+    expect(r.status).toBe(200);
+    expect(r.body.solucion).toMatchObject({ integrante: { nombre: "Camila Rojas" }, ejercicio: { titulo: "Biblioteca" }, contenido: { nodos: [{ nombre: "Socio" }] } });
+    expect(r.body.solucion.terminadoEn).toBeTruthy();
+    expect(JSON.stringify(r.body)).not.toContain("Pista privada");
+  });
+
+  it("no abre soluciones fuera del grupo o de su ruta, ni las que no existen", async () => {
+    const { id, a, b } = await preparar();
+    const otro = await crear("Sección 2");
+    expect((await como("get", `/${otro}/integrantes/${idCamila}/soluciones/${a}`)).status).toBe(404);
+    const fuera = ejercicio("Hotel", "basico");
+    expect((await como("get", `/${id}/integrantes/${idCamila}/soluciones/${fuera}`)).status).toBe(404);
+    expect((await como("get", `/${id}/integrantes/${idTomas}/soluciones/${a}`)).status).toBe(404);
+    expect((await como("get", `/${id}/integrantes/${idCamila}/soluciones/${b}`)).status).toBe(404);
+  });
+
+  it("es exclusivo del docente", async () => {
+    const { id } = await preparar();
+    const estudiante = (await request(app).post("/api/auth/login").send({ correo: camila.correo, contrasena: camila.contrasena })).body.token;
+    expect((await request(app).get(`/api/grupos/${id}/avance`).set("Authorization", `Bearer ${estudiante}`)).status).toBe(403);
+  });
+});
