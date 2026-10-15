@@ -171,7 +171,7 @@ describe("HU-15 ruta del grupo (cliente)", () => {
     ];
     grupo.ruta[1]!.ejercicios = [{ id: 9, titulo: "Clínica", nivel: "intermedio", soluciones: 0 }];
     grupo.ruta[2]!.ejercicios = [{ id: 10, titulo: "Aerolínea", nivel: "avanzado", soluciones: 0 }];
-    montar("/docente/grupos/3");
+    montar("/docente/grupos/3?vista=ruta");
     const intermedio = await screen.findByRole("listitem", { name: "Nivel Intermedio" });
     expect(within(intermedio).getByRole("button", { name: "Quitar «Clínica» de la ruta" })).toBeDisabled();
     expect(within(intermedio).getByText(/no puede quedar vacío/)).toBeInTheDocument();
@@ -191,7 +191,7 @@ describe("HU-15 ruta del grupo (cliente)", () => {
   it("pide confirmación antes de quitar un ejercicio con soluciones", async () => {
     grupo.ruta = nivelesVacios();
     grupo.ruta[0]!.ejercicios = [{ id: 8, titulo: "Cine", nivel: "basico", soluciones: 2 }];
-    montar("/docente/grupos/3");
+    montar("/docente/grupos/3?vista=ruta");
     fireEvent.click(await screen.findByRole("button", { name: "Quitar «Cine» de la ruta" }));
     expect(await screen.findByText(/2 integrantes ya tienen una solución/)).toBeInTheDocument();
     expect(peticiones.some((p) => p.metodo === "DELETE")).toBe(false);
@@ -214,16 +214,27 @@ describe("HU-17 avance del grupo (cliente)", () => {
 
   it("muestra el avance por integrante y por ejercicio, ordenable, con enlace a cada solución empezada", async () => {
     montar("/docente/grupos/3");
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Avance" }));
     const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
+    // Dos filas de encabezado: los niveles y, debajo, sus ejercicios.
     const filas = await within(seccion).findAllByRole("row");
-    expect(within(filas[1]!).getByText("Ana Pérez")).toBeInTheDocument();
-    expect(within(seccion).getByText("Básico · 1 de 2")).toBeInTheDocument();
+    expect(within(filas[2]!).getByText("Ana Pérez")).toBeInTheDocument();
+    expect(within(filas[2]!).getByText("Básico · 0 de 2")).toBeInTheDocument();
+    expect(within(seccion).getByRole("columnheader", { name: /Hotel\s*1 de 2/ })).toBeInTheDocument();
+    expect(within(seccion).getByText("Nivel alcanzado: 1 en Básico, 1 en Intermedio.")).toBeInTheDocument();
     expect(within(seccion).getByRole("link", { name: /Ver la solución de Camila Rojas en «Hotel»/ })).toHaveAttribute("href", "/docente/grupos/3/soluciones/5/7");
     // Sin empezar no hay nada que abrir.
     expect(within(seccion).queryByRole("link", { name: /«Clínica»/ })).toBeNull();
 
     fireEvent.change(within(seccion).getByRole("combobox"), { target: { value: "mas" } });
-    expect(within(within(seccion).getAllByRole("row")[1]!).getByText("Camila Rojas")).toBeInTheDocument();
+    expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Camila Rojas")).toBeInTheDocument();
+  });
+
+  it("abre la pestaña que indica la dirección", async () => {
+    montar("/docente/grupos/3?vista=avance");
+    expect(await screen.findByRole("tab", { name: "Avance" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("region", { name: "Avance del grupo" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Buscar estudiantes para agregar")).toBeNull();
   });
 
   it("abre la solución de un integrante en solo lectura, con el minimundo", async () => {
@@ -232,6 +243,6 @@ describe("HU-17 avance del grupo (cliente)", () => {
     expect(screen.getByRole("heading", { name: "Hotel" })).toBeInTheDocument();
     expect(screen.getByText("Huésped")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Elementos" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Volver al grupo" })).toHaveAttribute("href", "/docente/grupos/3");
+    expect(screen.getByRole("link", { name: "Volver al avance del grupo" })).toHaveAttribute("href", "/docente/grupos/3?vista=avance");
   }, 15_000);
 });

@@ -174,17 +174,20 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.getByRole("link", { name: /Bases de Datos/ }).click();
       await expect(page.getByRole("heading", { name: /Bases de Datos/ })).toBeVisible();
       await expect(page).toHaveScreenshot(`grupo-${tema}.png`, { mask: fechas(page) });
-      // Más abajo, la ruta y el avance (HU-15, HU-17).
-      const avance = page.getByRole("region", { name: "Avance del grupo" });
-      await expect(avance.getByRole("table")).toBeVisible();
-      await avance.scrollIntoViewIfNeeded();
-      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`, { mask: fechas(page) });
+      // Las otras pestañas: la ruta (HU-15) y el avance (HU-17).
+      await page.getByRole("tab", { name: /Ruta de ejercicios/ }).click();
+      await expect(page.getByRole("listitem", { name: "Nivel Básico" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`grupo-ruta-${tema}.png`);
+      await page.getByRole("tab", { name: "Avance" }).click();
+      await expect(page.getByRole("region", { name: "Avance del grupo" }).getByRole("table")).toBeVisible();
+      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`);
     });
 
     test("solución de un integrante", async ({ page }) => {
       await prepararSesion(page, tema, DOCENTE);
       await page.goto("/docente/grupos");
       await page.getByRole("link", { name: /Bases de Datos/ }).click();
+      await page.getByRole("tab", { name: "Avance" }).click();
       await page.getByRole("link", { name: /Ver la solución de Camila Estética en «Biblioteca universitaria»/ }).click();
       await expect(page.getByText(/Una biblioteca presta libros/)).toBeVisible();
       await expect(page).toHaveScreenshot(`solucion-integrante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });

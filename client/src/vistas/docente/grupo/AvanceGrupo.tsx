@@ -1,4 +1,4 @@
-import { ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type EstadoResolucion, type GrupoDetalle as Grupo } from "@der/shared";
+import { Dificultad, ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type EstadoResolucion, type GrupoDetalle as Grupo } from "@der/shared";
 import { m } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,10 +12,14 @@ type Orden = "nombre" | "menos" | "mas";
 const ICONO: Record<EstadoResolucion, string> = { terminado: "●", "en-curso": "◐", "sin-empezar": "○" };
 const COLOR: Record<EstadoResolucion, string> = { terminado: "text-ok", "en-curso": "text-aviso", "sin-empezar": "text-tinta-3" };
 
+/** La primera columna queda fija al desplazar la tabla de lado: con una ruta larga no cabe entera. */
+const COLUMNA_FIJA = "sticky left-0 z-[1] border-r border-linea bg-superficie";
+
 /**
  * HU-17. Avance de los integrantes por la ruta: nivel alcanzado, completados
- * y el estado de cada ejercicio, con lo que cada uno lleva para abrirlo. Se
- * vuelve a pedir cada vez que cambian los integrantes o la ruta del grupo.
+ * y el estado de cada ejercicio, con lo que cada uno lleva para abrirlo. Los
+ * ejercicios se agrupan por nivel en el encabezado. Se vuelve a pedir cada vez
+ * que cambian los integrantes o la ruta del grupo.
  */
 export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
   const [avance, setAvance] = useState<Avance | null>(null);
@@ -40,13 +44,21 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
   }, [avance, orden]);
 
   const total = avance?.ejercicios.length ?? 0;
+  // Cuántas columnas ocupa cada nivel, y qué ejercicio abre cada uno (lleva el borde que los separa).
+  const niveles = Dificultad.options
+    .map((nivel) => ({ nivel, columnas: avance?.ejercicios.filter((e) => e.nivel === nivel).length ?? 0 }))
+    .filter((n) => n.columnas > 0);
+  const abreNivel = new Set(niveles.map((n) => avance?.ejercicios.find((e) => e.nivel === n.nivel)?.id));
+  const resumen = niveles.map((n) => `${avance?.integrantes.filter((i) => i.nivel === n.nivel).length ?? 0} en ${ETIQUETA_DIFICULTAD[n.nivel]}`);
 
   return (
     <section aria-labelledby="titulo-avance">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-4">
-        <h2 id="titulo-avance" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+      <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-4">
+        {/* La pestaña ya lo dice; el título queda para los lectores de pantalla. */}
+        <h2 id="titulo-avance" className="sr-only">
           Avance del grupo
         </h2>
+        <p className="text-[13.5px] text-tinta-2">{avance?.integrantes.length && total ? `Nivel alcanzado: ${resumen.join(", ")}.` : null}</p>
         {avance && avance.integrantes.length > 1 && total ? (
           <label className="flex items-center gap-2 text-[13px] text-tinta-2">
             Ordenar por
@@ -71,62 +83,73 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
           {!avance.integrantes.length ? "Cuando el grupo tenga integrantes, aquí verás su avance." : "Cuando la ruta tenga ejercicios, aquí verás el avance de cada integrante."}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-linea bg-superficie shadow-hoja">
-          <table className="w-full border-collapse text-left text-[13.5px]">
-            <thead className="text-[12px] text-tinta-3">
-              <tr>
-                <th className="px-5 pb-3 pt-4 font-medium">Integrante</th>
-                <th className="px-4 pb-3 pt-4 font-medium">Nivel</th>
-                <th className="px-4 pb-3 pt-4 font-medium">Completados</th>
-                {avance.ejercicios.map((e) => (
-                  <th key={e.id} className="max-w-[140px] px-3 pb-3 pt-4 text-center font-medium">
-                    <span className="block truncate text-tinta-2" title={e.titulo}>
-                      {e.titulo}
-                    </span>
-                    <span className="block font-normal">
-                      {ETIQUETA_DIFICULTAD[e.nivel]} · {e.completados} de {avance.integrantes.length}
-                    </span>
+        <div className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[13.5px]">
+              <thead className="text-[12px] text-tinta-3">
+                <tr>
+                  <th rowSpan={2} className={`${COLUMNA_FIJA} px-5 pb-3 pt-4 align-bottom font-medium`}>
+                    Integrante
                   </th>
+                  {niveles.map((n) => (
+                    <th key={n.nivel} colSpan={n.columnas} className="border-l border-linea px-3 pt-3 text-center font-semibold text-tinta-2">
+                      {ETIQUETA_DIFICULTAD[n.nivel]}
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {avance.ejercicios.map((e) => (
+                    <th key={e.id} className={`w-24 min-w-24 max-w-24 px-2 pb-3 pt-1.5 text-center font-medium ${abreNivel.has(e.id) ? "border-l border-linea" : ""}`}>
+                      <span className="line-clamp-2 leading-snug text-tinta-2" title={e.titulo}>
+                        {e.titulo}
+                      </span>
+                      <span className="block font-normal tabular-nums">
+                        {e.completados} de {avance.integrantes.length}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {integrantes.map((i, n) => (
+                  <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea">
+                    {/* text-nowrap y no whitespace-nowrap: la regresión visual oculta esas celdas, que en las demás tablas son fechas. */}
+                    <th scope="row" className={`${COLUMNA_FIJA} text-nowrap px-5 py-2.5 text-left font-normal`}>
+                      <span className="block font-medium text-tinta">{i.nombre}</span>
+                      <span className="block text-[12px] text-tinta-3">
+                        {i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "Sin nivel"} · {i.completados} de {total}
+                      </span>
+                    </th>
+                    {avance.ejercicios.map((e) => {
+                      const estado = i.estados[e.id] ?? "sin-empezar";
+                      const texto = `${i.nombre} en «${e.titulo}»: ${ETIQUETA_RESOLUCION[estado].toLowerCase()}`;
+                      return (
+                        <td key={e.id} className={`px-2 py-2.5 text-center ${abreNivel.has(e.id) ? "border-l border-linea" : ""}`}>
+                          {estado === "sin-empezar" ? (
+                            <span role="img" aria-label={texto} title={texto} className={COLOR[estado]}>
+                              {ICONO[estado]}
+                            </span>
+                          ) : (
+                            <Link
+                              to={`/docente/grupos/${grupo.id}/soluciones/${i.id}/${e.id}`}
+                              aria-label={`Ver la solución de ${texto}`}
+                              title={`Ver la solución (${ETIQUETA_RESOLUCION[estado].toLowerCase()})`}
+                              className={`inline-grid h-7 w-7 place-items-center rounded-md transition-colors hover:bg-superficie-2 ${COLOR[estado]}`}
+                            >
+                              {ICONO[estado]}
+                            </Link>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </m.tr>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {/* text-nowrap y no whitespace-nowrap: la regresión visual oculta esas celdas, que en las demás tablas son fechas. */}
-              {integrantes.map((i, n) => (
-                <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea">
-                  <td className="px-5 py-3 font-medium">{i.nombre}</td>
-                  <td className="text-nowrap px-4 py-3 text-tinta-2">{i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "—"}</td>
-                  <td className="text-nowrap px-4 py-3 tabular-nums text-tinta-2">
-                    {i.completados} de {total}
-                  </td>
-                  {avance.ejercicios.map((e) => {
-                    const estado = i.estados[e.id] ?? "sin-empezar";
-                    const texto = `${i.nombre} en «${e.titulo}»: ${ETIQUETA_RESOLUCION[estado].toLowerCase()}`;
-                    return (
-                      <td key={e.id} className="px-3 py-3 text-center">
-                        {estado === "sin-empezar" ? (
-                          <span role="img" aria-label={texto} title={texto} className={COLOR[estado]}>
-                            {ICONO[estado]}
-                          </span>
-                        ) : (
-                          <Link
-                            to={`/docente/grupos/${grupo.id}/soluciones/${i.id}/${e.id}`}
-                            aria-label={`Ver la solución de ${texto}`}
-                            title={`Ver la solución (${ETIQUETA_RESOLUCION[estado].toLowerCase()})`}
-                            className={`inline-grid h-7 w-7 place-items-center rounded-md transition-colors hover:bg-superficie-2 ${COLOR[estado]}`}
-                          >
-                            {ICONO[estado]}
-                          </Link>
-                        )}
-                      </td>
-                    );
-                  })}
-                </m.tr>
-              ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
           <p className="border-t border-linea px-5 py-2.5 text-[12px] text-tinta-3">
-            <span className="text-ok">●</span> Terminado · <span className="text-aviso">◐</span> En curso · <span>○</span> Sin empezar. Un clic abre la solución, solo para mirarla.
+            <span className="text-ok">●</span> Terminado · <span className="text-aviso">◐</span> En curso · <span>○</span> Sin empezar. Un clic abre la solución, solo
+            para mirarla.
           </p>
         </div>
       )}

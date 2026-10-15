@@ -16,7 +16,7 @@ import { formatearFecha } from "../../utilidades/fechas";
  */
 export function SolucionIntegrante() {
   const { id, usuarioId, ejercicioId } = useParams();
-  const volver = { a: `/docente/grupos/${id}`, texto: "Volver al grupo" };
+  const volver = { a: `/docente/grupos/${id}?vista=avance`, texto: "Volver al avance del grupo" };
   const { datos, error } = useCarga<{ solucion: Solucion }>(`/grupos/${id}/integrantes/${usuarioId}/soluciones/${ejercicioId}`, {
     mensajeError: "No se pudo abrir la solución.",
   });

@@ -92,8 +92,9 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
   const cerrarQuitar = useCallback(() => setQuitando(null), []);
 
   return (
-    <section aria-labelledby="titulo-ruta" className="mb-8">
-      <h2 id="titulo-ruta" className="mb-1 font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+    <section aria-labelledby="titulo-ruta">
+      {/* La pestaña ya lo dice; el título queda para los lectores de pantalla. */}
+      <h2 id="titulo-ruta" className="sr-only">
         Ruta de ejercicios
       </h2>
       <p className="mb-4 max-w-[640px] text-[13.5px] text-tinta-2">
