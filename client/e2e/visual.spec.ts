@@ -9,12 +9,23 @@ import { expect, test, type Page } from "@playwright/test";
 const ESTUDIANTE = { correo: "estetica.prueba@local.test", contrasena: "Marfil-Arcilla-2026" };
 const DOCENTE = { correo: "docente.prueba@local.test", contrasena: "Pizarra-Docente-2026" };
 
+/**
+ * Un inicio de sesión por cuenta para toda la suite: la instancia de
+ * verificación limita los intentos de acceso por IP, y una sesión por captura
+ * lo superaría.
+ */
+const tokens = new Map<string, string>();
+
 async function prepararSesion(page: Page, tema: "claro" | "oscuro", cuenta?: { correo: string; contrasena: string }) {
   let token: string | null = null;
   if (cuenta) {
-    const r = await page.request.post("/api/auth/login", { data: cuenta });
-    expect(r.ok()).toBeTruthy();
-    token = ((await r.json()) as { token: string }).token;
+    token = tokens.get(cuenta.correo) ?? null;
+    if (!token) {
+      const r = await page.request.post("/api/auth/login", { data: cuenta });
+      expect(r.ok()).toBeTruthy();
+      token = ((await r.json()) as { token: string }).token;
+      tokens.set(cuenta.correo, token);
+    }
   }
   await page.addInitScript(
     ([t, tema]) => {

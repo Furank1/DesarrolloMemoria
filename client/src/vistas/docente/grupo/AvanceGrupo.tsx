@@ -91,11 +91,12 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
               </tr>
             </thead>
             <tbody>
+              {/* text-nowrap y no whitespace-nowrap: la regresión visual oculta esas celdas, que en las demás tablas son fechas. */}
               {integrantes.map((i, n) => (
                 <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea">
                   <td className="px-5 py-3 font-medium">{i.nombre}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-tinta-2">{i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "—"}</td>
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-tinta-2">
+                  <td className="text-nowrap px-4 py-3 text-tinta-2">{i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "—"}</td>
+                  <td className="text-nowrap px-4 py-3 tabular-nums text-tinta-2">
                     {i.completados} de {total}
                   </td>
                   {avance.ejercicios.map((e) => {

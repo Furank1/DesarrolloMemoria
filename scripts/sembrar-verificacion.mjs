@@ -72,7 +72,7 @@ function diagramaHotel() {
     ],
     aristas: [
       { id: "p1", tipo: "participacion", relacion: "reserva", entidad: "huesped", participacion: "parcial", cardinalidad: "N" },
-      { id: "p2", tipo: "participacion", relacion: "reserva", entidad: "habitacion", participacion: "parcial", cardinalidad: "M" },
+      { id: "p2", tipo: "participacion", relacion: "reserva", entidad: "habitacion", participacion: "parcial", cardinalidad: "N" },
       { id: "a1", tipo: "pertenencia", duenio: "huesped", atributo: "rut" },
       { id: "a2", tipo: "pertenencia", duenio: "reserva", atributo: "llegada" },
       { id: "a3", tipo: "pertenencia", duenio: "habitacion", atributo: "numero" },
