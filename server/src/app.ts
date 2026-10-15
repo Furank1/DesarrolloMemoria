@@ -10,6 +10,7 @@ import { rutasEjercicios } from "./ejercicios/rutas.js";
 import { manejadorErrores } from "./errores.js";
 import { rutasGrupos } from "./grupos/rutas.js";
 import { crearRutasAccesoIA } from "./ia/rutas.js";
+import { rutasPanel } from "./panel/rutas.js";
 import { rutasPerfil } from "./perfil/rutas.js";
 import { rutasProgresion } from "./progresion/rutas.js";
 import { rutasResolucion } from "./resolucion/rutas.js";
@@ -66,6 +67,7 @@ export function crearApp({ clienteDist = config.clienteDist }: OpcionesApp = {})
   app.use("/api/grupos", rutasGrupos);
   app.use("/api/resolucion", rutasResolucion);
   app.use("/api/progresion", rutasProgresion);
+  app.use("/api/panel", rutasPanel);
   app.use("/api/acceso-ia", crearRutasAccesoIA());
   app.use("/api/retroalimentacion", crearRutasRetroalimentacion());
 

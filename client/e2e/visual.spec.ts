@@ -152,6 +152,13 @@ for (const tema of ["claro", "oscuro"] as const) {
       await expect(page).toHaveScreenshot(`resolver-${tema}.png`, { mask: [page.getByText(/1 de 1 ·/)] });
     });
 
+    test("inicio del docente", async ({ page }) => {
+      await prepararSesion(page, tema, DOCENTE);
+      await page.goto("/docente");
+      await expect(page.getByRole("region", { name: "Esta semana" })).toBeVisible();
+      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true });
+    });
+
     test("ejercicios del docente", async ({ page }) => {
       await prepararSesion(page, tema, DOCENTE);
       await page.goto("/docente/ejercicios");

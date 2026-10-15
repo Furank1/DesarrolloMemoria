@@ -9,7 +9,7 @@ import {
 } from "@der/shared";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
@@ -34,7 +34,9 @@ export function EjerciciosDocente() {
   const [ejercicios, setEjercicios] = useState<EjercicioResumen[] | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [dificultad, setDificultad] = useState<FiltroDificultad>("todas");
-  const [estado, setEstado] = useState<FiltroEstado>("todos");
+  // El inicio puede llegar con ?estado=borrador para mostrar lo que falta publicar.
+  const [parametros] = useSearchParams();
+  const [estado, setEstado] = useState<FiltroEstado>(() => (parametros.get("estado") === "borrador" ? "borrador" : "todos"));
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [creando, setCreando] = useState(false);
   const abrirCreacion = useCallback(() => setCreando(true), []);

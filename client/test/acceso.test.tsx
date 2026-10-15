@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -132,8 +132,9 @@ describe("HU-02 sesión (cliente)", () => {
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "Docente123" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(await screen.findByRole("heading", { name: /Buenas, Renzo/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cuentas de estudiante" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Práctica libre" })).toBeNull();
+    const menu = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(menu).getByRole("link", { name: "Cuentas de estudiante" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("link", { name: "Práctica libre" })).toBeNull();
   });
 
   it("un estudiante no puede entrar a una ruta de docente", async () => {
