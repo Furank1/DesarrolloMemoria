@@ -8,6 +8,7 @@ export * from "./ejercicios.js";
 export * from "./grupos.js";
 export * from "./ia.js";
 export * from "./resolucion.js";
+export * from "./progresion.js";
 export * from "./serializacion.js";
 export * from "./retroalimentacion.js";
 export * from "./errores.js";

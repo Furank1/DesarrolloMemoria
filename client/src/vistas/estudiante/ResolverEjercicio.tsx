@@ -39,6 +39,14 @@ const PASO_IA: PasoRecorrido[] = [
   },
 ];
 
+/** A dónde vuelve la vista: al grupo desde cuya ruta se abrió el ejercicio (HU-16), o a la lista de grupos. */
+function useVolver() {
+  const grupo = (useLocation().state as { grupo?: { id: number; nombre: string } } | null)?.grupo;
+  return grupo
+    ? { a: `/estudiante/grupos/${grupo.id}`, texto: `Volver a ${grupo.nombre}`, miga: grupo.nombre }
+    : { a: "/estudiante/grupos", texto: "Volver a mis grupos", miga: "Mis grupos" };
+}
+
 /**
  * HU-13. Resolver un ejercicio: el diagramador ocupa todo bajo la barra
  * superior; el ejercicio (título, guardado, terminado y minimundo) va en una
@@ -49,6 +57,7 @@ export function ResolverEjercicio() {
   const ubicacion = useLocation();
   // Abrir crea la solución vacía la primera vez, por eso es POST.
   const { datos: resolucion, error } = useCarga<Resolucion>(`/resolucion/${id}`, { metodo: "POST", mensajeError: "No se pudo abrir el ejercicio." });
+  const volver = useVolver();
 
   if (error) {
     return (
@@ -57,8 +66,8 @@ export function ResolverEjercicio() {
           ilustracion={<IlustracionError />}
           titulo="No se pudo abrir el ejercicio"
           accion={
-            <Link to="/estudiante/ejercicios" className={clasesBoton("normal")}>
-              Volver a los ejercicios
+            <Link to={volver.a} className={clasesBoton("normal")}>
+              {volver.texto}
             </Link>
           }
         >
@@ -69,7 +78,7 @@ export function ResolverEjercicio() {
   }
   if (!resolucion) {
     const titulo = (ubicacion.state as { titulo?: string } | null)?.titulo;
-    return <EsqueletoEditor migas="Ejercicios" titulo={titulo} nombreTransicion={nombreTransicionTitulo("ejercicio", id ?? "")} texto="Abriendo el ejercicio…" />;
+    return <EsqueletoEditor migas={volver.miga} titulo={titulo} nombreTransicion={nombreTransicionTitulo("ejercicio", id ?? "")} texto="Abriendo el ejercicio…" />;
   }
   return <Resolver key={resolucion.diagrama.id} resolucion={resolucion} />;
 }
@@ -265,14 +274,15 @@ function VentanaEjercicio({
   marcando: boolean;
   onMarcar: (terminado: boolean) => void;
 }) {
+  const volver = useVolver();
   return (
     <VentanaFija
       etiqueta={titulo}
-      volver={{ a: "/estudiante/ejercicios", texto: "Volver a los ejercicios" }}
+      volver={{ a: volver.a, texto: volver.texto }}
       migas={
         <>
-          <Link to="/estudiante/ejercicios" className="hover:text-acento hover:underline">
-            Ejercicios
+          <Link to={volver.a} className="hover:text-acento hover:underline">
+            {volver.miga}
           </Link>
           <span className="mx-1.5">/</span>
           <span>{nivel}</span>

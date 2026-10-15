@@ -1,6 +1,6 @@
 // Carga datos de ejemplo en la instancia de verificación (scripts/dev-verificacion.mjs),
-// que usa una base en memoria: estudiantes, ejercicios, un grupo y un diagrama de
-// práctica. Así todas las vistas se pueden revisar con contenido. Uso:
+// que usa una base en memoria: estudiantes, ejercicios, un grupo con su ruta y un
+// diagrama de práctica. Así todas las vistas se pueden revisar con contenido. Uso:
 //   node scripts/sembrar-verificacion.mjs
 // Todas las cuentas y contraseñas son de prueba y solo existen en esa base.
 // El despliegue (scripts/iniciar-produccion.mjs) lo reutiliza con la cuenta de
@@ -58,6 +58,28 @@ function diagramaBiblioteca() {
   };
 }
 
+// Huésped –(Reserva)– Habitación, con la fecha de llegada en la relación.
+function diagramaHotel() {
+  return {
+    version: 1,
+    nodos: [
+      { id: "huesped", tipo: "entidad", nombre: "Huésped", x: 120, y: 220, debil: false },
+      { id: "reserva", tipo: "relacion", nombre: "Reserva", x: 400, y: 220, identificadora: false },
+      { id: "habitacion", tipo: "entidad", nombre: "Habitación", x: 680, y: 220, debil: false },
+      { id: "rut", tipo: "atributo", nombre: "rut", x: 120, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+      { id: "llegada", tipo: "atributo", nombre: "llegada", x: 400, y: 340, clave: "ninguna", multivaluado: false, derivado: false, compuesto: false },
+      { id: "numero", tipo: "atributo", nombre: "número", x: 680, y: 100, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+    ],
+    aristas: [
+      { id: "p1", tipo: "participacion", relacion: "reserva", entidad: "huesped", participacion: "parcial", cardinalidad: "N" },
+      { id: "p2", tipo: "participacion", relacion: "reserva", entidad: "habitacion", participacion: "parcial", cardinalidad: "M" },
+      { id: "a1", tipo: "pertenencia", duenio: "huesped", atributo: "rut" },
+      { id: "a2", tipo: "pertenencia", duenio: "reserva", atributo: "llegada" },
+      { id: "a3", tipo: "pertenencia", duenio: "habitacion", atributo: "numero" },
+    ],
+  };
+}
+
 // Una solución de estudiante a "Biblioteca" con errores a propósito, para probar la
 // retroalimentación (HU-19, HU-20): "Alumno" es un sinónimo válido de "Socio", pero
 // su clave es el nombre y no el RUT, la cardinalidad del lado del alumno quedó en 1 y
@@ -102,22 +124,33 @@ const ejercicios = [
     minimundo:
       "Una biblioteca presta libros a sus socios. De cada socio se registra su RUT y su nombre; de cada libro, su ISBN y su título. Un socio puede tener varios préstamos y cada préstamo guarda la fecha en que se realizó.",
     dificultad: "basico",
-    publicar: true,
+    referencia: diagramaBiblioteca,
   },
-  { titulo: "Clínica veterinaria", minimundo: "Una clínica atiende mascotas de distintos dueños y registra cada consulta con su fecha y diagnóstico.", dificultad: "intermedio", publicar: false },
-  { titulo: "Aerolínea regional", minimundo: "", dificultad: null, publicar: false },
+  {
+    titulo: "Hotel boutique",
+    minimundo:
+      "Un hotel registra a sus huéspedes por RUT y sus habitaciones por número. Cada reserva une a un huésped con una habitación y guarda la fecha de llegada.",
+    dificultad: "intermedio",
+    referencia: diagramaHotel,
+  },
+  { titulo: "Clínica veterinaria", minimundo: "Una clínica atiende mascotas de distintos dueños y registra cada consulta con su fecha y diagnóstico.", dificultad: "intermedio" },
+  { titulo: "Aerolínea regional", minimundo: "", dificultad: null },
 ];
-let biblioteca = null;
+// Los que tienen referencia se publican y van a la ruta del grupo, en este orden.
+const publicados = [];
 for (const e of ejercicios) {
   const { ejercicio } = await pedir("/ejercicios", { metodo: "POST", cuerpo: { titulo: e.titulo }, token: docente });
-  if (e.publicar) biblioteca = ejercicio.id;
   await pedir(`/ejercicios/${ejercicio.id}`, {
     metodo: "PUT",
-    cuerpo: { minimundo: e.minimundo, dificultad: e.dificultad, ...(e.publicar ? { referencia: diagramaBiblioteca() } : {}) },
+    cuerpo: { minimundo: e.minimundo, dificultad: e.dificultad, ...(e.referencia ? { referencia: e.referencia() } : {}) },
     token: docente,
   });
-  if (e.publicar) await pedir(`/ejercicios/${ejercicio.id}/estado`, { metodo: "PATCH", cuerpo: { estado: "publicado" }, token: docente });
+  if (e.referencia) {
+    await pedir(`/ejercicios/${ejercicio.id}/estado`, { metodo: "PATCH", cuerpo: { estado: "publicado" }, token: docente });
+    publicados.push(ejercicio.id);
+  }
 }
+const [biblioteca] = publicados;
 
 const { grupo } = await pedir("/grupos", {
   metodo: "POST",
@@ -128,6 +161,8 @@ const { cuentas } = await pedir("/cuentas", { token: docente });
 for (const c of cuentas.filter((c) => c.correo !== "valentina.soto@local.test")) {
   await pedir(`/grupos/${grupo.id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id }, token: docente });
 }
+// Ruta del grupo (HU-15): Biblioteca en Básico y Hotel en Intermedio, que empieza bloqueado.
+for (const id of publicados) await pedir(`/grupos/${grupo.id}/ruta`, { metodo: "POST", cuerpo: { ejercicioId: id }, token: docente });
 
 const camila = await entrar(ESTUDIANTES[0]);
 const { diagrama } = await pedir("/diagramas", {
@@ -138,7 +173,7 @@ const { diagrama } = await pedir("/diagramas", {
 await pedir(`/diagramas/${diagrama.id}`, { metodo: "PUT", cuerpo: { contenido: diagramaBiblioteca() }, token: camila });
 await pedir("/diagramas", { metodo: "POST", cuerpo: { titulo: "Hospital" }, token: camila });
 
-// Camila ya empezó el ejercicio publicado, con errores para probar la retroalimentación.
+// Camila ya empezó el ejercicio básico, con errores para probar la retroalimentación.
 const resolucion = await pedir(`/resolucion/${biblioteca}`, { metodo: "POST", token: camila });
 await pedir(`/diagramas/${resolucion.diagrama.id}`, { metodo: "PUT", cuerpo: { contenido: solucionConErrores() }, token: camila });
 

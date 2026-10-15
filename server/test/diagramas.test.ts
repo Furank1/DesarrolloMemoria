@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
+import { grupoCon } from "./ayudantes.js";
 
 const camila = { nombre: "Camila Rojas", correo: "camila@prueba.cl", contrasena: "Segura123" };
 const tomas = { nombre: "Tomás Muñoz", correo: "tomas@prueba.cl", contrasena: "Segura456" };
@@ -123,7 +124,8 @@ describe("HU-09 guardar y recuperar", () => {
 
   it("no permite cambiar el título de una solución de ejercicio", async () => {
     const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
-    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, estado) VALUES ('Aerolínea', 'publicado')").run().lastInsertRowid);
+    const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, dificultad, estado) VALUES ('Aerolínea', 'basico', 'publicado')").run().lastInsertRowid);
+    grupoCon([usuario], [ejercicio]);
     const id = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, ejercicio).lastInsertRowid);
     expect((await como(tokenCamila, "get", `/${id}`)).body.diagrama.titulo).toBe("Aerolínea");
     expect((await como(tokenCamila, "put", `/${id}`).send({ titulo: "Otro" })).status).toBe(400);

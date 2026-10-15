@@ -11,10 +11,6 @@ function respuesta(estado: number, cuerpo?: unknown) {
 }
 
 const estudiante = { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", rol: "estudiante", estado: "activa" };
-const EJERCICIOS = [
-  { id: 1, titulo: "Biblioteca", dificultad: "basico", estado: "terminado", actualizadoEn: "2026-10-08 12:00:00", retroalimentaciones: 2 },
-  { id: 2, titulo: "Clínica", dificultad: "intermedio", estado: "sin-empezar", actualizadoEn: null, retroalimentaciones: 0 },
-];
 const RESOLUCION = {
   ejercicio: { id: 2, titulo: "Clínica", minimundo: "Una clínica atiende mascotas.", dificultad: "intermedio" },
   diagrama: { id: 9, titulo: "Clínica", enunciado: "", ejercicioId: 2, contenido: { version: 1, nodos: [], aristas: [] }, actualizadoEn: "2026-10-08 12:00:00" },
@@ -34,7 +30,6 @@ beforeEach(() => {
     peticiones.push({ metodo, url, cuerpo: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: estudiante });
     if (url.endsWith("/acceso-ia")) return respuesta(200, { acceso: { estado: "sin-configurar", proveedor: null, modelo: null, sufijo: null, verificadoEn: null, actualizadoEn: null } });
-    if (url.endsWith("/resolucion")) return respuesta(200, { ejercicios: EJERCICIOS });
     if (url.endsWith("/resolucion/2") && metodo === "POST") return respuesta(200, RESOLUCION);
     if (url.endsWith("/resolucion/2/terminado")) return respuesta(200, { terminadoEn: "2026-10-08 13:00:00" });
     if (url.endsWith("/diagramas/9")) return respuesta(200, { diagrama: RESOLUCION.diagrama });
@@ -54,17 +49,6 @@ function montar(ruta: string) {
 }
 
 describe("HU-13 ejercicios del estudiante", () => {
-  it("lista los ejercicios por dificultad con su avance e invita a configurar la IA", async () => {
-    montar("/estudiante/ejercicios");
-    expect(await screen.findByRole("heading", { name: "Biblioteca" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Básico/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Intermedio/ })).toBeInTheDocument();
-    expect(screen.getByText("1 de 2 terminados")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "Ejercicios terminados" })).toHaveAttribute("aria-valuenow", "1");
-    expect(screen.getByText("2 retroalimentaciones")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /Configura tu acceso a IA/ })).toHaveAttribute("href", "/acceso-ia");
-  });
-
   it("abre un ejercicio con su minimundo y lo marca como terminado", async () => {
     montar("/estudiante/ejercicios/2");
     expect(await screen.findByRole("heading", { name: "Clínica" })).toBeInTheDocument();
@@ -79,6 +63,19 @@ describe("HU-13 ejercicios del estudiante", () => {
   it("muestra un error claro si el ejercicio no está disponible", async () => {
     montar("/estudiante/ejercicios/77");
     expect(await screen.findByRole("heading", { name: "No se pudo abrir el ejercicio" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Volver a los ejercicios" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver a mis grupos" })).toHaveAttribute("href", "/estudiante/grupos");
+  });
+
+  it("vuelve al grupo desde cuya ruta se abrió (HU-16)", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/estudiante/ejercicios/2", state: { titulo: "Clínica", grupo: { id: 4, nombre: "Sección 1" } } }]}>
+        <Routes>
+          <Route path="/*" element={<App />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // El esqueleto ya muestra el título que viaja con la navegación; el minimundo llega con el ejercicio.
+    expect(await screen.findByText("Una clínica atiende mascotas.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sección 1" })).toHaveAttribute("href", "/estudiante/grupos/4");
   });
 });

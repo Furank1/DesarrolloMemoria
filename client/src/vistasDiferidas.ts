@@ -16,7 +16,7 @@ function diferida(cargar: Cargador) {
   return { Componente: lazy(precargar), precargar };
 }
 
-export const ejerciciosEstudiante = diferida(() => import("./vistas/estudiante/Ejercicios").then((m) => ({ default: m.EjerciciosEstudiante })));
+export const grupoEstudiante = diferida(() => import("./vistas/estudiante/GrupoEstudiante").then((m) => ({ default: m.GrupoEstudiante })));
 export const resolverEjercicio = diferida(() => import("./vistas/estudiante/ResolverEjercicio").then((m) => ({ default: m.ResolverEjercicio })));
 export const editorPractica = diferida(() => import("./vistas/estudiante/EditorPractica").then((m) => ({ default: m.EditorPractica })));
 export const editorEjercicio = diferida(() => import("./vistas/docente/EditorEjercicio").then((m) => ({ default: m.EditorEjercicio })));
@@ -31,7 +31,7 @@ export const accesoIA = diferida(() => import("./vistas/comunes/AccesoIA").then(
 const PRECARGAS: [RegExp, () => unknown][] = [
   [/^\/estudiante\/practica\/.+/, editorPractica.precargar],
   [/^\/estudiante\/ejercicios\/.+/, resolverEjercicio.precargar],
-  [/^\/estudiante\/ejercicios$/, ejerciciosEstudiante.precargar],
+  [/^\/estudiante\/grupos\/.+/, grupoEstudiante.precargar],
   [/^\/docente\/ejercicios\/.+/, editorEjercicio.precargar],
   [/^\/docente\/ejercicios$/, ejerciciosDocente.precargar],
   [/^\/docente\/grupos\/.+/, grupoDetalle.precargar],

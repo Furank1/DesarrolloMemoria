@@ -1,53 +1,15 @@
-import type { Dificultad, EjercicioDisponible, EstadoResolucion, Resolucion } from "@der/shared";
+import type { Resolucion } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { obtener } from "../diagramas/servicio.js";
 import { ErrorHttp } from "../errores.js";
+import { gruposConEjercicioDe, rutaDelEstudiante } from "../progresion/ruta.js";
 import { puedeResolver } from "./acceso.js";
 
 /*
- * HU-13, versión mínima. El estudiante resuelve los ejercicios publicados. Su
- * solución es una fila de `diagrama` con `ejercicio_id`, una por estudiante y
- * ejercicio. Nada de aquí devuelve el diagrama de referencia.
+ * HU-13. El estudiante resuelve los ejercicios de la ruta de sus grupos
+ * (HU-16). Su solución es una fila de `diagrama` con `ejercicio_id`, una por
+ * estudiante y ejercicio. Nada de aquí devuelve el diagrama de referencia.
  */
-
-interface FilaDisponible {
-  id: number;
-  titulo: string;
-  dificultad: Dificultad;
-  diagrama_id: number | null;
-  elementos: number | null;
-  terminado_en: string | null;
-  actualizado_en: string | null;
-  retroalimentaciones: number;
-}
-
-function estadoDe(f: FilaDisponible): EstadoResolucion {
-  if (f.terminado_en) return "terminado";
-  return f.diagrama_id !== null && (f.elementos ?? 0) > 0 ? "en-curso" : "sin-empezar";
-}
-
-/** Ejercicios publicados, por dificultad y título, con el avance del estudiante en cada uno. */
-export function listarDisponibles(usuarioId: number): EjercicioDisponible[] {
-  const filas = db()
-    .prepare(
-      `SELECT e.id, e.titulo, e.dificultad, d.id AS diagrama_id, d.terminado_en, d.actualizado_en,
-              json_array_length(d.contenido_json, '$.nodos') AS elementos,
-              (SELECT COUNT(*) FROM retroalimentacion r WHERE r.diagrama_id = d.id) AS retroalimentaciones
-       FROM ejercicio e
-       LEFT JOIN diagrama d ON d.ejercicio_id = e.id AND d.usuario_id = ?
-       WHERE e.estado = 'publicado'
-       ORDER BY CASE e.dificultad WHEN 'basico' THEN 0 WHEN 'intermedio' THEN 1 ELSE 2 END, e.titulo COLLATE NOCASE`,
-    )
-    .all(usuarioId) as FilaDisponible[];
-  return filas.map((f) => ({
-    id: f.id,
-    titulo: f.titulo,
-    dificultad: f.dificultad,
-    estado: estadoDe(f),
-    actualizadoEn: f.diagrama_id !== null ? f.actualizado_en : null,
-    retroalimentaciones: f.retroalimentaciones,
-  }));
-}
 
 function idSolucion(usuarioId: number, ejercicioId: number): number | undefined {
   return (
@@ -67,7 +29,11 @@ export function abrirResolucion(usuarioId: number, ejercicioId: number): Resoluc
   return { ejercicio, diagrama: obtener(usuarioId, id), terminadoEn: terminado_en };
 }
 
-/** HU-13. La marca de terminado la pone (y la quita) el propio estudiante. */
+/**
+ * HU-13 y HU-16. La marca de terminado la pone (y la quita) el propio
+ * estudiante. Al marcar, se registran los niveles que eso desbloquea en sus
+ * grupos: si después la quita, esos niveles siguen desbloqueados.
+ */
 export function marcarTerminado(usuarioId: number, ejercicioId: number, terminado: boolean): { terminadoEn: string | null } {
   puedeResolver(usuarioId, ejercicioId);
   const id = idSolucion(usuarioId, ejercicioId);
@@ -75,6 +41,7 @@ export function marcarTerminado(usuarioId: number, ejercicioId: number, terminad
   db()
     .prepare(`UPDATE diagrama SET terminado_en = ${terminado ? "datetime('now')" : "NULL"} WHERE id = ?`)
     .run(id);
+  if (terminado) for (const grupoId of gruposConEjercicioDe(usuarioId, ejercicioId)) rutaDelEstudiante(grupoId, usuarioId);
   const { terminado_en } = db().prepare("SELECT terminado_en FROM diagrama WHERE id = ?").get(id) as { terminado_en: string | null };
   return { terminadoEn: terminado_en };
 }

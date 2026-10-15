@@ -2,17 +2,13 @@ import { Router } from "express";
 import { MarcarTerminadoEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
 import { idDeRuta } from "../parametros.js";
-import { abrirResolucion, listarDisponibles, marcarTerminado } from "./servicio.js";
+import { abrirResolucion, marcarTerminado } from "./servicio.js";
 
-/** HU-13. Resolución de ejercicios por el estudiante. */
+/** HU-13. Resolución de ejercicios por el estudiante; el listado está en /api/progresion (HU-16). */
 export const rutasResolucion = Router();
 rutasResolucion.use(requiereRol("estudiante"));
 
 const idDe = (valor: string | undefined) => idDeRuta(valor, "Ese ejercicio no existe o ya no está disponible.");
-
-rutasResolucion.get("/", (req, res) => {
-  res.json({ ejercicios: listarDisponibles(req.usuario!.id) });
-});
 
 /** Abre (y la primera vez crea) la solución del estudiante. */
 rutasResolucion.post("/:ejercicioId", (req, res) => {

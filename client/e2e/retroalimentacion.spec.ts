@@ -37,7 +37,8 @@ for (const movimiento of ["no-preference", "reduce"] as const) {
       localStorage.setItem("der.token", t);
     }, token);
 
-    await page.goto("/estudiante/ejercicios");
+    await page.goto("/estudiante/grupos");
+    await page.getByRole("link", { name: /Bases de Datos · Sección 1/ }).click();
     await page.getByRole("link", { name: /Biblioteca universitaria/ }).click();
     const boton = page.getByRole("button", { name: /^Retroalimentación/ });
     await expect(boton).toBeVisible();

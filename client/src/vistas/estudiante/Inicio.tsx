@@ -1,6 +1,15 @@
-import { ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, PROVEEDORES, type DiagramaResumen, type Dificultad, type EjercicioDisponible, type EstadoResolucion } from "@der/shared";
+import {
+  ETIQUETA_DIFICULTAD,
+  ETIQUETA_RESOLUCION,
+  PROVEEDORES,
+  type DiagramaResumen,
+  type Dificultad,
+  type EjercicioDisponible,
+  type EstadoResolucion,
+  type RutaEstudiante,
+} from "@der/shared";
 import { m } from "motion/react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Lock, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
@@ -32,11 +41,38 @@ const TONO: Record<EstadoResolucion, "ok" | "aviso" | "neutro"> = {
 /** Cuántos diagramas de práctica se muestran en el inicio; el resto, en Práctica libre. */
 const PRACTICAS_RECIENTES = 3;
 
+/** Un ejercicio de las rutas del estudiante, con el grupo por el que se abre (HU-16). */
+interface EjercicioDeRuta extends EjercicioDisponible {
+  grupo: { id: number; nombre: string };
+  bloqueado: boolean;
+}
+
+/**
+ * Los ejercicios de todos sus grupos, cada uno una vez. Si está en varios, se
+ * abre por el primero que lo tenga desbloqueado.
+ */
+function ejerciciosDeRutas(grupos: RutaEstudiante[]): EjercicioDeRuta[] {
+  const vistos = new Map<number, EjercicioDeRuta>();
+  for (const { grupo, niveles } of grupos) {
+    for (const nivel of niveles) {
+      for (const e of nivel.ejercicios) {
+        const previo = vistos.get(e.id);
+        if (!previo || (previo.bloqueado && nivel.desbloqueado)) {
+          vistos.set(e.id, { ...e, grupo: { id: grupo.id, nombre: grupo.nombre }, bloqueado: !nivel.desbloqueado });
+        }
+      }
+    }
+  }
+  return [...vistos.values()];
+}
+
 /**
  * Lo que conviene retomar: la solución en curso guardada más recientemente;
- * si no hay ninguna, el primer ejercicio sin empezar (de menor a mayor nivel).
+ * si no hay ninguna, el primer ejercicio disponible sin empezar (de menor a
+ * mayor nivel).
  */
-function siguienteEjercicio(ejercicios: EjercicioDisponible[]): EjercicioDisponible | null {
+function siguienteEjercicio(todos: EjercicioDeRuta[]): EjercicioDeRuta | null {
+  const ejercicios = todos.filter((e) => !e.bloqueado);
   const enCurso = ejercicios.filter((e) => e.estado === "en-curso").sort((a, b) => (b.actualizadoEn ?? "").localeCompare(a.actualizadoEn ?? ""));
   if (enCurso[0]) return enCurso[0];
   for (const { dificultad } of NIVELES) {
@@ -50,14 +86,14 @@ function siguienteEjercicio(ejercicios: EjercicioDisponible[]): EjercicioDisponi
 export function InicioEstudiante() {
   const usuario = useSesion((s) => s.usuario)!;
   const nombre = usuario.nombre.split(" ")[0];
-  const [ejercicios, setEjercicios] = useState<EjercicioDisponible[] | null>(null);
+  const [grupos, setGrupos] = useState<RutaEstudiante[] | null>(null);
   const [errorEjercicios, setErrorEjercicios] = useState<string | null>(null);
   const [practicas, setPracticas] = useState<DiagramaResumen[] | null>(null);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
 
   useEffect(() => {
-    api<{ ejercicios: EjercicioDisponible[] }>("/resolucion")
-      .then((r) => setEjercicios(r.ejercicios))
+    api<{ grupos: RutaEstudiante[] }>("/progresion")
+      .then((r) => setGrupos(r.grupos))
       .catch((err: unknown) => setErrorEjercicios(mensajeDe(err, "No se pudieron cargar los ejercicios.")));
     api<{ diagramas: DiagramaResumen[] }>("/diagramas")
       .then((r) => setPracticas(r.diagramas))
@@ -65,15 +101,21 @@ export function InicioEstudiante() {
     void cargarAcceso();
   }, [cargarAcceso]);
 
-  const enCurso = ejercicios?.filter((e) => e.estado === "en-curso").length ?? 0;
-  const sinEmpezar = ejercicios?.filter((e) => e.estado === "sin-empezar").length ?? 0;
-  const bajada = !ejercicios
+  const ejercicios = grupos ? ejerciciosDeRutas(grupos) : null;
+  const disponibles = ejercicios?.filter((e) => !e.bloqueado) ?? [];
+  const enCurso = disponibles.filter((e) => e.estado === "en-curso").length;
+  const sinEmpezar = disponibles.filter((e) => e.estado === "sin-empezar").length;
+  const bajada = !grupos
     ? undefined
-    : enCurso || sinEmpezar
-      ? `Tienes ${plural(enCurso, "ejercicio en curso", "ejercicios en curso")} y ${sinEmpezar} por empezar.`
-      : ejercicios.length
-        ? "Terminaste todos los ejercicios publicados."
-        : "Aún no hay ejercicios publicados.";
+    : !grupos.length
+      ? "Aún no integras ningún grupo. Mientras tanto, puedes practicar con tus propios diagramas."
+      : enCurso || sinEmpezar
+        ? `Tienes ${plural(enCurso, "ejercicio en curso", "ejercicios en curso")} y ${sinEmpezar} por empezar.`
+        : ejercicios?.length
+          ? ejercicios.every((e) => e.estado === "terminado")
+            ? "Terminaste todos los ejercicios de tus grupos."
+            : "Terminaste todo lo disponible por ahora."
+          : "Tus grupos aún no tienen ejercicios.";
 
   return (
     <Pagina
@@ -124,20 +166,23 @@ function Tarjeta({ children, className = "", ...resto }: { children: ReactNode; 
 }
 
 /** El ejercicio que conviene retomar, con lo esencial para decidir y un botón para seguir. */
-function Continuar({ ejercicio: e }: { ejercicio: EjercicioDisponible | null }) {
+function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
   const abrirConTransicion = useNavegarConTransicion();
   if (!e) {
     return (
       <Tarjeta className="flex h-full flex-col justify-center gap-3 p-7">
         <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">No tienes ejercicios pendientes</h2>
-        <p className="max-w-[460px] text-[14px] leading-relaxed text-tinta-2">Cuando el docente publique uno nuevo, aparecerá aquí. Mientras tanto, puedes practicar con tus propios diagramas.</p>
-        <Link to="/estudiante/ejercicios" className={`${clasesBoton("normal")} mt-2 self-start`}>
-          Ver los ejercicios
+        <p className="max-w-[460px] text-[14px] leading-relaxed text-tinta-2">
+          Cuando el docente asigne nuevos ejercicios a tus grupos, aparecerán aquí. Mientras tanto, puedes practicar con tus propios diagramas.
+        </p>
+        <Link to="/estudiante/grupos" className={`${clasesBoton("normal")} mt-2 self-start`}>
+          Ver mis grupos
         </Link>
       </Tarjeta>
     );
   }
   const destino = `/estudiante/ejercicios/${e.id}`;
+  const estado = { titulo: e.titulo, grupo: e.grupo };
   const figura = NIVELES.find((n) => n.dificultad === e.dificultad)?.figura ?? "entidad";
   return (
     <Tarjeta aria-labelledby="titulo-continuar" className="flex h-full flex-wrap overflow-hidden">
@@ -172,12 +217,12 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDisponible | null }) 
           </div>
         </dl>
         <div className="mt-auto flex flex-wrap gap-2.5">
-          <Link to={destino} onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: e.titulo } })} className={`${clasesBoton("primario")} group`}>
+          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} group`}>
             {e.estado === "en-curso" ? "Continuar" : "Empezar"}
             <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
           </Link>
-          <Link to="/estudiante/ejercicios" className={clasesBoton("normal")}>
-            Ver todos los ejercicios
+          <Link to={`/estudiante/grupos/${e.grupo.id}`} className={clasesBoton("normal")}>
+            Ver la ruta de {e.grupo.nombre}
           </Link>
         </div>
       </div>
@@ -279,8 +324,11 @@ function IconoEstado({ estado }: { estado: EstadoResolucion }) {
   );
 }
 
-/** HU-13. Avance por nivel: cuántos terminó y el estado de cada ejercicio. */
-function PorNivel({ ejercicios }: { ejercicios: EjercicioDisponible[] }) {
+/**
+ * HU-13 y HU-16. Avance por nivel en todos sus grupos: cuántos terminó y el
+ * estado de cada ejercicio. Los de niveles bloqueados se ven, sin enlace.
+ */
+function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
   const abrirConTransicion = useNavegarConTransicion();
   const terminados = ejercicios.filter((e) => e.estado === "terminado").length;
   const porcentaje = Math.round((terminados / ejercicios.length) * 100);
@@ -324,12 +372,23 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDisponible[] }) {
               {delNivel.length ? (
                 <ul className="p-1.5">
                   {delNivel.map((e) => {
+                    if (e.bloqueado) {
+                      return (
+                        <li key={e.id} aria-label={`${e.titulo}, bloqueado`} className="flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta-3">
+                          <Lock aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                          <span className="min-w-0 flex-1 truncate text-[14px]">{e.titulo}</span>
+                          <span className="shrink-0 text-[12.5px]">Bloqueado</span>
+                        </li>
+                      );
+                    }
                     const destino = `/estudiante/ejercicios/${e.id}`;
+                    const estado = { titulo: e.titulo, grupo: e.grupo };
                     return (
                       <li key={e.id}>
                         <Link
                           to={destino}
-                          onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: e.titulo } })}
+                          state={estado}
+                          onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
                           className={`flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta transition-colors hover:bg-superficie-2 ${e.estado === "en-curso" ? "bg-aviso-suave/60" : ""}`}
                         >
                           <IconoEstado estado={e.estado} />

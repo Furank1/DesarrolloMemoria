@@ -3,10 +3,9 @@ import type { DiagramaGuardado } from "./diagramas.js";
 import type { Dificultad } from "./ejercicios.js";
 
 /*
- * Resolución de ejercicios por el estudiante (HU-13, versión mínima). Por
- * ahora el estudiante ve todos los ejercicios publicados; la ruta por grupo y
- * nivel (HU-15, HU-16) reemplazará ese listado. El diagrama de referencia
- * nunca llega al estudiante.
+ * Resolución de ejercicios por el estudiante (HU-13). El estudiante llega a
+ * cada ejercicio por la ruta de uno de sus grupos (HU-16). El diagrama de
+ * referencia nunca llega al estudiante.
  */
 
 export const EstadoResolucion = z.enum(["sin-empezar", "en-curso", "terminado"]);
@@ -18,7 +17,7 @@ export const ETIQUETA_RESOLUCION: Record<EstadoResolucion, string> = {
   terminado: "Terminado",
 };
 
-/** Un ejercicio publicado, tal como lo ve el estudiante en su listado. */
+/** Un ejercicio de la ruta, con el avance del estudiante en él. */
 export interface EjercicioDisponible {
   id: number;
   titulo: string;

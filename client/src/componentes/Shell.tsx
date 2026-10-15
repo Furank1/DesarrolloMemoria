@@ -16,12 +16,14 @@ interface Item {
   a: string;
   texto: string;
   exacto?: boolean;
+  /** Otras direcciones (por prefijo) en que el ítem también se marca como activo. */
+  tambien?: string[];
 }
 
 const menuEstudiante: Item[] = [
   { a: "/estudiante", texto: "Inicio", exacto: true },
-  { a: "/estudiante/ejercicios", texto: "Ejercicios" },
-  { a: "/estudiante/grupos", texto: "Mis grupos" },
+  // Los ejercicios se abren desde la ruta de un grupo (HU-16).
+  { a: "/estudiante/grupos", texto: "Mis grupos", tambien: ["/estudiante/ejercicios/"] },
   { a: "/estudiante/practica", texto: "Práctica libre" },
 ];
 
@@ -40,6 +42,8 @@ const VISTAS_EDITOR = [/^\/estudiante\/ejercicios\/[^/]+$/, /^\/estudiante\/prac
  * ítem a otro al navegar (layoutId compartido).
  */
 function Enlace({ item }: { item: Item }) {
+  const { pathname } = useLocation();
+  const tambien = item.tambien?.some((prefijo) => pathname.startsWith(prefijo)) ?? false;
   return (
     <NavLink
       to={item.a}
@@ -47,12 +51,12 @@ function Enlace({ item }: { item: Item }) {
       onMouseEnter={() => precargar(item.a)}
       onFocus={() => precargar(item.a)}
       className={({ isActive }) =>
-        `relative inline-flex h-10 items-center rounded-md px-3 text-[14px] transition-colors ${isActive ? "font-medium text-tinta" : "text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"}`
+        `relative inline-flex h-10 items-center rounded-md px-3 text-[14px] transition-colors ${isActive || tambien ? "font-medium text-tinta" : "text-tinta-2 hover:bg-superficie-2/80 hover:text-tinta"}`
       }
     >
       {({ isActive }) => (
         <>
-          {isActive ? <m.span layoutId="hoja-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-0 rounded-md bg-superficie-2" /> : null}
+          {isActive || tambien ? <m.span layoutId="hoja-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-0 rounded-md bg-superficie-2" /> : null}
           <span className="relative">{item.texto}</span>
         </>
       )}

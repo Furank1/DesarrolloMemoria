@@ -106,18 +106,28 @@ for (const tema of ["claro", "oscuro"] as const) {
       await expect(page).toHaveScreenshot(`acceso-ia-${tema}.png`);
     });
 
-    test("ejercicios del estudiante", async ({ page }) => {
+    test("grupos del estudiante", async ({ page }) => {
       await prepararSesion(page, tema, ESTUDIANTE);
-      await page.goto("/estudiante/ejercicios");
+      await page.goto("/estudiante/grupos");
+      await expect(page.getByRole("link", { name: /Bases de Datos · Sección 1/ })).toBeVisible();
+      await expect(page).toHaveScreenshot(`grupos-estudiante-${tema}.png`);
+    });
+
+    test("ruta del grupo del estudiante", async ({ page }) => {
+      await prepararSesion(page, tema, ESTUDIANTE);
+      await page.goto("/estudiante/grupos");
+      await page.getByRole("link", { name: /Bases de Datos · Sección 1/ }).click();
       await expect(page.getByRole("heading", { name: "Biblioteca universitaria" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`ejercicios-estudiante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });
+      await expect(page.getByLabel("Hotel boutique, bloqueado")).toBeVisible();
+      await expect(page).toHaveScreenshot(`grupo-estudiante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });
     });
 
     test("resolver con retroalimentación", async ({ page }) => {
       await prepararSesion(page, tema, ESTUDIANTE);
       await page.route("**/api/acceso-ia", (r) => r.fulfill({ json: { acceso: ACCESO_LISTO } }));
       await page.route("**/api/retroalimentacion/*", (r) => r.fulfill({ json: { retroalimentaciones: [RETROALIMENTACION] } }));
-      await page.goto("/estudiante/ejercicios");
+      await page.goto("/estudiante/grupos");
+      await page.getByRole("link", { name: /Bases de Datos · Sección 1/ }).click();
       await page.getByRole("link", { name: /Biblioteca universitaria/ }).click();
       await expect(page.getByRole("button", { name: /Guardado/ })).toBeVisible();
       await page.getByRole("button", { name: /^Retroalimentación/ }).click();

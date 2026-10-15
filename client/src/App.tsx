@@ -22,15 +22,15 @@ import {
   editorEjercicio,
   editorPractica,
   ejerciciosDocente,
-  ejerciciosEstudiante,
   grupoDetalle,
+  grupoEstudiante,
   gruposDocente,
   perfil,
   resolverEjercicio,
 } from "./vistasDiferidas";
 
 const EditorPractica = editorPractica.Componente;
-const EjerciciosEstudiante = ejerciciosEstudiante.Componente;
+const GrupoEstudiante = grupoEstudiante.Componente;
 const ResolverEjercicio = resolverEjercicio.Componente;
 const EditorEjercicio = editorEjercicio.Componente;
 const EjerciciosDocente = ejerciciosDocente.Componente;
@@ -81,9 +81,9 @@ function Rutas() {
       <Route element={<RutaProtegida roles={["estudiante"]} />}>
         <Route element={<Shell />}>
           <Route path="/estudiante" element={<InicioEstudiante />} />
-          <Route path="/estudiante/ejercicios" element={<EjerciciosEstudiante />} />
           <Route path="/estudiante/ejercicios/:id" element={<ResolverEjercicio />} />
           <Route path="/estudiante/grupos" element={<GruposEstudiante />} />
+          <Route path="/estudiante/grupos/:id" element={<GrupoEstudiante />} />
           <Route path="/estudiante/practica" element={<PracticaLibre />} />
           <Route path="/estudiante/practica/:id" element={<EditorPractica />} />
         </Route>

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
+import { grupoCon, idDe } from "./ayudantes.js";
 import { manejadorErrores } from "../src/errores.js";
 import type { RespuestaIA, SolicitudIA } from "../src/ia/adaptadores/tipos.js";
 import { ErrorIA } from "../src/ia/errores.js";
@@ -96,6 +97,7 @@ beforeEach(async () => {
       .prepare("INSERT INTO ejercicio (titulo, minimundo, dificultad, referencia_json, estado) VALUES ('Biblioteca', ?, 'basico', ?, 'publicado')")
       .run(MINIMUNDO, JSON.stringify(REFERENCIA)).lastInsertRowid,
   );
+  grupoCon([idDe(camila.correo), idDe(tomas.correo)], [ejercicioId]);
   solucionId = (await con(tokenCamila, request(app).post(`/api/resolucion/${ejercicioId}`))).body.diagrama.id;
   await con(tokenCamila, request(app).put(`/api/diagramas/${solucionId}`)).send({ contenido: SOLUCION });
 

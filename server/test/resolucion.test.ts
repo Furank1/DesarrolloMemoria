@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
+import { grupoCon, idDe } from "./ayudantes.js";
 
 const camila = { nombre: "Camila Rojas", correo: "camila@prueba.cl", contrasena: "Segura123" };
 const tomas = { nombre: "Tomás Muñoz", correo: "tomas@prueba.cl", contrasena: "Segura456" };
@@ -43,6 +44,12 @@ function ejercicio(titulo: string, dificultad: string, estado = "publicado"): nu
   );
 }
 
+/** Estado del primer ejercicio de la ruta del primer grupo, como lo ve el estudiante (HU-16). */
+async function estadoEnRuta(token: string): Promise<string> {
+  const r = await request(app).get("/api/progresion").set("Authorization", `Bearer ${token}`);
+  return r.body.grupos[0].niveles[0].ejercicios[0].estado;
+}
+
 beforeEach(async () => {
   asegurarDocente(db());
   app = crearApp();
@@ -53,23 +60,24 @@ afterEach(() => cerrarDb());
 
 describe("HU-13 resolver un ejercicio", () => {
   it("exige sesión de estudiante", async () => {
-    expect((await request(app).get("/api/resolucion")).status).toBe(401);
+    const id = ejercicio("Biblioteca", "basico");
+    expect((await request(app).post(`/api/resolucion/${id}`)).status).toBe(401);
     const docente = (await request(app).post("/api/auth/login").send({ correo: "docente@prueba.cl", contrasena: "Docente123" })).body.token;
-    expect((await como(docente, "get")).status).toBe(403);
+    expect((await como(docente, "post", `/${id}`)).status).toBe(403);
   });
 
-  it("lista solo los publicados, ordenados por dificultad", async () => {
-    ejercicio("Clínica", "intermedio");
-    ejercicio("Biblioteca", "basico");
-    ejercicio("Borrador", "basico", "borrador");
-    const r = await como(tokenCamila, "get");
-    expect(r.status).toBe(200);
-    expect(r.body.ejercicios.map((e: { titulo: string }) => e.titulo)).toEqual(["Biblioteca", "Clínica"]);
-    expect(r.body.ejercicios[0]).toMatchObject({ estado: "sin-empezar", actualizadoEn: null, retroalimentaciones: 0 });
+  it("no da acceso a un ejercicio publicado que no está en la ruta de sus grupos", async () => {
+    const id = ejercicio("Biblioteca", "basico");
+    expect((await como(tokenCamila, "post", `/${id}`)).status).toBe(404);
+    // Estar en la ruta de un grupo ajeno tampoco basta.
+    grupoCon([idDe(tomas.correo)], [id]);
+    expect((await como(tokenCamila, "post", `/${id}`)).status).toBe(404);
+    expect((await como(tokenTomas, "post", `/${id}`)).status).toBe(200);
   });
 
   it("abre el ejercicio sin el diagrama de referencia y crea la solución una sola vez", async () => {
     const id = ejercicio("Biblioteca", "basico");
+    grupoCon([idDe(camila.correo)], [id]);
     const r = await como(tokenCamila, "post", `/${id}`);
     expect(r.status).toBe(200);
     expect(r.body.ejercicio).toEqual({ id, titulo: "Biblioteca", minimundo: "Minimundo de Biblioteca.", dificultad: "basico" });
@@ -83,28 +91,30 @@ describe("HU-13 resolver un ejercicio", () => {
     const otra = await como(tokenCamila, "post", `/${id}`);
     expect(otra.body.diagrama.id).toBe(r.body.diagrama.id);
     expect((db().prepare("SELECT COUNT(*) AS n FROM diagrama").get() as { n: number }).n).toBe(1);
-    expect(JSON.stringify((await como(tokenCamila, "get")).body)).not.toContain("Ejemplar");
+    expect(JSON.stringify((await request(app).get("/api/progresion").set("Authorization", `Bearer ${tokenCamila}`)).body)).not.toContain("Ejemplar");
   });
 
   it("guarda la solución con la API de diagramas y la marca como terminada", async () => {
     const id = ejercicio("Biblioteca", "basico");
+    grupoCon([idDe(camila.correo)], [id]);
     const { diagrama } = (await como(tokenCamila, "post", `/${id}`)).body;
     const guardado = await request(app).put(`/api/diagramas/${diagrama.id}`).set("Authorization", `Bearer ${tokenCamila}`).send({ contenido });
     expect(guardado.status).toBe(200);
-    expect((await como(tokenCamila, "get")).body.ejercicios[0].estado).toBe("en-curso");
+    expect(await estadoEnRuta(tokenCamila)).toBe("en-curso");
 
     const marcado = await como(tokenCamila, "put", `/${id}/terminado`).send({ terminado: true });
     expect(marcado.status).toBe(200);
     expect(marcado.body.terminadoEn).toBeTruthy();
-    expect((await como(tokenCamila, "get")).body.ejercicios[0].estado).toBe("terminado");
+    expect(await estadoEnRuta(tokenCamila)).toBe("terminado");
     expect((await como(tokenCamila, "post", `/${id}`)).body.terminadoEn).toBeTruthy();
 
     expect((await como(tokenCamila, "put", `/${id}/terminado`).send({ terminado: false })).body.terminadoEn).toBeNull();
-    expect((await como(tokenCamila, "get")).body.ejercicios[0].estado).toBe("en-curso");
+    expect(await estadoEnRuta(tokenCamila)).toBe("en-curso");
   });
 
   it("no da acceso a un ejercicio sin publicar ni inexistente", async () => {
     const borrador = ejercicio("Borrador", "basico", "borrador");
+    grupoCon([idDe(camila.correo)], [borrador]);
     expect((await como(tokenCamila, "post", `/${borrador}`)).status).toBe(404);
     expect((await como(tokenCamila, "post", "/9999")).status).toBe(404);
     expect((await como(tokenCamila, "post", "/abc")).status).toBe(404);
@@ -113,6 +123,7 @@ describe("HU-13 resolver un ejercicio", () => {
 
   it("cada estudiante tiene su propia solución", async () => {
     const id = ejercicio("Biblioteca", "basico");
+    grupoCon([idDe(camila.correo), idDe(tomas.correo)], [id]);
     const deCamila = (await como(tokenCamila, "post", `/${id}`)).body.diagrama.id;
     const deTomas = (await como(tokenTomas, "post", `/${id}`)).body.diagrama.id;
     expect(deTomas).not.toBe(deCamila);
