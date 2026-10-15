@@ -1,6 +1,7 @@
 import type { GrupoDetalle, GrupoEntrada, GrupoResumen, Integrante } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
+import { rutaDe } from "./ruta.js";
 
 const COLUMNAS = `g.id, g.nombre, COALESCE(g.descripcion, '') AS descripcion, g.creado_en AS creadoEn,
   (SELECT COUNT(*) FROM pertenencia p WHERE p.grupo_id = g.id) AS integrantes,
@@ -17,7 +18,7 @@ export function listarGrupos(): GrupoResumen[] {
   return db().prepare(`SELECT ${COLUMNAS} FROM grupo g ORDER BY g.nombre COLLATE NOCASE, g.id`).all() as GrupoResumen[];
 }
 
-/** HU-14. Grupo con sus integrantes, por nombre. */
+/** HU-14 y HU-15. Grupo con sus integrantes, por nombre, y su ruta. */
 export function obtenerGrupo(id: number): GrupoDetalle {
   const { integrantes: _cantidad, ...g } = resumen(id);
   const integrantes = db()
@@ -27,7 +28,7 @@ export function obtenerGrupo(id: number): GrupoDetalle {
        WHERE p.grupo_id = ? ORDER BY u.nombre COLLATE NOCASE`,
     )
     .all(id) as Integrante[];
-  return { ...g, integrantes };
+  return { ...g, integrantes, ruta: rutaDe(id) };
 }
 
 /** HU-14. */

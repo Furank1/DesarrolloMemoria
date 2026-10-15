@@ -1,3 +1,4 @@
+import { huecoEnRuta } from "@der/shared";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { crearApp } from "../src/app.js";
@@ -94,5 +95,135 @@ describe("HU-14 grupos", () => {
     await como("delete", `/${id}`);
     const contar = (tabla: string) => (db().prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).get() as { n: number }).n;
     expect([contar("diagrama"), contar("retroalimentacion")]).toEqual([1, 1]);
+  });
+});
+
+/** Ejercicio listo para publicar, insertado directo en la base. */
+function ejercicio(titulo: string, dificultad: string, estado = "publicado"): number {
+  const referencia = { version: 1, nodos: [{ id: "r-1", tipo: "entidad", nombre: "Socio", x: 0, y: 0, debil: false }], aristas: [] };
+  return Number(
+    db()
+      .prepare("INSERT INTO ejercicio (titulo, minimundo, dificultad, referencia_json, estado) VALUES (?, 'Minimundo.', ?, ?, ?)")
+      .run(titulo, dificultad, JSON.stringify(referencia), estado).lastInsertRowid,
+  );
+}
+
+type Nivel = { nivel: string; ejercicios: { titulo: string }[] };
+const titulos = (ruta: Nivel[]) => Object.fromEntries(ruta.map((n) => [n.nivel, n.ejercicios.map((e) => e.titulo)]));
+
+describe("HU-15 ruta del grupo", () => {
+  it("un hueco es un nivel vacío entre otros dos con ejercicios", () => {
+    expect(huecoEnRuta({ basico: 1, intermedio: 0, avanzado: 2 })).toBe("intermedio");
+    expect(huecoEnRuta({ basico: 0, intermedio: 0, avanzado: 2 })).toBeNull();
+    expect(huecoEnRuta({ basico: 3, intermedio: 0, avanzado: 0 })).toBeNull();
+    expect(huecoEnRuta({ basico: 0, intermedio: 0, avanzado: 0 })).toBeNull();
+  });
+
+  it("asigna ejercicios publicados, agrupados por nivel y en orden de llegada", async () => {
+    const id = await crear();
+    const clinica = ejercicio("Clínica", "intermedio");
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    const hotel = ejercicio("Hotel", "basico");
+    await como("post", `/${id}/ruta`).send({ ejercicioId: hotel });
+    await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca });
+    const r = await como("post", `/${id}/ruta`).send({ ejercicioId: clinica });
+    expect(r.status).toBe(201);
+    expect(titulos(r.body.grupo.ruta)).toEqual({ basico: ["Hotel", "Biblioteca"], intermedio: ["Clínica"], avanzado: [] });
+    expect((await como("get")).body.grupos[0]).toMatchObject({ ejercicios: 3 });
+  });
+
+  it("solo asigna ejercicios publicados, y cada uno una vez por grupo", async () => {
+    const id = await crear();
+    const borrador = ejercicio("Borrador", "basico", "borrador");
+    expect((await como("post", `/${id}/ruta`).send({ ejercicioId: borrador })).status).toBe(400);
+    expect((await como("post", `/${id}/ruta`).send({ ejercicioId: 9999 })).status).toBe(404);
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca });
+    expect((await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca })).status).toBe(409);
+  });
+
+  it("un mismo ejercicio puede estar en varios grupos", async () => {
+    const a = await crear("Sección 1");
+    const b = await crear("Sección 2");
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    expect((await como("post", `/${a}/ruta`).send({ ejercicioId: biblioteca })).status).toBe(201);
+    expect((await como("post", `/${b}/ruta`).send({ ejercicioId: biblioteca })).status).toBe(201);
+  });
+
+  it("no deja un nivel vacío entre otros dos con ejercicios", async () => {
+    const id = await crear();
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    const clinica = ejercicio("Clínica", "intermedio");
+    const aerolinea = ejercicio("Aerolínea", "avanzado");
+    await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca });
+    const hueco = await como("post", `/${id}/ruta`).send({ ejercicioId: aerolinea });
+    expect(hueco.status).toBe(409);
+    expect(hueco.body.error).toContain("Intermedio");
+
+    await como("post", `/${id}/ruta`).send({ ejercicioId: clinica });
+    await como("post", `/${id}/ruta`).send({ ejercicioId: aerolinea });
+    expect((await como("delete", `/${id}/ruta/${clinica}`)).status).toBe(409);
+    // Quitar el nivel de un extremo sí se puede.
+    const r = await como("delete", `/${id}/ruta/${biblioteca}`);
+    expect(r.status).toBe(200);
+    expect(titulos(r.body.grupo.ruta)).toEqual({ basico: [], intermedio: ["Clínica"], avanzado: ["Aerolínea"] });
+    expect((await como("delete", `/${id}/ruta/${biblioteca}`)).status).toBe(404);
+  });
+
+  it("al quitar un ejercicio informa las soluciones de los integrantes y las conserva", async () => {
+    const id = await crear();
+    await como("post", `/${id}/integrantes`).send({ usuarioId: idCamila });
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca });
+    db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(idCamila, biblioteca);
+    // La solución de alguien que no integra el grupo no cuenta.
+    db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(idTomas, biblioteca);
+    expect((await como("get", `/${id}`)).body.grupo.ruta[0].ejercicios[0]).toMatchObject({ titulo: "Biblioteca", soluciones: 1 });
+
+    await como("delete", `/${id}/ruta/${biblioteca}`);
+    expect((db().prepare("SELECT COUNT(*) AS n FROM diagrama").get() as { n: number }).n).toBe(2);
+  });
+
+  it("reordena un nivel solo con exactamente sus ejercicios", async () => {
+    const id = await crear();
+    const [a, b, c] = [ejercicio("A", "basico"), ejercicio("B", "basico"), ejercicio("C", "intermedio")];
+    for (const e of [a, b, c]) await como("post", `/${id}/ruta`).send({ ejercicioId: e });
+    const r = await como("put", `/${id}/ruta/orden`).send({ nivel: "basico", ejercicios: [b, a] });
+    expect(r.status).toBe(200);
+    expect(titulos(r.body.grupo.ruta).basico).toEqual(["B", "A"]);
+    expect((await como("put", `/${id}/ruta/orden`).send({ nivel: "basico", ejercicios: [b, c] })).status).toBe(400);
+    expect((await como("put", `/${id}/ruta/orden`).send({ nivel: "basico", ejercicios: [b] })).status).toBe(400);
+    expect((await como("put", `/${id}/ruta/orden`).send({ nivel: "basico", ejercicios: [a, a] })).status).toBe(400);
+  });
+
+  it("no despublica un ejercicio que está en una ruta", async () => {
+    const id = await crear("Sección 1");
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    await como("post", `/${id}/ruta`).send({ ejercicioId: biblioteca });
+    const r = await request(app).patch(`/api/ejercicios/${biblioteca}/estado`).set("Authorization", `Bearer ${tokenDocente}`).send({ estado: "borrador" });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toContain("Sección 1");
+  });
+
+  it("cambiar la dificultad mueve el ejercicio de nivel, salvo que deje un hueco", async () => {
+    const id = await crear();
+    const [a, b, c] = [ejercicio("A", "basico"), ejercicio("B", "intermedio"), ejercicio("C", "avanzado")];
+    for (const e of [a, b, c]) await como("post", `/${id}/ruta`).send({ ejercicioId: e });
+    const editar = (ejercicioId: number, dificultad: string) =>
+      request(app).put(`/api/ejercicios/${ejercicioId}`).set("Authorization", `Bearer ${tokenDocente}`).send({ dificultad });
+
+    expect((await editar(b, "avanzado")).status).toBe(409);
+    expect((await editar(a, "intermedio")).status).toBe(200);
+    const ruta = (await como("get", `/${id}`)).body.grupo.ruta;
+    expect(titulos(ruta)).toEqual({ basico: [], intermedio: ["B", "A"], avanzado: ["C"] });
+    expect((db().prepare("SELECT nivel FROM grupo_ejercicio WHERE ejercicio_id = ?").get(a) as { nivel: string }).nivel).toBe("intermedio");
+  });
+
+  it("es exclusiva del docente", async () => {
+    const id = await crear();
+    const estudiante = (await request(app).post("/api/auth/login").send({ correo: camila.correo, contrasena: camila.contrasena })).body.token;
+    const biblioteca = ejercicio("Biblioteca", "basico");
+    const r = await request(app).post(`/api/grupos/${id}/ruta`).set("Authorization", `Bearer ${estudiante}`).send({ ejercicioId: biblioteca });
+    expect(r.status).toBe(403);
   });
 });

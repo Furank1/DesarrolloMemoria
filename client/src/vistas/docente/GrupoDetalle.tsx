@@ -12,12 +12,13 @@ import { Pagina } from "../../componentes/Shell";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
+import { RutaGrupo } from "./grupo/RutaGrupo";
 import { DialogoGrupo } from "./Grupos";
 
 /** Cuántos estudiantes se sugieren como máximo al buscar. */
 const MAX_SUGERENCIAS = 8;
 
-/** HU-14. Un grupo: sus datos, sus integrantes y cómo agregar o quitar estudiantes. */
+/** HU-14 y HU-15. Un grupo: sus datos, sus integrantes y su ruta de ejercicios. */
 export function GrupoDetalle() {
   const { id } = useParams();
   const navegar = useNavigate();
@@ -89,6 +90,7 @@ export function GrupoDetalle() {
     }
   }
 
+  const mostrarError = useCallback((texto: string) => setAviso({ tipo: "error", texto }), []);
   const cerrarEditar = useCallback(() => setEditando(false), []);
   const cerrarEliminar = useCallback(() => setEliminando(false), []);
 
@@ -210,14 +212,7 @@ export function GrupoDetalle() {
         </div>
       </section>
 
-      <section aria-labelledby="titulo-ruta">
-        <h2 id="titulo-ruta" className="mb-4 font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
-          Ruta de ejercicios
-        </h2>
-        <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-6 py-8 text-tinta-2">
-          La asignación de ejercicios publicados por nivel de dificultad todavía no está disponible.
-        </div>
-      </section>
+      <RutaGrupo grupo={grupo} onCambio={setGrupo} onError={mostrarError} />
 
       {editando ? (
         <DialogoGrupo

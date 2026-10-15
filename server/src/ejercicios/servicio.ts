@@ -10,6 +10,7 @@ import {
 } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
+import { gruposConEjercicio, prepararCambioDeNivel } from "../grupos/ruta.js";
 
 interface FilaEjercicio {
   id: number;
@@ -73,7 +74,8 @@ export function obtenerEjercicio(id: number): Ejercicio {
 
 /**
  * HU-11 y HU-12. Guarda los campos recibidos. Un ejercicio publicado sigue
- * siendo editable, pero no puede quedar sin lo que exige la publicación.
+ * siendo editable, pero no puede quedar sin lo que exige la publicación. Si
+ * cambia su dificultad, cambia también su nivel en las rutas (HU-15).
  */
 export function actualizarEjercicio(id: number, datos: ActualizarEjercicioEntrada): Ejercicio {
   const actual = aEjercicio(fila(id));
@@ -90,17 +92,34 @@ export function actualizarEjercicio(id: number, datos: ActualizarEjercicioEntrad
       throw new ErrorHttp(400, "Un ejercicio publicado no puede quedar incompleto. Despublícalo primero si necesitas vaciarlo.", campos);
     }
   }
-  db()
-    .prepare(
-      `UPDATE ejercicio SET titulo = ?, minimundo = ?, dificultad = ?, referencia_json = ?, actualizado_en = datetime('now') WHERE id = ?`,
-    )
-    .run(nuevo.titulo, nuevo.minimundo, nuevo.dificultad, JSON.stringify(nuevo.referencia), id);
+  // Solo un ejercicio publicado puede estar en rutas, y ese siempre tiene dificultad.
+  const moverEnRutas =
+    actual.dificultad && nuevo.dificultad && nuevo.dificultad !== actual.dificultad ? prepararCambioDeNivel(id, actual.dificultad, nuevo.dificultad) : null;
+  db().transaction(() => {
+    db()
+      .prepare(
+        `UPDATE ejercicio SET titulo = ?, minimundo = ?, dificultad = ?, referencia_json = ?, actualizado_en = datetime('now') WHERE id = ?`,
+      )
+      .run(nuevo.titulo, nuevo.minimundo, nuevo.dificultad, JSON.stringify(nuevo.referencia), id);
+    moverEnRutas?.();
+  })();
   return aEjercicio(fila(id));
 }
 
-/** HU-12. Publicar exige minimundo, dificultad y un diagrama de referencia con al menos una entidad. */
+/**
+ * HU-12. Publicar exige minimundo, dificultad y un diagrama de referencia con
+ * al menos una entidad. Un ejercicio que está en la ruta de un grupo no se
+ * despublica: desaparecería de la ruta de sus estudiantes sin que se note (HU-15).
+ */
 export function cambiarEstadoEjercicio(id: number, estado: EstadoEjercicio): Ejercicio {
   const actual = aEjercicio(fila(id));
+  if (estado === "borrador" && actual.estado === "publicado") {
+    const grupos = gruposConEjercicio(id);
+    if (grupos.length) {
+      const nombres = grupos.map((g) => `«${g.nombre}»`).join(", ");
+      throw new ErrorHttp(409, `Este ejercicio está en la ruta de ${nombres}. Quítalo de ${grupos.length === 1 ? "esa ruta" : "esas rutas"} antes de despublicarlo.`);
+    }
+  }
   if (estado === "publicado") {
     const campos = faltantes(actual);
     if (Object.keys(campos).length) throw new ErrorHttp(400, "Todavía no se puede publicar este ejercicio.", campos);

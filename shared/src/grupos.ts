@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { Dificultad, ETIQUETA_DIFICULTAD } from "./ejercicios.js";
 
 /*
  * Grupos de trabajo (HU-14): el docente reúne estudiantes de un curso o
- * periodo. La ruta de ejercicios de cada grupo llega con HU-15.
+ * periodo y les arma una ruta de ejercicios por nivel (HU-15). El nivel de un
+ * ejercicio en la ruta es siempre su dificultad.
  */
 
 export const NombreGrupo = z
@@ -32,7 +34,24 @@ export const Integrante = z.object({
 });
 export type Integrante = z.infer<typeof Integrante>;
 
-/** HU-14. Grupo con sus integrantes. */
+/** HU-15. Un ejercicio en la ruta del grupo. */
+export const EjercicioEnRuta = z.object({
+  id: z.number().int().positive(),
+  titulo: z.string(),
+  nivel: Dificultad,
+  /** Soluciones que ya tienen los integrantes del grupo, para advertirlo antes de quitarlo. */
+  soluciones: z.number().int(),
+});
+export type EjercicioEnRuta = z.infer<typeof EjercicioEnRuta>;
+
+/** HU-15. Un nivel de la ruta, con sus ejercicios en el orden que fijó el docente. */
+export const NivelRuta = z.object({
+  nivel: Dificultad,
+  ejercicios: z.array(EjercicioEnRuta),
+});
+export type NivelRuta = z.infer<typeof NivelRuta>;
+
+/** HU-14 y HU-15. Grupo con sus integrantes y su ruta (siempre los tres niveles, en orden creciente). */
 export const GrupoDetalle = z.object({
   id: z.number().int().positive(),
   nombre: z.string(),
@@ -40,6 +59,7 @@ export const GrupoDetalle = z.object({
   ejercicios: z.number().int(),
   creadoEn: z.string(),
   integrantes: z.array(Integrante),
+  ruta: z.array(NivelRuta),
 });
 export type GrupoDetalle = z.infer<typeof GrupoDetalle>;
 
@@ -55,3 +75,35 @@ export const AgregarIntegranteEntrada = z.object({
   usuarioId: z.number().int().positive(),
 });
 export type AgregarIntegranteEntrada = z.infer<typeof AgregarIntegranteEntrada>;
+
+/** HU-15. Asignar un ejercicio publicado a la ruta. */
+export const AsignarEjercicioEntrada = z.object({
+  ejercicioId: z.number().int().positive(),
+});
+export type AsignarEjercicioEntrada = z.infer<typeof AsignarEjercicioEntrada>;
+
+/** HU-15. Nuevo orden de los ejercicios de un nivel: exactamente los que ya tiene. */
+export const ReordenarNivelEntrada = z.object({
+  nivel: Dificultad,
+  ejercicios: z.array(z.number().int().positive()).min(1, "Indica el orden de los ejercicios del nivel."),
+});
+export type ReordenarNivelEntrada = z.infer<typeof ReordenarNivelEntrada>;
+
+/**
+ * HU-15. Nivel que quedaría vacío entre dos niveles con ejercicios, o null si
+ * la ruta no tiene huecos. Un hueco haría que el estudiante pase por un nivel
+ * sin nada que resolver, así que el docente no puede dejarlo.
+ */
+export function huecoEnRuta(cantidades: Record<Dificultad, number>): Dificultad | null {
+  const niveles = Dificultad.options;
+  const conEjercicios = niveles.map((n) => cantidades[n] > 0);
+  const primero = conEjercicios.indexOf(true);
+  const ultimo = conEjercicios.lastIndexOf(true);
+  for (let i = primero + 1; i < ultimo; i++) if (!conEjercicios[i]) return niveles[i]!;
+  return null;
+}
+
+/** HU-15. Por qué un nivel no puede quedar vacío, en palabras del docente. */
+export function mensajeHueco(nivel: Dificultad): string {
+  return `El nivel ${ETIQUETA_DIFICULTAD[nivel]} no puede quedar vacío entre otros dos niveles con ejercicios.`;
+}

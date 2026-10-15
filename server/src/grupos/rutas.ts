@@ -1,12 +1,13 @@
 import { Router } from "express";
-import { AgregarIntegranteEntrada, GrupoEntrada } from "@der/shared";
+import { AgregarIntegranteEntrada, AsignarEjercicioEntrada, GrupoEntrada, ReordenarNivelEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
 import { idDeRuta } from "../parametros.js";
+import { asignarEjercicio, quitarEjercicio, reordenarNivel } from "./ruta.js";
 import { actualizarGrupo, agregarIntegrante, crearGrupo, eliminarGrupo, listarGrupos, obtenerGrupo, quitarIntegrante } from "./servicio.js";
 
 export const rutasGrupos = Router();
 
-// La vista del estudiante sobre sus grupos (HU-16) tendrá sus propias rutas; estas son del docente.
+// Estas rutas son del docente; el estudiante ve sus grupos en /api/progresion (HU-16).
 rutasGrupos.use(requiereRol("docente"));
 
 const idDe = (valor: string | undefined, mensaje = "No existe un grupo con ese identificador.") => idDeRuta(valor, mensaje);
@@ -47,4 +48,26 @@ rutasGrupos.post("/:id/integrantes", (req, res) => {
 rutasGrupos.delete("/:id/integrantes/:usuarioId", (req, res) => {
   const usuarioId = idDe(req.params.usuarioId, "Ese estudiante no integra este grupo.");
   res.json({ grupo: quitarIntegrante(idDe(req.params.id), usuarioId) });
+});
+
+/** HU-15. Asignar un ejercicio publicado a la ruta del grupo. */
+rutasGrupos.post("/:id/ruta", (req, res) => {
+  const id = idDe(req.params.id);
+  asignarEjercicio(id, AsignarEjercicioEntrada.parse(req.body).ejercicioId);
+  res.status(201).json({ grupo: obtenerGrupo(id) });
+});
+
+/** HU-15. Reordenar los ejercicios de un nivel. */
+rutasGrupos.put("/:id/ruta/orden", (req, res) => {
+  const id = idDe(req.params.id);
+  const { nivel, ejercicios } = ReordenarNivelEntrada.parse(req.body);
+  reordenarNivel(id, nivel, ejercicios);
+  res.json({ grupo: obtenerGrupo(id) });
+});
+
+/** HU-15. Quitar un ejercicio de la ruta; las soluciones se conservan. */
+rutasGrupos.delete("/:id/ruta/:ejercicioId", (req, res) => {
+  const id = idDe(req.params.id);
+  quitarEjercicio(id, idDe(req.params.ejercicioId, "Ese ejercicio no está en la ruta de este grupo."));
+  res.json({ grupo: obtenerGrupo(id) });
 });

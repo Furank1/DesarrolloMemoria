@@ -25,14 +25,29 @@ const cuentas = [
   { id: 6, nombre: "Carla Díaz", correo: "carla@u.cl", estado: "desactivada", creadoEn: "2026-09-10 12:00:00", desactivadoEn: "2026-09-20 12:00:00", grupos: [] },
 ];
 
-let grupo: { id: number; nombre: string; descripcion: string; ejercicios: number; creadoEn: string; integrantes: { id: number; nombre: string; correo: string; agregadoEn: string }[] };
+type EnRuta = { id: number; titulo: string; nivel: string; soluciones: number };
+const nivelesVacios = () => [
+  { nivel: "basico", ejercicios: [] as EnRuta[] },
+  { nivel: "intermedio", ejercicios: [] as EnRuta[] },
+  { nivel: "avanzado", ejercicios: [] as EnRuta[] },
+];
+
+let grupo: {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  ejercicios: number;
+  creadoEn: string;
+  integrantes: { id: number; nombre: string; correo: string; agregadoEn: string }[];
+  ruta: ReturnType<typeof nivelesVacios>;
+};
 let peticiones: { metodo: string; url: string; cuerpo: unknown }[];
 
 beforeEach(() => {
   guardarToken("t");
   useSesion.setState({ usuario: null, cargando: true });
   peticiones = [];
-  grupo = { id: 3, nombre: "Sección 1", descripcion: "Primer semestre", ejercicios: 0, creadoEn: "2026-09-28 10:00:00", integrantes: [] };
+  grupo = { id: 3, nombre: "Sección 1", descripcion: "Primer semestre", ejercicios: 0, creadoEn: "2026-09-28 10:00:00", integrantes: [], ruta: nivelesVacios() };
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method ?? "GET";
@@ -48,6 +63,8 @@ beforeEach(() => {
       grupo = { ...grupo, integrantes: [{ id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", agregadoEn: "2026-09-28 12:00:00" }] };
       return respuesta(201, { grupo });
     }
+    if (url.endsWith("/grupos/3/ruta") && metodo === "POST") return respuesta(201, { grupo });
+    if (url.endsWith("/grupos/3/ruta/orden")) return respuesta(200, { grupo });
     return respuesta(404, { error: "no" });
   });
 });
@@ -129,5 +146,41 @@ describe("HU-14 grupo (cliente)", () => {
     expect(peticiones.find((p) => p.metodo === "POST")?.cuerpo).toEqual({ usuarioId: 5 });
     // Ya integra el grupo: deja de sugerirse.
     expect(within(screen.getByRole("list", { name: "Estudiantes encontrados" })).queryByText("Camila Rojas")).toBeNull();
+  });
+});
+
+describe("HU-15 ruta del grupo (cliente)", () => {
+  it("asigna ejercicios publicados y no deja quitar el único de un nivel intermedio", async () => {
+    grupo.ruta = nivelesVacios();
+    grupo.ruta[0]!.ejercicios = [
+      { id: 7, titulo: "Hotel", nivel: "basico", soluciones: 0 },
+      { id: 8, titulo: "Cine", nivel: "basico", soluciones: 2 },
+    ];
+    grupo.ruta[1]!.ejercicios = [{ id: 9, titulo: "Clínica", nivel: "intermedio", soluciones: 0 }];
+    grupo.ruta[2]!.ejercicios = [{ id: 10, titulo: "Aerolínea", nivel: "avanzado", soluciones: 0 }];
+    montar("/docente/grupos/3");
+    const intermedio = await screen.findByRole("listitem", { name: "Nivel Intermedio" });
+    expect(within(intermedio).getByRole("button", { name: "Quitar «Clínica» de la ruta" })).toBeDisabled();
+    expect(within(intermedio).getByText(/no puede quedar vacío/)).toBeInTheDocument();
+
+    // Reordenar envía el nivel completo en el nuevo orden.
+    fireEvent.click(screen.getByRole("button", { name: "Bajar «Hotel»" }));
+    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/ruta/orden"))?.cuerpo).toEqual({ nivel: "basico", ejercicios: [8, 7] }));
+
+    // Solo se sugieren los publicados (el borrador no aparece).
+    fireEvent.change(screen.getByLabelText("Buscar ejercicios publicados para asignar"), { target: { value: "i" } });
+    const encontrados = await screen.findByRole("list", { name: "Ejercicios encontrados" });
+    expect(within(encontrados).queryByText("Clínica veterinaria")).toBeNull();
+    fireEvent.click(within(encontrados).getByRole("button", { name: "Asignar «Biblioteca»" }));
+    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/grupos/3/ruta"))?.cuerpo).toEqual({ ejercicioId: 1 }));
+  });
+
+  it("pide confirmación antes de quitar un ejercicio con soluciones", async () => {
+    grupo.ruta = nivelesVacios();
+    grupo.ruta[0]!.ejercicios = [{ id: 8, titulo: "Cine", nivel: "basico", soluciones: 2 }];
+    montar("/docente/grupos/3");
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar «Cine» de la ruta" }));
+    expect(await screen.findByText(/2 integrantes ya tienen una solución/)).toBeInTheDocument();
+    expect(peticiones.some((p) => p.metodo === "DELETE")).toBe(false);
   });
 });
