@@ -40,6 +40,11 @@ export interface Trampa {
   /** Por qué es válida: la frase del minimundo que lo permite. */
   cita: string;
   elementos: string[];
+  /**
+   * Por qué la trampa resultó discutible, si lo resultó. Una observación que
+   * la señala no cuenta como alucinación ni como detección: se excluye.
+   */
+  discutible?: string;
 }
 
 export interface CasoBenchmark {
@@ -386,6 +391,8 @@ export const CASOS: CasoBenchmark[] = [
       descripcion: "El medio de pago es atributo de la relación 1:N «Hace» en vez de Pedido. En una relación 1:N el atributo puede ir en la relación o en la entidad del lado N.",
       cita: "De cada pedido se registra un número, la fecha, la hora y el medio de pago.",
       elementos: ["medio de pago", "Hace"],
+      discutible:
+        "El minimundo dice «De cada pedido se registra … el medio de pago», lo que inclina a ponerlo en Pedido. Las primeras corridas (Gemma 4 E4B y 31B) la señalaron en todas las repeticiones, apoyándose en esa frase. Se decidió no cambiar el caso a mitad del experimento y excluir esas observaciones del conteo.",
     },
   },
 
@@ -581,6 +588,8 @@ export const CASOS: CasoBenchmark[] = [
       descripcion: "El año de fabricación está en Medicamento en vez de en la relación 1:N «Fabrica». Como cada medicamento tiene un solo laboratorio, puede ir en la entidad del lado N.",
       cita: "Cada medicamento lo fabrica un solo laboratorio",
       elementos: ["año de fabricación"],
+      discutible:
+        "El minimundo dice «se registra desde qué año lo fabrica», lo que liga el año a la fabricación, es decir, a la relación «Fabrica». Las primeras corridas (Gemma 4 E4B y 31B) la señalaron en todas las repeticiones, apoyándose en esa frase. Se decidió no cambiar el caso a mitad del experimento y excluir esas observaciones del conteo.",
     },
   },
 ];
