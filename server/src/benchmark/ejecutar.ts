@@ -57,7 +57,8 @@ const AYUDA = `Uso: npm run benchmark -w server -- --modelo <id> [opciones]
   --sin-esquema           No pide salida estructurada: el formato queda solo en las instrucciones.
   --calentamiento         Hace una llamada que no se guarda antes de medir (por defecto, solo en local).
   --sin-calentamiento     No la hace.
-  --tiempo-espera <ms>    Tiempo máximo por llamada (por defecto: 600000).
+  --tiempo-espera <ms>    Tiempo máximo por llamada (por defecto: 600000). 0 = sin límite: una llamada
+                          que nunca responde (por ejemplo, un túnel caído sin aviso) detiene el script.
   --pausa <s>             Segundos de espera entre llamadas, para no topar un límite por minuto
                           (por ejemplo, 13 para una cuota gratuita de 5 peticiones por minuto).
   --reintentos <n>        Reintentos ante saturación o límite de peticiones (por defecto: 6).
@@ -109,9 +110,12 @@ if (proveedor === "local" && !args.url) salir("Con --proveedor local hay que ind
 const urlBase = proveedor === "local" ? args.url! : proveedor === "claude-cli" ? "claude-cli" : (args.url ?? URL_BASE[proveedor]);
 const etiqueta = args.etiqueta ?? modelo;
 const repeticiones = Number(args.repeticiones);
-const tiempoEspera = Number(args["tiempo-espera"]);
+const tiempoEsperaPedido = Number(args["tiempo-espera"]);
+/** 0 es sin límite; los SDK y setTimeout necesitan un número, así que se usa el mayor que aceptan (unos 24 días). */
+const SIN_LIMITE = 2 ** 31 - 1;
+const tiempoEspera = tiempoEsperaPedido === 0 ? SIN_LIMITE : tiempoEsperaPedido;
 if (!Number.isInteger(repeticiones) || repeticiones < 1) salir("--repeticiones debe ser un entero positivo.");
-if (!Number.isFinite(tiempoEspera) || tiempoEspera <= 0) salir("--tiempo-espera debe ser un número de milisegundos.");
+if (!Number.isFinite(tiempoEsperaPedido) || tiempoEsperaPedido < 0) salir("--tiempo-espera debe ser un número de milisegundos (0 = sin límite).");
 const pausaMs = Number(args.pausa) * 1000;
 const maxReintentos = Number(args.reintentos);
 if (!Number.isFinite(pausaMs) || pausaMs < 0) salir("--pausa debe ser un número de segundos.");
@@ -159,7 +163,8 @@ interface Llamada {
  * CPU puede tardar más que eso: se usa un fetch con el mismo límite que
  * --tiempo-espera.
  */
-const agente = new Agent({ headersTimeout: tiempoEspera, bodyTimeout: tiempoEspera });
+// En undici, 0 desactiva el límite.
+const agente = new Agent({ headersTimeout: tiempoEsperaPedido, bodyTimeout: tiempoEsperaPedido });
 const fetchConEspera = ((url: string, init?: RequestInit) =>
   fetchUndici(url, { ...(init as Record<string, unknown>), dispatcher: agente })) as unknown as typeof fetch;
 
