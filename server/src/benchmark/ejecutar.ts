@@ -24,6 +24,10 @@ import { CASOS, type CasoBenchmark } from "./casos.js";
  * lo que ya tiene una respuesta para la misma etiqueta y versión del prompt.
  * Las filas con error de conexión o del proveedor se vuelven a intentar.
  *
+ * Una saturación (503) o un límite de peticiones por minuto (429) no dice nada
+ * del modelo: se espera lo que pide el proveedor y se reintenta, y la duración
+ * guardada es solo la del intento que respondió.
+ *
  * La clave se lee de BENCHMARK_CLAVE y nunca se escribe en los resultados.
  * Con --proveedor local la clave es opcional (Ollama y llama-server no la piden).
  */
@@ -41,6 +45,9 @@ const AYUDA = `Uso: npm run benchmark -w server -- --modelo <id> [opciones]
   --calentamiento         Hace una llamada que no se guarda antes de medir (por defecto, solo en local).
   --sin-calentamiento     No la hace.
   --tiempo-espera <ms>    Tiempo máximo por llamada (por defecto: 600000).
+  --pausa <s>             Segundos de espera entre llamadas, para no topar un límite por minuto
+                          (por ejemplo, 13 para una cuota gratuita de 5 peticiones por minuto).
+  --reintentos <n>        Reintentos ante saturación o límite de peticiones (por defecto: 6).
   --salida <archivo>      Archivo JSONL de resultados (por defecto: server/data/benchmark/respuestas.jsonl).
 
 La clave del proveedor va en la variable de entorno BENCHMARK_CLAVE.`;
@@ -62,6 +69,8 @@ const { values: args } = parseArgs({
     calentamiento: { type: "boolean" },
     "sin-calentamiento": { type: "boolean" },
     "tiempo-espera": { type: "string", default: "600000" },
+    pausa: { type: "string", default: "0" },
+    reintentos: { type: "string", default: "6" },
     salida: { type: "string", default: path.join(raiz, "data", "benchmark", "respuestas.jsonl") },
     ayuda: { type: "boolean", short: "h", default: false },
   },
@@ -86,6 +95,10 @@ const repeticiones = Number(args.repeticiones);
 const tiempoEspera = Number(args["tiempo-espera"]);
 if (!Number.isInteger(repeticiones) || repeticiones < 1) salir("--repeticiones debe ser un entero positivo.");
 if (!Number.isFinite(tiempoEspera) || tiempoEspera <= 0) salir("--tiempo-espera debe ser un número de milisegundos.");
+const pausaMs = Number(args.pausa) * 1000;
+const maxReintentos = Number(args.reintentos);
+if (!Number.isFinite(pausaMs) || pausaMs < 0) salir("--pausa debe ser un número de segundos.");
+if (!Number.isInteger(maxReintentos) || maxReintentos < 0) salir("--reintentos debe ser un entero no negativo.");
 const conEsquema = !args["sin-esquema"];
 const calentar = args["sin-calentamiento"] ? false : (args.calentamiento ?? proveedor === "local");
 const clave = process.env.BENCHMARK_CLAVE?.trim() || (proveedor === "local" ? "sin-clave" : salir("Falta la variable de entorno BENCHMARK_CLAVE."));
@@ -186,6 +199,32 @@ function describirError(error: unknown): { estado: number | null; mensaje: strin
   return { estado, mensaje: mensaje.replaceAll(clave, "***").slice(0, 500) };
 }
 
+const segundos = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
+
+/** Estados que hablan del servicio y no del modelo: saturación, límite de peticiones o caída momentánea. */
+const TRANSITORIOS = new Set([429, 500, 502, 503, 504, 529]);
+
+/** Espera que pide el proveedor ("retry in 4.1s", "664ms", "22h48m22s"), en milisegundos, o null si no pide una. */
+function esperaPedida(mensaje: string): number | null {
+  const pedido = /retry in ((?:[\d.]+\s*(?:ms|h|m|s)\s*)+)/i.exec(mensaje);
+  if (!pedido) return null;
+  const factor: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 };
+  let total = 0;
+  for (const [, valor, unidad] of pedido[1]!.matchAll(/([\d.]+)\s*(ms|h|m|s)/gi)) total += Number(valor) * factor[unidad!.toLowerCase()]!;
+  return Math.ceil(total);
+}
+
+/** Una cuota diaria agotada no se recupera esperando unos minutos: no tiene sentido reintentar. */
+const MAXIMA_ESPERA_MS = 5 * 60_000;
+const esCuotaAgotada = (mensaje: string) => /per ?day|PerDay|daily/i.test(mensaje) || (esperaPedida(mensaje) ?? 0) > MAXIMA_ESPERA_MS;
+
+/** Espera antes del reintento n (desde 0): la que pide el proveedor, o una que crece hasta dos minutos. */
+function esperaAntesDe(n: number, mensaje: string): number {
+  const pedida = esperaPedida(mensaje);
+  return pedida !== null ? pedida + 1000 : Math.min(15_000 * 2 ** n, 120_000);
+}
+
 // ---------------------------------------------------------------------------
 // Resultados
 
@@ -203,6 +242,8 @@ interface Fila {
   repeticion: number;
   duracionMs: number;
   error?: { estado: number | null; mensaje: string };
+  /** Intentos fallidos por saturación o límite de peticiones antes de esta fila. */
+  reintentos?: number;
   modeloRespuesta?: string | null;
   tokensEntrada?: number | null;
   tokensSalida?: number | null;
@@ -256,12 +297,24 @@ async function medir(caso: CasoBenchmark, repeticion: number): Promise<Fila> {
     repeticion,
     duracionMs: 0,
   };
-  const inicio = performance.now();
-  let llamada: Llamada;
-  try {
-    llamada = await llamar(solicitud.sistema, solicitud.mensaje, solicitud.esquema!.schema, solicitud.maxTokens);
-  } catch (error) {
-    return { ...base, duracionMs: Math.round(performance.now() - inicio), error: describirError(error) };
+  let llamada: Llamada | null = null;
+  let inicio = 0;
+  let reintentos = 0;
+  while (!llamada) {
+    inicio = performance.now();
+    try {
+      llamada = await llamar(solicitud.sistema, solicitud.mensaje, solicitud.esquema!.schema, solicitud.maxTokens);
+    } catch (error) {
+      const fallo = describirError(error);
+      const transitorio = fallo.estado !== null && TRANSITORIOS.has(fallo.estado) && !esCuotaAgotada(fallo.mensaje);
+      if (!transitorio || reintentos >= maxReintentos) {
+        return { ...base, duracionMs: Math.round(performance.now() - inicio), reintentos, error: fallo };
+      }
+      const ms = esperaAntesDe(reintentos, fallo.mensaje);
+      process.stdout.write(`(${fallo.estado}, espera ${segundos(ms)}) `);
+      await esperar(ms);
+      reintentos++;
+    }
   }
   const duracionMs = Math.round(performance.now() - inicio);
 
@@ -291,6 +344,7 @@ async function medir(caso: CasoBenchmark, repeticion: number): Promise<Fila> {
   return {
     ...base,
     duracionMs,
+    reintentos,
     modeloRespuesta: llamada.modeloRespuesta,
     tokensEntrada: llamada.tokensEntrada,
     tokensSalida: llamada.tokensSalida,
@@ -309,11 +363,12 @@ async function medir(caso: CasoBenchmark, repeticion: number): Promise<Fila> {
 
 // ---------------------------------------------------------------------------
 
-const segundos = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+// npm corre el script dentro de server/: una ruta relativa se toma desde donde se escribió el comando (INIT_CWD).
+const salida = path.resolve(process.env.INIT_CWD ?? process.cwd(), args.salida);
 
 async function principal() {
-  fs.mkdirSync(path.dirname(args.salida), { recursive: true });
-  const hechas = leerHechas(args.salida);
+  fs.mkdirSync(path.dirname(salida), { recursive: true });
+  const hechas = leerHechas(salida);
   const pendientes = casos.flatMap((caso) =>
     Array.from({ length: repeticiones }, (_, i) => ({ caso, repeticion: i + 1 })).filter(
       ({ caso, repeticion }) => !hechas.has(claveFila({ etiqueta, versionPrompt: VERSION_PROMPT, caso: caso.id, repeticion })),
@@ -321,7 +376,7 @@ async function principal() {
   );
 
   console.log(`Modelo ${modelo} (${proveedor}, ${urlBase}) como «${etiqueta}», prompt ${VERSION_PROMPT}, ${conEsquema ? "con" : "sin"} esquema.`);
-  console.log(`${pendientes.length} llamadas pendientes de ${casos.length * repeticiones}. Resultados en ${args.salida}.`);
+  console.log(`${pendientes.length} llamadas pendientes de ${casos.length * repeticiones}. Resultados en ${salida}.`);
   if (!pendientes.length) return;
 
   if (calentar) {
@@ -337,12 +392,19 @@ async function principal() {
 
   let errores = 0;
   for (const [i, { caso, repeticion }] of pendientes.entries()) {
+    if (i > 0 && pausaMs) await esperar(pausaMs);
     process.stdout.write(`[${i + 1}/${pendientes.length}] ${caso.id} #${repeticion}: `);
     const fila = await medir(caso, repeticion);
-    fs.appendFileSync(args.salida, `${JSON.stringify(fila)}\n`);
+    fs.appendFileSync(salida, `${JSON.stringify(fila)}\n`);
     if (fila.error) {
       errores++;
       console.log(`error${fila.error.estado ? ` ${fila.error.estado}` : ""} en ${segundos(fila.duracionMs)}: ${fila.error.mensaje}`);
+      if (fila.error.estado !== null && TRANSITORIOS.has(fila.error.estado)) {
+        if (esCuotaAgotada(fila.error.mensaje)) console.log("La cuota del proveedor se agotó por un buen rato (por ejemplo, la diaria).");
+        // Si el servicio sigue saturado o sin cuota después de los reintentos, las siguientes llamadas fallarían igual.
+        console.log("El proveedor sigue sin responder: se detiene aquí. Vuelve a ejecutarlo más tarde para seguir.");
+        break;
+      }
     } else {
       const obs = Object.entries(fila.observaciones ?? {}).map(([t, n]) => `${n} ${t}`).join(", ") || "sin observaciones";
       const tps = fila.tokensPorSegundo ? `, ${fila.tokensPorSegundo} tok/s` : "";
