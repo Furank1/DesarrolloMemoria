@@ -1,0 +1,358 @@
+import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { construirDiagrama } from "../db/diagramaCompacto.js";
+import { URL_BASE } from "../ia/adaptadores/urls.js";
+import { interpretarRespuesta, palabrasSoloDeReferencia } from "../retroalimentacion/interpretar.js";
+import { armarPrompt, VERSION_PROMPT } from "../retroalimentacion/prompt.js";
+import { CASOS, type CasoBenchmark } from "./casos.js";
+
+/*
+ * `npm run benchmark -w server -- --modelo <id> [opciones]`: corre los casos
+ * del benchmark (HU-19) contra un modelo y agrega una fila por respuesta a un
+ * archivo JSONL. Mide el modelo y no la plataforma: le habla directo al
+ * proveedor con su SDK, sin reintentos ni la reserva sin esquema que usan los
+ * adaptadores. Lo único que comparte con la plataforma es la solicitud
+ * (armarPrompt, con su VERSION_PROMPT) y la interpretación de la respuesta,
+ * que dice si la plataforma la habría aceptado.
+ *
+ * Un modelo por ejecución: los locales hay que cargarlos de a uno y los de la
+ * nube se corren en otro momento. Si se corta, al volver a ejecutarlo se salta
+ * lo que ya tiene una respuesta para la misma etiqueta y versión del prompt.
+ * Las filas con error de conexión o del proveedor se vuelven a intentar.
+ *
+ * La clave se lee de BENCHMARK_CLAVE y nunca se escribe en los resultados.
+ * Con --proveedor local la clave es opcional (Ollama y llama-server no la piden).
+ */
+
+const AYUDA = `Uso: npm run benchmark -w server -- --modelo <id> [opciones]
+
+  --modelo <id>           Modelo tal como lo nombra el proveedor (obligatorio).
+  --proveedor <nombre>    local | openrouter | gemini | openai | anthropic (por defecto: local).
+  --url <url>             URL base compatible con OpenAI. Obligatoria con --proveedor local,
+                          por ejemplo http://127.0.0.1:11503/v1 (Ollama) o :11504/v1 (llama-server).
+  --etiqueta <texto>      Nombre del modelo en los resultados (por defecto, el de --modelo).
+  --casos <ids>           Solo estos casos, separados por coma (por ejemplo B1,A2).
+  --repeticiones <n>      Repeticiones por caso (por defecto: 3).
+  --sin-esquema           No pide salida estructurada: el formato queda solo en las instrucciones.
+  --calentamiento         Hace una llamada que no se guarda antes de medir (por defecto, solo en local).
+  --sin-calentamiento     No la hace.
+  --tiempo-espera <ms>    Tiempo máximo por llamada (por defecto: 600000).
+  --salida <archivo>      Archivo JSONL de resultados (por defecto: server/data/benchmark/respuestas.jsonl).
+
+La clave del proveedor va en la variable de entorno BENCHMARK_CLAVE.`;
+
+type Proveedor = "local" | "openrouter" | "gemini" | "openai" | "anthropic";
+const PROVEEDORES: Proveedor[] = ["local", "openrouter", "gemini", "openai", "anthropic"];
+
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+const { values: args } = parseArgs({
+  options: {
+    modelo: { type: "string" },
+    proveedor: { type: "string", default: "local" },
+    url: { type: "string" },
+    etiqueta: { type: "string" },
+    casos: { type: "string" },
+    repeticiones: { type: "string", default: "3" },
+    "sin-esquema": { type: "boolean", default: false },
+    calentamiento: { type: "boolean" },
+    "sin-calentamiento": { type: "boolean" },
+    "tiempo-espera": { type: "string", default: "600000" },
+    salida: { type: "string", default: path.join(raiz, "data", "benchmark", "respuestas.jsonl") },
+    ayuda: { type: "boolean", short: "h", default: false },
+  },
+});
+
+function salir(mensaje: string): never {
+  console.error(`${mensaje}\n\n${AYUDA}`);
+  process.exit(1);
+}
+
+if (args.ayuda) {
+  console.log(AYUDA);
+  process.exit(0);
+}
+const modelo = args.modelo ?? salir("Falta --modelo.");
+const proveedor = args.proveedor as Proveedor;
+if (!PROVEEDORES.includes(proveedor)) salir(`Proveedor desconocido: ${args.proveedor}.`);
+if (proveedor === "local" && !args.url) salir("Con --proveedor local hay que indicar --url.");
+const urlBase = proveedor === "local" ? args.url! : (args.url ?? URL_BASE[proveedor]);
+const etiqueta = args.etiqueta ?? modelo;
+const repeticiones = Number(args.repeticiones);
+const tiempoEspera = Number(args["tiempo-espera"]);
+if (!Number.isInteger(repeticiones) || repeticiones < 1) salir("--repeticiones debe ser un entero positivo.");
+if (!Number.isFinite(tiempoEspera) || tiempoEspera <= 0) salir("--tiempo-espera debe ser un número de milisegundos.");
+const conEsquema = !args["sin-esquema"];
+const calentar = args["sin-calentamiento"] ? false : (args.calentamiento ?? proveedor === "local");
+const clave = process.env.BENCHMARK_CLAVE?.trim() || (proveedor === "local" ? "sin-clave" : salir("Falta la variable de entorno BENCHMARK_CLAVE."));
+
+const idsPedidos = args.casos?.split(",").map((s) => s.trim().toUpperCase());
+const casos = idsPedidos ? CASOS.filter((c) => idsPedidos.includes(c.id)) : CASOS;
+const desconocidos = idsPedidos?.filter((id) => !CASOS.some((c) => c.id === id)) ?? [];
+if (desconocidos.length) salir(`Casos desconocidos: ${desconocidos.join(", ")}.`);
+
+// ---------------------------------------------------------------------------
+// Llamada al modelo
+
+interface Llamada {
+  texto: string;
+  modeloRespuesta: string | null;
+  tokensEntrada: number | null;
+  tokensSalida: number | null;
+  /** Por qué terminó, tal como lo dice el proveedor (stop, length, end_turn, max_tokens...). */
+  fin: string | null;
+  cortada: boolean;
+  /** Razonamiento que el proveedor entrega aparte del contenido, si lo entrega. */
+  razonamiento: string | null;
+  /** Tiempos que informa llama-server (tokens por segundo de lectura y de generación). */
+  tiempos: Record<string, unknown> | null;
+}
+
+const solicitudDe = (caso: CasoBenchmark) => {
+  const referencia = construirDiagrama(caso.referencia);
+  const solucion = construirDiagrama(caso.solucion);
+  const { solicitud, solucion: descripcion } = armarPrompt(caso.minimundo, referencia, solucion);
+  return { referencia, solucion, solicitud, descripcion };
+};
+
+async function llamarCompatible(sistema: string, mensaje: string, esquema: Record<string, unknown>, maxTokens: number): Promise<Llamada> {
+  const cliente = new OpenAI({ apiKey: clave, baseURL: urlBase, organization: null, project: null, maxRetries: 0, timeout: tiempoEspera });
+  const respuesta = await cliente.chat.completions.create({
+    model: modelo,
+    messages: [
+      { role: "system", content: sistema },
+      { role: "user", content: mensaje },
+    ],
+    // OpenAI usa max_completion_tokens (sus modelos de razonamiento rechazan max_tokens); los demás, max_tokens.
+    ...(proveedor === "openai" ? { max_completion_tokens: maxTokens, store: false } : { max_tokens: maxTokens }),
+    ...(conEsquema ? { response_format: { type: "json_schema" as const, json_schema: { name: "retroalimentacion_der", schema: esquema, strict: true } } } : {}),
+  });
+  const eleccion = respuesta.choices?.[0];
+  // Cada servidor nombra distinto el razonamiento: reasoning_content (llama-server, DeepSeek) o reasoning (Ollama, OpenRouter).
+  const mensajeCrudo = (eleccion?.message ?? {}) as unknown as Record<string, unknown>;
+  const razonamiento = [mensajeCrudo.reasoning_content, mensajeCrudo.reasoning].find((r): r is string => typeof r === "string" && r.length > 0) ?? null;
+  const crudo = respuesta as unknown as Record<string, unknown>;
+  return {
+    texto: eleccion?.message?.content ?? "",
+    modeloRespuesta: respuesta.model || null,
+    tokensEntrada: respuesta.usage?.prompt_tokens ?? null,
+    tokensSalida: respuesta.usage?.completion_tokens ?? null,
+    fin: eleccion?.finish_reason ?? null,
+    cortada: eleccion?.finish_reason === "length",
+    razonamiento,
+    tiempos: crudo.timings && typeof crudo.timings === "object" ? (crudo.timings as Record<string, unknown>) : null,
+  };
+}
+
+async function llamarAnthropic(sistema: string, mensaje: string, esquema: Record<string, unknown>, maxTokens: number): Promise<Llamada> {
+  const cliente = new Anthropic({ apiKey: clave, authToken: null, baseURL: urlBase, maxRetries: 0, timeout: tiempoEspera });
+  const respuesta = await cliente.messages.create({
+    model: modelo,
+    max_tokens: maxTokens,
+    system: sistema,
+    messages: [{ role: "user", content: mensaje }],
+    ...(conEsquema ? { output_config: { format: { type: "json_schema" as const, schema: esquema } } } : {}),
+  });
+  const texto = respuesta.content
+    .filter((b): b is Anthropic.TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+  const razonamiento = respuesta.content
+    .filter((b): b is Anthropic.ThinkingBlock => b.type === "thinking")
+    .map((b) => b.thinking)
+    .join("");
+  return {
+    texto,
+    modeloRespuesta: respuesta.model || null,
+    tokensEntrada: respuesta.usage?.input_tokens ?? null,
+    tokensSalida: respuesta.usage?.output_tokens ?? null,
+    fin: respuesta.stop_reason ?? null,
+    cortada: respuesta.stop_reason === "max_tokens",
+    razonamiento: razonamiento || null,
+    tiempos: null,
+  };
+}
+
+const llamar = proveedor === "anthropic" ? llamarAnthropic : llamarCompatible;
+
+/** Error del proveedor sin datos sensibles: estado HTTP y mensaje (los SDK no incluyen la clave en él). */
+function describirError(error: unknown): { estado: number | null; mensaje: string } {
+  const estado = error instanceof OpenAI.APIError || error instanceof Anthropic.APIError ? (error.status ?? null) : null;
+  const mensaje = error instanceof Error ? error.message : String(error);
+  return { estado, mensaje: mensaje.replaceAll(clave, "***").slice(0, 500) };
+}
+
+// ---------------------------------------------------------------------------
+// Resultados
+
+interface Fila {
+  fecha: string;
+  etiqueta: string;
+  proveedor: Proveedor;
+  modelo: string;
+  url: string;
+  versionPrompt: string;
+  esquema: boolean;
+  caso: string;
+  nivel: string;
+  control: boolean;
+  repeticion: number;
+  duracionMs: number;
+  error?: { estado: number | null; mensaje: string };
+  modeloRespuesta?: string | null;
+  tokensEntrada?: number | null;
+  tokensSalida?: number | null;
+  /** Tokens de salida por segundo de reloj, contando la espera de red y la lectura del prompt. */
+  tokensPorSegundo?: number | null;
+  fin?: string | null;
+  cortada?: boolean;
+  /** El texto completo es JSON, sin bloques de código ni texto alrededor. */
+  jsonEstricto?: boolean;
+  /** La plataforma habría aceptado la respuesta (interpretarRespuesta no la rechaza). */
+  formatoValido?: boolean;
+  /** Observaciones válidas por tipo, después de la interpretación. */
+  observaciones?: Record<string, number>;
+  /** Observaciones que la plataforma habría descartado por nombrar elementos que solo están en la referencia. */
+  descartadas?: number;
+  texto?: string;
+  razonamiento?: string | null;
+  tiempos?: Record<string, unknown> | null;
+}
+
+const claveFila = (f: Pick<Fila, "etiqueta" | "versionPrompt" | "caso" | "repeticion">) => `${f.etiqueta}|${f.versionPrompt}|${f.caso}|${f.repeticion}`;
+
+function leerHechas(archivo: string): Set<string> {
+  if (!fs.existsSync(archivo)) return new Set();
+  const hechas = new Set<string>();
+  for (const linea of fs.readFileSync(archivo, "utf8").split("\n")) {
+    if (!linea.trim()) continue;
+    try {
+      const fila = JSON.parse(linea) as Fila;
+      if (!fila.error) hechas.add(claveFila(fila));
+    } catch {
+      /* una línea cortada por una interrupción no cuenta como hecha */
+    }
+  }
+  return hechas;
+}
+
+async function medir(caso: CasoBenchmark, repeticion: number): Promise<Fila> {
+  const { referencia, solucion, solicitud, descripcion } = solicitudDe(caso);
+  const base: Fila = {
+    fecha: new Date().toISOString(),
+    etiqueta,
+    proveedor,
+    modelo,
+    url: urlBase,
+    versionPrompt: VERSION_PROMPT,
+    esquema: conEsquema,
+    caso: caso.id,
+    nivel: caso.nivel,
+    control: caso.errores.length === 0,
+    repeticion,
+    duracionMs: 0,
+  };
+  const inicio = performance.now();
+  let llamada: Llamada;
+  try {
+    llamada = await llamar(solicitud.sistema, solicitud.mensaje, solicitud.esquema!.schema, solicitud.maxTokens);
+  } catch (error) {
+    return { ...base, duracionMs: Math.round(performance.now() - inicio), error: describirError(error) };
+  }
+  const duracionMs = Math.round(performance.now() - inicio);
+
+  let formatoValido = false;
+  let observaciones: Record<string, number> = {};
+  let descartadas = 0;
+  try {
+    const interpretacion = interpretarRespuesta(llamada.texto, {
+      aReal: descripcion.aReal,
+      solucion,
+      prohibidas: palabrasSoloDeReferencia(referencia, caso.minimundo, solucion),
+    });
+    formatoValido = true;
+    descartadas = interpretacion.descartadas;
+    for (const o of interpretacion.observaciones) observaciones[o.tipo] = (observaciones[o.tipo] ?? 0) + 1;
+  } catch {
+    observaciones = {};
+  }
+  let jsonEstricto = false;
+  try {
+    JSON.parse(llamada.texto);
+    jsonEstricto = true;
+  } catch {
+    jsonEstricto = false;
+  }
+
+  return {
+    ...base,
+    duracionMs,
+    modeloRespuesta: llamada.modeloRespuesta,
+    tokensEntrada: llamada.tokensEntrada,
+    tokensSalida: llamada.tokensSalida,
+    tokensPorSegundo: llamada.tokensSalida ? Math.round((llamada.tokensSalida / (duracionMs / 1000)) * 10) / 10 : null,
+    fin: llamada.fin,
+    cortada: llamada.cortada,
+    jsonEstricto,
+    formatoValido,
+    observaciones,
+    descartadas,
+    texto: llamada.texto,
+    razonamiento: llamada.razonamiento,
+    tiempos: llamada.tiempos,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
+const segundos = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+async function principal() {
+  fs.mkdirSync(path.dirname(args.salida), { recursive: true });
+  const hechas = leerHechas(args.salida);
+  const pendientes = casos.flatMap((caso) =>
+    Array.from({ length: repeticiones }, (_, i) => ({ caso, repeticion: i + 1 })).filter(
+      ({ caso, repeticion }) => !hechas.has(claveFila({ etiqueta, versionPrompt: VERSION_PROMPT, caso: caso.id, repeticion })),
+    ),
+  );
+
+  console.log(`Modelo ${modelo} (${proveedor}, ${urlBase}) como «${etiqueta}», prompt ${VERSION_PROMPT}, ${conEsquema ? "con" : "sin"} esquema.`);
+  console.log(`${pendientes.length} llamadas pendientes de ${casos.length * repeticiones}. Resultados en ${args.salida}.`);
+  if (!pendientes.length) return;
+
+  if (calentar) {
+    // La primera llamada carga el modelo en memoria: no se cuenta.
+    process.stdout.write("Calentamiento... ");
+    const fila = await medir(pendientes[0]!.caso, 0);
+    console.log(fila.error ? `falló (${fila.error.mensaje}).` : `listo en ${segundos(fila.duracionMs)}.`);
+    if (fila.error) {
+      console.error("Sin calentamiento no tiene sentido medir: revisa la URL, el modelo y la clave.");
+      process.exit(1);
+    }
+  }
+
+  let errores = 0;
+  for (const [i, { caso, repeticion }] of pendientes.entries()) {
+    process.stdout.write(`[${i + 1}/${pendientes.length}] ${caso.id} #${repeticion}: `);
+    const fila = await medir(caso, repeticion);
+    fs.appendFileSync(args.salida, `${JSON.stringify(fila)}\n`);
+    if (fila.error) {
+      errores++;
+      console.log(`error${fila.error.estado ? ` ${fila.error.estado}` : ""} en ${segundos(fila.duracionMs)}: ${fila.error.mensaje}`);
+    } else {
+      const obs = Object.entries(fila.observaciones ?? {}).map(([t, n]) => `${n} ${t}`).join(", ") || "sin observaciones";
+      const tps = fila.tokensPorSegundo ? `, ${fila.tokensPorSegundo} tok/s` : "";
+      console.log(`${segundos(fila.duracionMs)}${tps}, ${fila.formatoValido ? obs : "formato inválido"}${fila.cortada ? ", cortada" : ""}`);
+    }
+  }
+  console.log(errores ? `Terminó con ${errores} errores: vuelve a ejecutarlo para reintentarlos.` : "Terminó sin errores.");
+}
+
+principal().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

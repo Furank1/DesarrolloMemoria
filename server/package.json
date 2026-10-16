@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:migrar": "tsx src/db/comandoMigrar.ts",
-    "db:volumen": "tsx src/db/volumen.ts"
+    "db:volumen": "tsx src/db/volumen.ts",
+    "benchmark": "tsx src/benchmark/ejecutar.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.1",
