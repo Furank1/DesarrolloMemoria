@@ -27,7 +27,7 @@ export function Dialogo({
             aria-describedby={undefined}
             className="emerger pointer-events-auto w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[var(--sombra-dialogo)] focus:outline-none"
           >
-            <Dialog.Title className="mb-3 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{titulo}</Dialog.Title>
+            <Dialog.Title className="mb-3 titular text-[22px] leading-tight text-tinta">{titulo}</Dialog.Title>
             <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>
             <div className="mt-6 flex justify-end gap-2.5">{acciones}</div>
           </Dialog.Content>

@@ -65,7 +65,7 @@ export function EstadoDelAcceso({
       <div className="flex items-center gap-4 border-b border-linea px-6 py-5">
         <Monograma proveedor={proveedor} tamano="grande" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif text-[20px] font-normal leading-tight tracking-[-0.01em] text-tinta">{PROVEEDORES[proveedor].nombre}</h2>
+          <h2 className="titular text-[20px] leading-tight text-tinta">{PROVEEDORES[proveedor].nombre}</h2>
           <p className="mt-0.5 truncate font-mono text-[12.5px] text-tinta-2">{acceso.modelo}</p>
         </div>
         {ilegible ? <Etiqueta tono="aviso">Vuelve a registrar tu clave</Etiqueta> : <Etiqueta tono="ok">Conectado</Etiqueta>}
@@ -159,7 +159,7 @@ export function EstadoDelAcceso({
 function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="mb-1 text-[12px] font-medium uppercase tracking-[0.04em] text-tinta-3">{titulo}</dt>
+      <dt className="mb-1 text-[12px] font-medium text-tinta-3">{titulo}</dt>
       <dd className="text-tinta-2">{children}</dd>
     </div>
   );

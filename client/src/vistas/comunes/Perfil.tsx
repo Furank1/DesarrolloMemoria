@@ -10,7 +10,7 @@ import { useSesion } from "../../estado/sesion";
 function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="mb-6 max-w-[720px] rounded-lg border border-linea bg-superficie p-7 shadow-hoja">
-      <h2 className="mb-5 font-serif text-[20px] font-normal tracking-[-0.01em] text-tinta">{titulo}</h2>
+      <h2 className="mb-5 titular text-[20px] text-tinta">{titulo}</h2>
       {children}
     </section>
   );

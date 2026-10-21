@@ -1,21 +1,18 @@
 /**
- * Isotipo (las tres figuras de Chen) y nombre de la plataforma. `sobreOscuro`
- * lo adapta al panel pizarra; `compacta` es la versión de la barra superior,
- * con un isotipo más pequeño.
+ * Isotipo (las tres figuras de Chen, cada una en su lápiz) y nombre de la
+ * plataforma. `compacta` deja solo el isotipo: el margen angosto del
+ * diagramador. `nombreEnEscritorio` oculta el nombre en pantallas chicas,
+ * donde la barra superior lo necesita para la navegación.
  */
-export function Marca({ className = "", sobreOscuro = false, compacta = false }: { className?: string; sobreOscuro?: boolean; compacta?: boolean }) {
+export function Marca({ className = "", compacta = false, nombreEnEscritorio = false }: { className?: string; compacta?: boolean; nombreEnEscritorio?: boolean }) {
   return (
-    <div className={`flex items-center ${compacta ? "gap-2" : "gap-2.5"} ${className}`}>
-      <svg viewBox="0 0 28 28" fill="none" className={`${compacta ? "h-6 w-6" : "h-7 w-7"} shrink-0`} aria-hidden="true">
-        <rect x="1.5" y="6.5" width="12" height="8.5" rx="1" stroke={sobreOscuro ? "var(--color-arcilla)" : "var(--color-entidad)"} strokeWidth="1.7" />
-        <path d="M20.5 6.5l5.5 4.25-5.5 4.25-5.5-4.25z" stroke={sobreOscuro ? "#9DB8A1" : "var(--color-relacion)"} strokeWidth="1.7" strokeLinejoin="round" />
-        <ellipse cx="10" cy="22" rx="6.5" ry="3.4" stroke={sobreOscuro ? "#9DB1CB" : "var(--color-atributo)"} strokeWidth="1.7" />
+    <div className={`flex items-center gap-2.5 ${className}`}>
+      <svg viewBox="0 0 30 30" fill="none" className="h-[30px] w-[30px] shrink-0" aria-hidden="true">
+        <rect x="2" y="3" width="15" height="10" rx="1" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.8" />
+        <path d="M22 9.5l6 4.5-6 4.5-6-4.5z" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" strokeWidth="1.8" strokeLinejoin="round" />
+        <ellipse cx="10" cy="23" rx="7" ry="4" fill="var(--color-atributo-fondo)" stroke="var(--color-atributo)" strokeWidth="1.8" />
       </svg>
-      {compacta ? (
-        <span className="font-serif text-[19px] leading-none tracking-[-0.01em] text-tinta">Plataforma DER</span>
-      ) : (
-        <span className={`font-serif text-[19px] leading-none tracking-[-0.01em] ${sobreOscuro ? "text-sobre-panel" : "text-tinta"}`}>Plataforma DER</span>
-      )}
+      {compacta ? null : <span className={`titular whitespace-nowrap text-[17px] leading-none text-tinta ${nombreEnEscritorio ? "max-md:hidden" : ""}`}>Plataforma DER</span>}
     </div>
   );
 }

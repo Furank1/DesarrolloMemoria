@@ -7,9 +7,9 @@ interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
   ayuda?: ReactNode;
 }
 
-/** Clases comunes de los campos de texto: fondo claro, borde cálido y anillo arcilla al enfocar. */
+/** Clases comunes de los campos de texto: fondo de hoja, borde gris y anillo azul al enfocar. */
 export function clasesCampo(error?: string) {
-  return `w-full rounded-md border bg-superficie px-3 py-[9px] text-[14px] text-tinta outline-none transition placeholder:text-tinta-3
+  return `w-full rounded-md border bg-superficie px-3 py-[10px] text-[14.5px] text-tinta outline-none transition placeholder:text-tinta-3
     hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave
     ${error ? "border-error" : "border-linea-2"}`;
 }
@@ -62,11 +62,11 @@ export type VarianteBoton = "primario" | "normal" | "silencioso" | "peligro" | "
 /** Clases de un botón; también las usan los enlaces con aspecto de botón. */
 export function clasesBoton(variante: VarianteBoton = "primario") {
   const base =
-    "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[13.5px] font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[14px] font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45";
   const estilos = {
-    // Pizarra con texto marfil: la acción principal de cada vista.
-    primario: "border border-pizarra bg-pizarra text-marfil shadow-hoja hover:bg-pizarra-hover hover:border-pizarra-hover",
-    normal: "border border-linea-2 bg-superficie text-tinta shadow-hoja hover:border-tinta-3/50 hover:bg-superficie-2/60",
+    // Grafito con texto papel: la acción principal de cada vista.
+    primario: "border border-pizarra bg-pizarra font-semibold text-marfil hover:bg-pizarra-hover hover:border-pizarra-hover",
+    normal: "border border-linea-2 bg-superficie text-tinta hover:border-tinta-3 hover:bg-superficie-2/50",
     silencioso: "border border-transparent bg-transparent text-tinta-2 hover:bg-superficie-2 hover:text-tinta",
     // Acciones irreversibles, como eliminar una cuenta (HU-05).
     peligro: "border border-error bg-error text-sobre-intenso hover:brightness-95",

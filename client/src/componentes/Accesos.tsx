@@ -45,7 +45,7 @@ export function Accesos({ accesos }: { accesos: Acceso[] }) {
             className="group flex min-h-[176px] w-full flex-col rounded-xl border border-linea bg-superficie p-6 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
           >
             <GlifoChen figura={x.figura} className="transition-transform duration-300 group-hover:scale-110" />
-            <h2 className="mt-5 font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">{x.titulo}</h2>
+            <h2 className="mt-5 titular text-[22px] leading-tight text-tinta">{x.titulo}</h2>
             <p className="mt-1.5 text-[14px] leading-relaxed text-tinta-2">{x.descripcion}</p>
             <div className="flex-1" />
             <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-tinta-3 transition group-hover:text-acento">

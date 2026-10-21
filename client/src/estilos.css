@@ -2,75 +2,79 @@
 @import "@xyflow/react/dist/style.css";
 
 /*
- * Sistema visual de la plataforma: neutros cálidos (marfil y pizarra), un
- * solo acento arcilla, semánticos aparte y tres tonos apagados para la
- * notación de Chen. Tailwind los expone como utilidades (bg-superficie,
- * text-tinta-2, border-linea, etc.) que leen la variable en tiempo de
- * ejecución, así que el modo oscuro solo redefine los valores (más abajo,
- * bajo [data-tema="oscuro"]).
+ * Sistema visual de la plataforma: el cuaderno de modelamiento. Papel frío,
+ * grafito para el texto y las acciones, azul de lápiz pasta para enlaces y
+ * foco, y un destacador amarillo que marca solo lo que importa ahora (la vista
+ * activa, el ejercicio en curso, el texto seleccionado). La notación de Chen
+ * va en tres lápices de color: ladrillo, violeta y verde. Tailwind los expone
+ * como utilidades (bg-superficie, text-tinta-2, border-linea, etc.) que leen
+ * la variable en tiempo de ejecución, así que el modo oscuro solo redefine los
+ * valores (más abajo, bajo [data-tema="oscuro"]).
  */
 @theme {
-  /* Toda la aplicación va en la serif; solo las pantallas de acceso conservan su sans original. */
-  --font-sans: "Source Serif 4", Georgia, serif;
-  --font-acceso: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Source Serif 4", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  /*
+   * Una sola familia, Archivo, con su eje de ancho como recurso: los títulos
+   * van expandidos (ver la utilidad "titular") y el cuerpo a ancho normal. La
+   * mono queda para teclas, modelos y claves.
+   */
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, Menlo, monospace;
 
-  --color-fondo: #f5f4ee;
-  --color-superficie: #fffefb;
-  --color-superficie-2: #f0eee6;
-  --color-superficie-3: #e8e6dc;
-  --color-linea: #e6e1d6;
-  --color-linea-2: #d3cec2;
-  --color-tinta: #1f1e1d;
-  --color-tinta-2: #5e5d59;
-  --color-tinta-3: #6b6a64;
+  --color-fondo: #edefeb;
+  --color-superficie: #fbfbf8;
+  --color-superficie-2: #e3e6e1;
+  --color-superficie-3: #d7dbd5;
+  --color-linea: #d3d7d0;
+  --color-linea-2: #b6bcb4;
+  --color-tinta: #1f2428;
+  --color-tinta-2: #454c53;
+  --color-tinta-3: #596168;
 
-  /* Botón principal: pizarra con texto marfil (en modo oscuro se invierte). */
-  --color-pizarra: #1f1e1d;
-  --color-pizarra-hover: #3a3936;
-  --color-marfil: #faf9f5;
+  /* Botón principal: grafito con texto papel (en modo oscuro se invierte). */
+  --color-pizarra: #1f2428;
+  --color-pizarra-hover: #363d43;
+  --color-marfil: #fbfbf8;
   /* Texto sobre rellenos intensos (error, aviso, acento). */
-  --color-sobre-intenso: #fffefb;
+  --color-sobre-intenso: #fbfbf8;
 
-  /* Panel oscuro de las vistas de acceso: oscuro en ambos temas. */
-  --color-panel: #1f1e1d;
-  --color-sobre-panel: #faf9f5;
-  --color-sobre-panel-2: #b7b3a8;
-  --color-sobre-panel-3: #8a867e;
-  --color-trazo-panel: #6e6a63;
+  /* Destacador: solo relleno, bajo texto en tinta. Marca lo activo o lo que está en curso. */
+  --color-destacador: #f2e05a;
+  /* Línea doble del margen del cuaderno, a la derecha de la navegación. */
+  --color-margen: #e3a7ae;
 
   /* Fondo de los diálogos y del lienzo. */
-  --color-velo: rgb(31 30 29 / 0.35);
-  --color-lienzo: #fdfcf8;
+  --color-velo: rgb(31 36 40 / 0.35);
+  --color-lienzo: #fbfbf8;
 
-  --color-acento: #a4502c;
-  --color-acento-hover: #8e4526;
-  --color-acento-suave: #f6e9e1;
-  --color-acento-linea: #e7c3b1;
-  --color-arcilla: #d97757;
+  /* Azul de lápiz pasta: enlaces, foco y selección. */
+  --color-acento: #2f45b0;
+  --color-acento-hover: #263a96;
+  --color-acento-suave: #e2e6f6;
+  --color-acento-linea: #b7c1ea;
 
-  --color-ok: #45703f;
-  --color-ok-suave: #ebf1e4;
-  --color-aviso: #8a5a0f;
-  --color-aviso-suave: #f8eed8;
-  --color-error: #b0413e;
-  --color-error-suave: #f8e5e1;
+  --color-ok: #2d6a3a;
+  --color-ok-suave: #e3efe3;
+  --color-aviso: #7f5a06;
+  --color-aviso-suave: #f5ecd2;
+  --color-error: #b02a22;
+  --color-error-suave: #f7e2df;
 
-  --color-entidad: #b8593a;
-  --color-relacion: #5b7b61;
-  --color-atributo: #4d6886;
+  --color-entidad: #a23a26;
+  --color-relacion: #6a46a6;
+  --color-atributo: #2b6a55;
   /* Rellenos opacos de las formas: tapan el tramo de línea que queda dentro de ellas. */
-  --color-entidad-fondo: #fbf1eb;
-  --color-relacion-fondo: #eef3ee;
-  --color-atributo-fondo: #edf1f5;
-  --color-cuadricula: #dcd7cb;
+  --color-entidad-fondo: #f8e9e4;
+  --color-relacion-fondo: #efe9f7;
+  --color-atributo-fondo: #e3f0ea;
+  --color-cuadricula: #d3d8d1;
 
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --shadow-suave: 0 1px 2px rgba(31, 30, 29, 0.05), 0 12px 32px -16px rgba(31, 30, 29, 0.22);
-  --shadow-hoja: 0 1px 2px rgba(31, 30, 29, 0.07);
+  /* Radios según la jerarquía: controles, paneles y ventanas. */
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --shadow-suave: 0 1px 2px rgb(31 36 40 / 0.06), 0 18px 40px -22px rgb(31 36 40 / 0.32);
+  --shadow-hoja: 0 1px 0 rgb(31 36 40 / 0.06);
 }
 
 /* Sistema de movimiento: los mismos valores de src/movimiento.ts, para las animaciones solo con CSS. */
@@ -79,61 +83,61 @@
   --dur-normal: 240ms;
   --dur-lenta: 400ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sombra-dialogo: 0 24px 64px -24px rgb(31 30 29 / 0.45);
+  --sombra-dialogo: 0 24px 64px -24px rgb(31 36 40 / 0.45);
   color-scheme: light;
 }
 
 /*
- * Modo oscuro: pizarra cálida, no negro puro. El acento arcilla se aclara para
- * mantener el contraste, el botón principal se invierte (marfil sobre oscuro) y
- * los tonos de Chen se iluminan sobre rellenos oscuros teñidos. El atributo
+ * Modo oscuro: el cuaderno de noche. Pizarra fría, no negro; el grafito pasa a
+ * tiza, el destacador se apaga a un oliva que deja leer el texto claro encima
+ * y los lápices de la notación se aclaran sobre rellenos teñidos. El atributo
  * data-tema lo fija index.html antes de pintar y luego estado/tema.ts.
  */
 [data-tema="oscuro"] {
   color-scheme: dark;
-  --color-fondo: #1a1918;
-  --color-superficie: #232220;
-  --color-superficie-2: #2c2b28;
-  --color-superficie-3: #35332f;
-  --color-linea: #3a3835;
-  --color-linea-2: #4a4843;
-  --color-tinta: #f0eee6;
-  --color-tinta-2: #bdb9ae;
-  --color-tinta-3: #9a968d;
+  --color-fondo: #1a1e22;
+  --color-superficie: #22272c;
+  --color-superficie-2: #2a3036;
+  --color-superficie-3: #333a40;
+  --color-linea: #353b42;
+  --color-linea-2: #4a525a;
+  --color-tinta: #eceeea;
+  --color-tinta-2: #b8bec3;
+  --color-tinta-3: #959ca3;
 
-  --color-pizarra: #f0eee6;
+  --color-pizarra: #eceeea;
   --color-pizarra-hover: #ffffff;
-  --color-marfil: #1f1e1d;
-  --color-sobre-intenso: #1a1918;
+  --color-marfil: #1f2428;
+  --color-sobre-intenso: #1a1e22;
 
-  --color-panel: #121110;
+  --color-destacador: #5e5520;
+  --color-margen: #6a3d45;
 
   --color-velo: rgb(0 0 0 / 0.55);
-  --color-lienzo: #1e1d1b;
+  --color-lienzo: #1e2226;
 
-  --color-acento: #e08a68;
-  --color-acento-hover: #eaa084;
-  --color-acento-suave: #3a2821;
-  --color-acento-linea: #6b4232;
-  --color-arcilla: #e08a68;
+  --color-acento: #9fb1f7;
+  --color-acento-hover: #b8c6fa;
+  --color-acento-suave: #29314f;
+  --color-acento-linea: #46548c;
 
-  --color-ok: #93c08b;
-  --color-ok-suave: #223020;
-  --color-aviso: #e2b25c;
-  --color-aviso-suave: #362c18;
-  --color-error: #ee8c84;
-  --color-error-suave: #3b2220;
+  --color-ok: #8cc596;
+  --color-ok-suave: #1f3024;
+  --color-aviso: #e3b85a;
+  --color-aviso-suave: #352c16;
+  --color-error: #f08d84;
+  --color-error-suave: #3d2321;
 
-  --color-entidad: #e3906f;
-  --color-relacion: #97b89d;
-  --color-atributo: #95b0cd;
-  --color-entidad-fondo: #33241e;
-  --color-relacion-fondo: #222b24;
-  --color-atributo-fondo: #212833;
-  --color-cuadricula: #3a3833;
+  --color-entidad: #ee917c;
+  --color-relacion: #bba3ee;
+  --color-atributo: #84c7ad;
+  --color-entidad-fondo: #3a2520;
+  --color-relacion-fondo: #2d2640;
+  --color-atributo-fondo: #1d3129;
+  --color-cuadricula: #343b41;
 
-  --shadow-suave: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
-  --shadow-hoja: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-suave: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 40px -22px rgb(0 0 0 / 0.75);
+  --shadow-hoja: 0 1px 0 rgb(0 0 0 / 0.3);
   --sombra-dialogo: 0 24px 64px -24px rgb(0 0 0 / 0.8);
 }
 
@@ -150,12 +154,13 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
+  font-stretch: 100%;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: var(--color-acento-suave);
+  background: var(--color-destacador);
   color: var(--color-tinta);
 }
 
@@ -185,20 +190,45 @@ button:not(:disabled):active {
 }
 
 /*
- * Vistas de acceso: panel pizarra con el motivo de Chen a la izquierda y el
- * formulario sobre marfil a la derecha.
+ * Títulos: Archivo expandida y seminegrita, como el rotulado de una lámina.
+ * Es el único rasgo tipográfico fuerte; el resto del texto va a ancho normal.
  */
-@layer components {
-.panel-acceso {
-  background: var(--color-panel);
-  color: var(--color-sobre-panel);
+@utility titular {
+  font-family: var(--font-sans);
+  font-stretch: 116%;
+  font-weight: 620;
+  letter-spacing: -0.022em;
 }
 
+@layer components {
 /* Trozo de lienzo punteado, como el del diagramador: fondo de las miniaturas. */
 .lienzo-punteado {
   background-color: var(--color-lienzo);
   background-image: radial-gradient(var(--color-cuadricula) 1px, transparent 1px);
   background-size: 16px 16px;
+}
+
+/* Hoja cuadriculada: el fondo de las vistas de acceso. */
+.cuadriculado {
+  background-color: var(--color-lienzo);
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--color-cuadricula) 65%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--color-cuadricula) 65%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
+}
+
+/*
+ * Trazo de destacador bajo un texto: cubre la mitad inferior de la línea, con
+ * los extremos apenas inclinados, como una pasada a mano.
+ */
+.destacado {
+  background-image: linear-gradient(100deg, transparent 0.15em, var(--color-destacador) 0.3em, var(--color-destacador) calc(100% - 0.3em), transparent calc(100% - 0.15em));
+  background-size: 100% 58%;
+  background-position: 0 78%;
+  background-repeat: no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 }
 
@@ -463,7 +493,7 @@ button:not(:disabled):active {
 }
 /*
  * La selección se muestra con el halo de cada forma. El foco de teclado (al
- * recorrer las figuras con Tab) se marca con un anillo arcilla alrededor.
+ * recorrer las figuras con Tab) se marca con un anillo azul alrededor.
  */
 .lienzo-der .react-flow__node:focus-visible {
   outline: none;

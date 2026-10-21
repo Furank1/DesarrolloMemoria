@@ -76,7 +76,7 @@ export function TarjetaObservacion({
       className="relative overflow-hidden rounded-md border border-linea bg-superficie py-3 pl-4 pr-3.5 transition-[border-color,box-shadow] duration-150 hover:border-linea-2 hover:shadow-hoja"
     >
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${barra}`} />
-      <p className={`mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] ${texto}`}>
+      <p className={`mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold ${texto}`}>
         <Icono aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
         {ETIQUETA_TIPO_OBSERVACION[observacion.tipo]}
         <span className="font-medium normal-case tracking-normal text-tinta-3">· {ASPECTO[observacion.aspecto]}</span>

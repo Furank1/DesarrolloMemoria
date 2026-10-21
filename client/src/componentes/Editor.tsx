@@ -19,7 +19,7 @@ export function MarcoEditor({ children }: { children: ReactNode }) {
 }
 
 /** Rótulo de una sección dentro de una ventana (por ejemplo, «Minimundo»). */
-export const ROTULO_VENTANA = "text-[11px] font-semibold uppercase tracking-[0.08em] text-tinta-3";
+export const ROTULO_VENTANA = "text-[12.5px] font-semibold text-tinta-2";
 
 /**
  * Ventana fija de la vista, arriba a la izquierda del lienzo. Arriba, cómo
@@ -86,7 +86,7 @@ export function SeparadorEstado() {
 }
 
 /** Clases del título de la ventana fija; el campo editable las comparte para verse igual. */
-export const CLASES_TITULO_VENTANA = "font-serif text-[21px] font-normal leading-tight tracking-[-0.01em] text-tinta";
+export const CLASES_TITULO_VENTANA = "titular text-[21px] leading-tight text-tinta";
 
 /** Título editable de la ventana fija (práctica libre y editor del docente). */
 export function TituloEditable({

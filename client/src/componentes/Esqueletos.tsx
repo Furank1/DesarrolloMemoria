@@ -85,7 +85,7 @@ export function EsqueletoEditor({ migas, titulo, nombreTransicion, texto }: { mi
         <div className="border-b border-linea px-4 pb-3 pt-2.5">
           <p className="py-1 pl-7 text-[12.5px] text-tinta-3">{migas}</p>
           {titulo ? (
-            <h1 style={{ viewTransitionName: nombreTransicion }} className="mt-1 font-serif text-[21px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+            <h1 style={{ viewTransitionName: nombreTransicion }} className="mt-1 titular text-[21px] leading-tight text-tinta">
               {titulo}
             </h1>
           ) : (

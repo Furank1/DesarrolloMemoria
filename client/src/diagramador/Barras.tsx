@@ -191,7 +191,7 @@ function Guia({ onRecorrido }: { onRecorrido: () => void }) {
   return (
     <>
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="font-serif text-[19px] font-normal tracking-[-0.01em]">Cómo construir tu diagrama</h2>
+        <h2 className="titular text-[19px]">Cómo construir tu diagrama</h2>
         <button type="button" onClick={onRecorrido} className="shrink-0 text-[12.5px] font-medium text-acento hover:underline">
           Ver el recorrido
         </button>

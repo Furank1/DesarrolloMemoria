@@ -32,12 +32,6 @@ const NIVELES: { dificultad: Dificultad; figura: FiguraChen }[] = [
   { dificultad: "avanzado", figura: "atributo" },
 ];
 
-const TONO: Record<EstadoResolucion, "ok" | "aviso" | "neutro"> = {
-  terminado: "ok",
-  "en-curso": "aviso",
-  "sin-empezar": "neutro",
-};
-
 /** Cuántos diagramas de práctica se muestran en el inicio; el resto, en Práctica libre. */
 const PRACTICAS_RECIENTES = 3;
 
@@ -128,9 +122,9 @@ export function InicioEstudiante() {
         </Link>
       }
     >
-      <div className="flex flex-col gap-9">
-        <div className="flex flex-wrap gap-5">
-          <div className="min-w-0 flex-[999_1_620px]">
+      <div className="flex flex-col gap-14">
+        <div className="flex flex-wrap gap-x-12 gap-y-8">
+          <div className="min-w-0 flex-[999_1_600px]">
             {errorEjercicios ? (
               <Tarjeta className="p-6 text-[14px] text-error">{errorEjercicios}</Tarjeta>
             ) : !ejercicios ? (
@@ -143,7 +137,7 @@ export function InicioEstudiante() {
               <Continuar ejercicio={siguienteEjercicio(ejercicios)} />
             )}
           </div>
-          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
+          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-9">
             <EstadoIA />
             <Atajos />
           </div>
@@ -159,7 +153,7 @@ export function InicioEstudiante() {
 
 function Tarjeta({ children, className = "", ...resto }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section {...resto} className={`rounded-xl border border-linea bg-superficie shadow-hoja ${className}`}>
+    <section {...resto} className={`rounded-xl border border-linea bg-superficie ${className}`}>
       {children}
     </section>
   );
@@ -171,7 +165,7 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
   if (!e) {
     return (
       <Tarjeta className="flex h-full flex-col justify-center gap-3 p-7">
-        <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">No tienes ejercicios pendientes</h2>
+        <h2 className="titular text-[22px] text-tinta">No tienes ejercicios pendientes</h2>
         <p className="max-w-[460px] text-[14px] leading-relaxed text-tinta-2">
           Cuando el docente asigne nuevos ejercicios a tus grupos, aparecerán aquí. Mientras tanto, puedes practicar con tus propios diagramas.
         </p>
@@ -185,46 +179,35 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
   const estado = { titulo: e.titulo, grupo: e.grupo };
   const figura = NIVELES.find((n) => n.dificultad === e.dificultad)?.figura ?? "entidad";
   return (
-    <Tarjeta aria-labelledby="titulo-continuar" className="flex h-full flex-wrap overflow-hidden">
-      <div aria-hidden="true" className="lienzo-punteado relative grid min-h-[200px] flex-[1_1_260px] place-items-center border-linea [border-right-width:1px]">
-        <div className="flex items-center gap-4 opacity-90">
-          <GlifoChen figura="entidad" className="h-10 w-14" />
-          <span className="h-px w-8 bg-linea-2" />
-          <GlifoChen figura="relacion" className="h-10 w-14" />
-          <span className="h-px w-8 bg-linea-2" />
-          <GlifoChen figura="atributo" className="h-10 w-14" />
-        </div>
+    <Tarjeta aria-labelledby="titulo-continuar" className="flex h-full min-h-[280px] flex-col gap-6 p-8 sm:p-10">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Etiqueta tono={e.estado === "en-curso" ? "destacado" : "neutro"}>{e.estado === "en-curso" ? "En curso" : "Siguiente ejercicio"}</Etiqueta>
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
+          <GlifoChen figura={figura} className="h-4 w-6" />
+          {ETIQUETA_DIFICULTAD[e.dificultad]}
+        </span>
       </div>
-      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-7">
-        <div className="flex flex-wrap items-center gap-2">
-          <Etiqueta tono={TONO[e.estado]}>{e.estado === "en-curso" ? "Para continuar" : "Siguiente ejercicio"}</Etiqueta>
-          <span className="inline-flex items-center gap-1.5 text-[12.5px] text-tinta-3">
-            <GlifoChen figura={figura} className="h-3.5 w-5" />
-            {ETIQUETA_DIFICULTAD[e.dificultad]}
-          </span>
+      <h2 id="titulo-continuar" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="titular max-w-[24ch] text-[32px] leading-[1.08] text-tinta">
+        {e.titulo}
+      </h2>
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        <div>
+          <dt className="text-[12.5px] text-tinta-3">Retroalimentaciones</dt>
+          <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-tinta">{e.retroalimentaciones}</dd>
         </div>
-        <h2 id="titulo-continuar" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="font-serif text-[24px] font-normal leading-tight tracking-[-0.01em] text-tinta">
-          {e.titulo}
-        </h2>
-        <dl className="grid grid-cols-2 gap-3 border-y border-linea py-3.5">
-          <div>
-            <dt className="text-[12px] text-tinta-3">Retroalimentaciones</dt>
-            <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-tinta">{e.retroalimentaciones}</dd>
-          </div>
-          <div>
-            <dt className="text-[12px] text-tinta-3">Guardado</dt>
-            <dd className="mt-0.5 text-[15px] font-semibold text-tinta">{e.actualizadoEn ? fechaRelativa(e.actualizadoEn) : "Aún sin abrir"}</dd>
-          </div>
-        </dl>
-        <div className="mt-auto flex flex-wrap gap-2.5">
-          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} group`}>
-            {e.estado === "en-curso" ? "Continuar" : "Empezar"}
-            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
-          </Link>
-          <Link to={`/estudiante/grupos/${e.grupo.id}`} className={clasesBoton("normal")}>
-            Ver la ruta de {e.grupo.nombre}
-          </Link>
+        <div>
+          <dt className="text-[12.5px] text-tinta-3">Guardado</dt>
+          <dd className="mt-0.5 text-[15px] font-semibold text-tinta">{e.actualizadoEn ? fechaRelativa(e.actualizadoEn) : "Aún sin abrir"}</dd>
         </div>
+      </dl>
+      <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} group px-5`}>
+          {e.estado === "en-curso" ? "Continuar" : "Empezar"}
+          <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
+        </Link>
+        <Link to={`/estudiante/grupos/${e.grupo.id}`} className="text-[14px] font-medium text-acento underline-offset-4 hover:underline">
+          Ver la ruta de {e.grupo.nombre}
+        </Link>
       </div>
     </Tarjeta>
   );
@@ -234,7 +217,7 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
 function EstadoIA() {
   const acceso = useAccesoIA((s) => s.acceso);
   return (
-    <Tarjeta aria-labelledby="titulo-ia" className="flex flex-col gap-3.5 px-6 py-5">
+    <section aria-labelledby="titulo-ia" className="flex flex-col gap-3.5 border-t-2 border-tinta pt-4">
       <div className="flex items-center justify-between gap-3">
         <h2 id="titulo-ia" className="text-[14px] font-semibold text-tinta">
           Acceso a IA
@@ -268,7 +251,7 @@ function EstadoIA() {
               <dd className="font-mono text-[12.5px] text-tinta">•••• {acceso.sufijo}</dd>
             </div>
           </dl>
-          <Link to="/acceso-ia" className="text-[13.5px] font-medium text-acento hover:underline">
+          <Link to="/acceso-ia" className="text-[13.5px] font-medium text-acento underline-offset-4 hover:underline">
             Cambiar proveedor o modelo
           </Link>
         </>
@@ -284,13 +267,13 @@ function EstadoIA() {
           </Link>
         </>
       )}
-    </Tarjeta>
+    </section>
   );
 }
 
 function Atajos() {
   return (
-    <Tarjeta aria-labelledby="titulo-atajos" className="flex flex-col gap-3 px-6 py-5">
+    <section aria-labelledby="titulo-atajos" className="flex flex-col gap-3 border-t-2 border-tinta pt-4">
       <h2 id="titulo-atajos" className="text-[14px] font-semibold text-tinta">
         Atajos del diagramador
       </h2>
@@ -302,7 +285,7 @@ function Atajos() {
           </li>
         ))}
       </ul>
-    </Tarjeta>
+    </section>
   );
 }
 
@@ -336,7 +319,7 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
     <section aria-labelledby="titulo-niveles" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="titulo-niveles" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+          <h2 id="titulo-niveles" className="titular text-[22px] text-tinta">
             Tus ejercicios por nivel
           </h2>
         </div>
@@ -356,13 +339,13 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
           </span>
         </div>
       </div>
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
+      <div className="grid overflow-hidden rounded-xl border border-linea bg-superficie max-md:divide-y max-md:divide-linea md:grid-cols-3 md:divide-x md:divide-linea">
         {NIVELES.map(({ dificultad, figura }) => {
           const delNivel = ejercicios.filter((e) => e.dificultad === dificultad);
           const listos = delNivel.filter((e) => e.estado === "terminado").length;
           return (
-            <Tarjeta key={dificultad} aria-labelledby={`nivel-${dificultad}`} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-linea px-5 py-3.5">
+            <section key={dificultad} aria-labelledby={`nivel-${dificultad}`} className="min-w-0">
+              <div className="flex items-center justify-between border-b border-linea bg-fondo/50 px-5 py-3.5">
                 <h3 id={`nivel-${dificultad}`} className="flex items-center gap-2 text-[13.5px] font-semibold text-tinta">
                   <GlifoChen figura={figura} className="h-4 w-6" />
                   {ETIQUETA_DIFICULTAD[dificultad]}
@@ -389,11 +372,13 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
                           to={destino}
                           state={estado}
                           onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
-                          className={`flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta transition-colors hover:bg-superficie-2 ${e.estado === "en-curso" ? "bg-aviso-suave/60" : ""}`}
+                          className="flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta transition-colors hover:bg-superficie-2"
                         >
                           <IconoEstado estado={e.estado} />
-                          <span className={`min-w-0 flex-1 truncate text-[14px] ${e.estado === "en-curso" ? "font-medium" : ""}`}>{e.titulo}</span>
-                          <span className={`shrink-0 text-[12.5px] ${e.estado === "en-curso" ? "font-medium text-aviso" : "text-tinta-3"}`}>{ETIQUETA_RESOLUCION[e.estado]}</span>
+                          <span className="min-w-0 flex-1 truncate text-[14px]">
+                            <span className={e.estado === "en-curso" ? "destacado font-medium" : ""}>{e.titulo}</span>
+                          </span>
+                          <span className={`shrink-0 text-[12.5px] ${e.estado === "en-curso" ? "font-medium text-tinta" : "text-tinta-3"}`}>{ETIQUETA_RESOLUCION[e.estado]}</span>
                         </Link>
                       </li>
                     );
@@ -402,7 +387,7 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
               ) : (
                 <p className="px-5 py-5 text-[13px] text-tinta-3">Sin ejercicios en este nivel.</p>
               )}
-            </Tarjeta>
+            </section>
           );
         })}
       </div>
@@ -418,12 +403,12 @@ function Practicas({ practicas }: { practicas: DiagramaResumen[] | null }) {
     <section aria-labelledby="titulo-practica" className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 id="titulo-practica" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+          <h2 id="titulo-practica" className="titular text-[22px] text-tinta">
             Práctica libre
           </h2>
         </div>
         {practicas && practicas.length > PRACTICAS_RECIENTES ? (
-          <Link to="/estudiante/practica" className="text-[13.5px] font-medium text-acento hover:underline">
+          <Link to="/estudiante/practica" className="text-[13.5px] font-medium text-acento underline-offset-4 hover:underline">
             Ver todos
           </Link>
         ) : null}
@@ -453,7 +438,7 @@ function Practicas({ practicas }: { practicas: DiagramaResumen[] | null }) {
                   key={d.id}
                   to={destino}
                   onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: d.titulo } })}
-                  className="group flex min-h-[132px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+                  className="group flex min-h-[132px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie transition-colors duration-200 hover:border-tinta-3"
                 >
                   <div aria-hidden="true" className="lienzo-punteado grid flex-1 place-items-center border-b border-linea">
                     <GlifoChen figura="entidad" className="h-6 w-9 opacity-80 transition-transform duration-300 group-hover:scale-110" />

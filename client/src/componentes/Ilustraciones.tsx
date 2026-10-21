@@ -67,7 +67,7 @@ export function EstadoIlustrado({ ilustracion, titulo, children, accion }: { ilu
   return (
     <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
       <div className="mb-6">{ilustracion}</div>
-      <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">{titulo}</h2>
+      <h2 className="titular text-[22px] text-tinta">{titulo}</h2>
       {children ? <div className="mx-auto mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-tinta-2">{children}</div> : null}
       {accion ? <div className="mt-6 flex justify-center">{accion}</div> : null}
     </div>

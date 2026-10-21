@@ -284,7 +284,7 @@ function Invitacion() {
         <path d="M68 18l12 12-12 12-12-12z" strokeWidth={1.5} strokeLinejoin="round" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" pathLength={1} className="trazar" style={{ animationDelay: "0.15s" }} />
         <path d="M86 4l1.8 4.6L92.4 10.4l-4.6 1.8L86 16.8l-1.8-4.6L79.6 10.4l4.6-1.8z" fill="var(--color-acento)" />
       </svg>
-      <h3 className="mt-4 font-serif text-[17px] font-normal text-tinta">Pide pistas sobre tu diagrama</h3>
+      <h3 className="mt-4 titular text-[17px] text-tinta">Pide pistas sobre tu diagrama</h3>
       <p className="mx-auto mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-tinta-2">
         El modelo compara tu solución con lo que pide el minimundo y te sugiere qué revisar, sin darte la respuesta. Puedes pedirla las veces que quieras mientras corriges.
       </p>
@@ -298,7 +298,7 @@ function SinAcceso({ ilegible }: { ilegible: boolean }) {
       <span aria-hidden="true" className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-acento-suave text-acento">
         <Sparkles className="h-5 w-5" strokeWidth={1.75} />
       </span>
-      <h3 className="mt-4 font-serif text-[17px] font-normal text-tinta">{ilegible ? "Vuelve a registrar tu clave" : "Configura tu acceso a IA"}</h3>
+      <h3 className="mt-4 titular text-[17px] text-tinta">{ilegible ? "Vuelve a registrar tu clave" : "Configura tu acceso a IA"}</h3>
       <p className="mx-auto mt-1.5 max-w-[270px] text-[13px] leading-relaxed text-tinta-2">
         {ilegible
           ? "Tu clave guardada ya no se puede leer. Regístrala de nuevo para recibir retroalimentación."

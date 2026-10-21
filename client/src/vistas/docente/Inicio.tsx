@@ -131,7 +131,7 @@ function Seccion({ titulo, id, bajada, children }: { titulo: string; id: string;
   return (
     <section aria-labelledby={id}>
       <div className="mb-4">
-        <h2 id={id} className="font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+        <h2 id={id} className="titular text-[22px] leading-tight text-tinta">
           {titulo}
         </h2>
         {bajada ? <p className="mt-1 text-[13.5px] text-tinta-2">{bajada}</p> : null}
@@ -228,7 +228,7 @@ function TarjetaGrupo({ grupo: g, indice }: { grupo: ResumenGrupoPanel; indice: 
         className="group flex w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
       >
         <div className="flex items-baseline justify-between gap-4">
-          <h3 className="font-serif text-[19px] font-normal leading-snug text-tinta group-hover:text-acento">{g.nombre}</h3>
+          <h3 className="titular text-[19px] leading-snug text-tinta group-hover:text-acento">{g.nombre}</h3>
           {conDatos ? <span className="shrink-0 text-[19px] font-semibold text-tinta">{porcentaje(g.avance!)}</span> : null}
         </div>
         <p className="mt-0.5 text-[13px] text-tinta-3">

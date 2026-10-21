@@ -120,7 +120,7 @@ function Nivel({ nivel: n, anterior, grupo }: { nivel: NivelEstudiante; anterior
   const listos = n.ejercicios.length - n.faltan;
   return (
     <section aria-labelledby={`nivel-${n.nivel}`} className="mb-9">
-      <h2 id={`nivel-${n.nivel}`} className="mb-3.5 flex flex-wrap items-center gap-2.5 text-[13px] font-medium uppercase tracking-[0.06em] text-tinta-2">
+      <h2 id={`nivel-${n.nivel}`} className="mb-3.5 flex flex-wrap items-center gap-2.5 text-[13px] font-medium text-tinta-2">
         <GlifoChen figura={FIGURA[n.nivel]} className={`h-5 w-7 ${n.desbloqueado ? "" : "opacity-50"}`} />
         {ETIQUETA_DIFICULTAD[n.nivel]}
         <span className="font-normal normal-case tracking-normal text-tinta-3">
@@ -158,7 +158,7 @@ function TarjetaEjercicio({ ejercicio: e, indice, grupo }: { ejercicio: Ejercici
         <div className="flex items-start justify-between gap-3">
           <h3
             style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-            className="font-serif text-[19px] font-normal leading-snug tracking-[-0.01em] text-tinta"
+            className="titular text-[19px] leading-snug text-tinta"
           >
             {e.titulo}
           </h3>
@@ -192,7 +192,7 @@ function TarjetaBloqueada({ ejercicio: e, indice }: { ejercicio: EjercicioDispon
       className="flex min-h-[156px] flex-col rounded-lg border border-dashed border-linea-2 bg-superficie/60 p-5"
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-serif text-[19px] font-normal leading-snug tracking-[-0.01em] text-tinta-3">{e.titulo}</h3>
+        <h3 className="titular text-[19px] leading-snug text-tinta-3">{e.titulo}</h3>
         {e.estado === "terminado" ? (
           <Etiqueta tono="ok">{ETIQUETA_RESOLUCION.terminado}</Etiqueta>
         ) : (

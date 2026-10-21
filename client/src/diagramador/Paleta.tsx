@@ -60,7 +60,7 @@ export function DetalleElemento({ variante, indicacion = "Clic para agregar, o a
           <IconoVariante variante={variante} className="h-6 w-10" />
         </span>
         <div className="min-w-0">
-          <p className="font-serif text-[16px] leading-tight text-tinta">{def.etiqueta}</p>
+          <p className="titular text-[15px] leading-tight text-tinta">{def.etiqueta}</p>
           {atajoDe(variante) ? (
             <p className="mt-0.5 text-[11.5px] text-tinta-3">
               Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{atajoDe(variante)}</kbd>
