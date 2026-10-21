@@ -204,10 +204,20 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
   }, [observaciones]);
   useEffect(() => onObservaciones?.(observaciones), [observaciones, onObservaciones]);
 
+  // HU-09. Solo se avisa cuando cambia el documento. Seleccionar, o que React Flow mida
+  // los nodos al montarse, cambia los nodos pero no el documento; y las anclas que se
+  // agregan al abrir un diagrama guardado sin ellas no son una edición: compararlas con
+  // lo que guardó el servidor haría que solo abrir un ejercicio lo guardara.
   useEffect(() => {
     if (!onCambio) return;
+    let ultimo = JSON.stringify(almacen.getState().documento());
     return almacen.subscribe((s, previo) => {
-      if (s.nodos !== previo.nodos || s.aristas !== previo.aristas) onCambio(s.documento());
+      if (s.nodos === previo.nodos && s.aristas === previo.aristas) return;
+      const documento = s.documento();
+      const texto = JSON.stringify(documento);
+      if (texto === ultimo) return;
+      ultimo = texto;
+      onCambio(documento);
     });
   }, [almacen, onCambio]);
 
