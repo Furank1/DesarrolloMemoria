@@ -42,7 +42,8 @@ async function prepararSesion(page: Page, tema: "claro" | "oscuro", cuenta?: { c
   );
 }
 
-const fechas = (page: Page) => [page.locator("td.whitespace-nowrap")];
+/** Las fechas de las tablas y las relativas ("hace 1 min") marcadas con data-fecha. */
+const fechas = (page: Page) => [page.locator("td.whitespace-nowrap"), page.locator("[data-fecha]")];
 
 /* Retroalimentación simulada: las capturas no dependen de un proveedor real. */
 const ACCESO_LISTO = {
@@ -80,7 +81,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, ESTUDIANTE);
       await page.goto("/estudiante");
       await expect(page.getByRole("heading", { name: /Hola, Camila/ })).toBeVisible();
-      await expect(page).toHaveScreenshot(`inicio-estudiante-${tema}.png`);
+      await expect(page).toHaveScreenshot(`inicio-estudiante-${tema}.png`, { mask: fechas(page) });
     });
 
     test("práctica libre", async ({ page }) => {

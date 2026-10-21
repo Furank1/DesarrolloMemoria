@@ -5,7 +5,7 @@ import { requiereRol } from "../auth/middleware.js";
 import { config } from "../config.js";
 import { ErrorIA } from "../ia/errores.js";
 import { idDeRuta } from "../parametros.js";
-import { generarRetroalimentacion, historial } from "./servicio.js";
+import { generarRetroalimentacion, historial, ultimasPorEjercicio } from "./servicio.js";
 
 interface OpcionesRutas {
   /** Solicitudes de retroalimentación permitidas por estudiante cada diez minutos. */
@@ -32,6 +32,11 @@ export function crearRutasRetroalimentacion({ limite = config.esPrueba ? 1000 : 
     legacyHeaders: false,
     keyGenerator: (req: Request) => `usuario:${req.usuario!.id}`,
     handler: (_req, _res, next) => next(new ErrorIA("limite-local")),
+  });
+
+  /** HU-21. La última retroalimentación de cada ejercicio, para el inicio. Va antes de /:diagramaId. */
+  rutas.get("/ultimas", (req, res) => {
+    res.json({ ultimas: ultimasPorEjercicio(req.usuario!.id) });
   });
 
   /** HU-21. Historial de una solución. */

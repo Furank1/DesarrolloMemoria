@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { Diagrama, huellaSemantica, tamanoDiagrama, validarDiagrama, type EnunciadoEjercicio, type ObservacionIA, type Retroalimentacion } from "@der/shared";
+import { Diagrama, huellaSemantica, tamanoDiagrama, validarDiagrama, type EnunciadoEjercicio, type ObservacionIA, type Retroalimentacion, type UltimaRetroalimentacion } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
 import type { RespuestaIA } from "../ia/adaptadores/tipos.js";
@@ -75,6 +75,29 @@ export function historial(usuarioId: number, diagramaId: number): Retroalimentac
     )
     .all(diagramaId) as FilaRetro[];
   return filas.map(aRetroalimentacion);
+}
+
+/**
+ * HU-21. La última retroalimentación de cada solución del estudiante a un
+ * ejercicio. Las de práctica libre no cuentan: no tienen ejercicio que retomar.
+ */
+export function ultimasPorEjercicio(usuarioId: number): UltimaRetroalimentacion[] {
+  const filas = db()
+    .prepare(
+      `SELECT ${COLUMNAS_RETRO.split(", ").map((c) => `r.${c}`).join(", ")}, d.ejercicio_id, d.contenido_json AS actual_json
+       FROM retroalimentacion r JOIN diagrama d ON d.id = r.diagrama_id
+       WHERE d.usuario_id = ? AND d.ejercicio_id IS NOT NULL
+         AND r.id = (SELECT r2.id FROM retroalimentacion r2 WHERE r2.diagrama_id = d.id ORDER BY r2.creado_en DESC, r2.id DESC LIMIT 1)
+       ORDER BY r.creado_en DESC, r.id DESC`,
+    )
+    .all(usuarioId) as (FilaRetro & { ejercicio_id: number; actual_json: string })[];
+  return filas.map((f) => {
+    const retroalimentacion = aRetroalimentacion(f);
+    const actual = Diagrama.safeParse(leerJson(f.actual_json));
+    // Sin huella legible no se puede afirmar que siga vigente.
+    const vigente = retroalimentacion.huella !== "" && actual.success && huellaSemantica(actual.data) === retroalimentacion.huella;
+    return { ejercicioId: f.ejercicio_id, retroalimentacion, vigente };
+  });
 }
 
 interface Revision {

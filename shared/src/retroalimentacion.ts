@@ -47,6 +47,17 @@ export interface Retroalimentacion {
   huella: string;
 }
 
+/**
+ * HU-21. Lo último que dijo la retroalimentación sobre la solución de un
+ * ejercicio, para retomarlo desde el inicio del estudiante. `vigente` dice si
+ * el diagrama sigue significando lo mismo que cuando se revisó.
+ */
+export interface UltimaRetroalimentacion {
+  ejercicioId: number;
+  retroalimentacion: Retroalimentacion;
+  vigente: boolean;
+}
+
 /** Límites de lo que se muestra; lo que el modelo escriba de más se recorta. */
 export const LIMITES_RETROALIMENTACION = {
   resumen: 700,

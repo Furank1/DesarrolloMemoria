@@ -30,12 +30,29 @@ const RUTA = {
 };
 
 let grupos: unknown[];
+let ultimas: unknown[];
+
+/** La última retroalimentación de Hotel (ejercicio 2), con las observaciones indicadas. */
+const ultimaDeHotel = (tipos: string[], vigente = true) => ({
+  ejercicioId: 2,
+  vigente,
+  retroalimentacion: {
+    id: 7,
+    creadoEn: "2026-10-08 12:00:00",
+    proveedor: "gemini",
+    modelo: "gemini-2.5-flash",
+    resumen: "Vas bien: revisa cómo se identifica cada huésped.",
+    observaciones: tipos.map((tipo) => ({ tipo, aspecto: "clave", pista: "Pista.", elementos: [] })),
+    huella: "h",
+  },
+});
 
 beforeEach(() => {
   guardarToken("t");
   useSesion.setState({ usuario: null, cargando: true });
   useAccesoIA.setState({ acceso: null, error: null, cargando: false });
   grupos = [RUTA];
+  ultimas = [];
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
     const url = String(entrada);
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: estudiante });
@@ -43,6 +60,7 @@ beforeEach(() => {
     if (url.endsWith("/progresion")) return respuesta(200, { grupos });
     if (url.endsWith("/progresion/4")) return respuesta(200, { ruta: RUTA });
     if (url.endsWith("/diagramas")) return respuesta(200, { diagramas: [] });
+    if (url.endsWith("/retroalimentacion/ultimas")) return respuesta(200, { ultimas });
     return respuesta(404, { error: "No integras un grupo con ese identificador." });
   });
 });
@@ -90,12 +108,42 @@ describe("HU-16 mis grupos (cliente)", () => {
     expect(await screen.findByRole("heading", { name: "No se pudo abrir el grupo" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Volver a mis grupos" })).toHaveAttribute("href", "/estudiante/grupos");
   });
+});
 
-  it("el inicio propone continuar lo disponible y muestra los bloqueados sin enlace", async () => {
+describe("HU-16 y HU-21 inicio del estudiante", () => {
+  it("propone retomar lo que está en curso con lo que dijo su última retroalimentación", async () => {
+    ultimas = [ultimaDeHotel(["falta", "revisar", "acierto"])];
     montar("/estudiante");
     expect(await screen.findByRole("heading", { name: "Hotel" })).toBeInTheDocument();
+    expect(await screen.findByText("Vas bien: revisa cómo se identifica cada huésped.")).toBeInTheDocument();
+    const observaciones = screen.getByRole("list", { name: "Observaciones" });
+    expect(observaciones).toHaveTextContent("1 algo que falta");
+    expect(observaciones).toHaveTextContent("1 para revisar");
+    expect(screen.getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/ejercicios/2");
     expect(screen.getByRole("link", { name: "Ver la ruta de Sección 1" })).toHaveAttribute("href", "/estudiante/grupos/4");
-    expect(screen.getByLabelText("Clínica, bloqueado")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Clínica/ })).toBeNull();
+  });
+
+  it("no lista lo bloqueado: dice qué falta para desbloquearlo", async () => {
+    montar("/estudiante");
+    expect(await screen.findByText("Te falta 1 ejercicio para desbloquear Intermedio.")).toBeInTheDocument();
+    expect(screen.queryByText(/Clínica/)).toBeNull();
+  });
+
+  it("si la última revisión no dejó nada por atender, sugiere marcarlo como terminado", async () => {
+    ultimas = [ultimaDeHotel(["acierto"])];
+    montar("/estudiante");
+    expect(await screen.findByText("No quedaron observaciones pendientes.")).toBeInTheDocument();
+  });
+
+  it("si el diagrama cambió después de la revisión, lo advierte en vez de sugerir terminar", async () => {
+    ultimas = [ultimaDeHotel(["acierto"], false)];
+    montar("/estudiante");
+    expect(await screen.findByText(/Cambiaste el diagrama después de esta revisión/)).toBeInTheDocument();
+    expect(screen.queryByText("No quedaron observaciones pendientes.")).toBeNull();
+  });
+
+  it("sin acceso a IA lo avisa, porque impide recibir retroalimentación", async () => {
+    montar("/estudiante");
+    expect(await screen.findByRole("link", { name: "Configurar el acceso" })).toHaveAttribute("href", "/acceso-ia");
   });
 });

@@ -342,6 +342,31 @@ describe("HU-21 historial", () => {
     expect((await verHistorial(tokenTomas)).status).toBe(404);
   });
 
+  it("la última de cada ejercicio, para el inicio, dice si el diagrama cambió después", async () => {
+    const ultimas = () => con(tokenCamila, request(app).get("/api/retroalimentacion/ultimas"));
+    expect((await ultimas()).body.ultimas).toEqual([]);
+
+    await pedir(tokenCamila);
+    generar.mockResolvedValueOnce(respuestaModelo({ resumen: "Segunda revisión.", observaciones: [] }));
+    await pedir(tokenCamila);
+    let r = await ultimas();
+    expect(r.status).toBe(200);
+    expect(r.body.ultimas).toHaveLength(1);
+    expect(r.body.ultimas[0]).toMatchObject({ ejercicioId, vigente: true, retroalimentacion: { resumen: "Segunda revisión." } });
+
+    // Mover una figura no cambia el significado; renombrarla sí.
+    const movido = { ...SOLUCION, nodos: SOLUCION.nodos.map((n) => (n.id === "libro" ? { ...n, x: 999 } : n)) };
+    await con(tokenCamila, request(app).put(`/api/diagramas/${solucionId}`)).send({ contenido: movido });
+    expect((await ultimas()).body.ultimas[0].vigente).toBe(true);
+    const renombrado = { ...SOLUCION, nodos: SOLUCION.nodos.map((n) => (n.id === "libro" ? { ...n, nombre: "Ejemplar" } : n)) };
+    await con(tokenCamila, request(app).put(`/api/diagramas/${solucionId}`)).send({ contenido: renombrado });
+    r = await ultimas();
+    expect(r.body.ultimas[0].vigente).toBe(false);
+
+    // Son privadas: Tomás no ve las de Camila.
+    expect((await con(tokenTomas, request(app).get("/api/retroalimentacion/ultimas"))).body.ultimas).toEqual([]);
+  });
+
   it("una fila dañada no impide ver el resto del historial", async () => {
     await pedir(tokenCamila);
     db().prepare("UPDATE retroalimentacion SET contenido_json = '{dañado', instantanea_json = 'tampoco'").run();
