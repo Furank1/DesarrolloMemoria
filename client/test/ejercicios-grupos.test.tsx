@@ -44,6 +44,9 @@ let grupo: {
 let peticiones: { metodo: string; url: string; cuerpo: unknown }[];
 let avance: { integrantes: unknown[]; ejercicios: unknown[] };
 
+/** La referencia de Hotel: solo el docente la ve, junto a la solución de un integrante. */
+const REFERENCIA_HOTEL = { version: 1, nodos: [{ id: "r", tipo: "entidad", nombre: "Habitación", x: 0, y: 0, debil: false }], aristas: [] };
+
 const SOLUCION = {
   grupo: { id: 3, nombre: "Sección 1" },
   integrante: { id: 5, nombre: "Camila Rojas" },
@@ -76,6 +79,7 @@ beforeEach(() => {
     }
     if (url.endsWith("/grupos/3/avance")) return respuesta(200, { avance });
     if (url.endsWith("/grupos/3/integrantes/5/soluciones/7")) return respuesta(200, { solucion: SOLUCION });
+    if (url.endsWith("/ejercicios/7") && metodo === "GET") return respuesta(200, { ejercicio: { ...ejercicio2, id: 7, titulo: "Hotel", referencia: REFERENCIA_HOTEL } });
     if (url.endsWith("/grupos/3/ruta") && metodo === "POST") return respuesta(201, { grupo });
     if (url.endsWith("/grupos/3/ruta/orden")) return respuesta(200, { grupo });
     return respuesta(404, { error: "no" });
@@ -230,6 +234,28 @@ describe("HU-17 avance del grupo (cliente)", () => {
     expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Camila Rojas")).toBeInTheDocument();
   });
 
+  it("sin pestaña indicada, un grupo con integrantes y ruta abre en el avance", async () => {
+    grupo = { ...grupo, ejercicios: 2, integrantes: [{ id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", agregadoEn: "2026-09-28 12:00:00" }] };
+    montar("/docente/grupos/3");
+    expect(await screen.findByRole("tab", { name: "Avance" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("dice cuándo trabajó cada integrante y ordena por actividad", async () => {
+    avance = {
+      ...avance,
+      integrantes: [
+        { ...(avance.integrantes[0] as object), ultimaActividad: "2026-10-01 10:00:00" },
+        { ...(avance.integrantes[1] as object), ultimaActividad: null },
+      ],
+    };
+    montar("/docente/grupos/3?vista=avance");
+    const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
+    expect(await within(seccion).findByText("Aún no empieza la ruta")).toBeInTheDocument();
+    expect(within(seccion).getByText("Trabajó el 01-10-2026")).toBeInTheDocument();
+    fireEvent.change(within(seccion).getByRole("combobox"), { target: { value: "actividad" } });
+    expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Ana Pérez")).toBeInTheDocument();
+  });
+
   it("abre la pestaña que indica la dirección", async () => {
     montar("/docente/grupos/3?vista=avance");
     expect(await screen.findByRole("tab", { name: "Avance" })).toHaveAttribute("aria-selected", "true");
@@ -244,5 +270,18 @@ describe("HU-17 avance del grupo (cliente)", () => {
     expect(screen.getByText("Huésped")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Elementos" })).toBeNull();
     expect(screen.getByRole("link", { name: "Volver al avance del grupo" })).toHaveAttribute("href", "/docente/grupos/3?vista=avance");
+  }, 15_000);
+
+  it("alterna la solución con la referencia y pasa a la del integrante siguiente", async () => {
+    montar("/docente/grupos/3/soluciones/5/7");
+    expect(await screen.findByText("Huésped", {}, { timeout: 5000 })).toBeInTheDocument();
+    const referencia = screen.getByRole("button", { name: "Referencia" });
+    await waitFor(() => expect(referencia).toBeEnabled());
+    fireEvent.click(referencia);
+    expect(await screen.findByText("Habitación")).toBeInTheDocument();
+    expect(screen.queryByText("Huésped")).toBeNull();
+    // Camila y Ana tienen solución en Hotel, en el orden del avance: de Camila se pasa a Ana.
+    expect(await screen.findByRole("link", { name: "Solución siguiente: Ana Pérez" })).toHaveAttribute("href", "/docente/grupos/3/soluciones/6/7");
+    expect(screen.getByText("Solución 1 de 2 en este ejercicio")).toBeInTheDocument();
   }, 15_000);
 });

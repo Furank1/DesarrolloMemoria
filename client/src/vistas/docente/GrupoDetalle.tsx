@@ -37,8 +37,10 @@ export function GrupoDetalle() {
   // La pestaña va en la dirección: al volver de la solución de un integrante se regresa al avance.
   const [parametros, setParametros] = useSearchParams();
   const pedida = parametros.get("vista") as Vista | null;
-  const vista: Vista = pedida && VISTAS.includes(pedida) ? pedida : "integrantes";
-  const cambiarVista = useCallback((v: Vista) => setParametros(v === "integrantes" ? {} : { vista: v }, { replace: true }), [setParametros]);
+  // Sin pestaña pedida: con integrantes y ruta, lo que se viene a mirar durante el semestre es el avance; antes, armar el grupo.
+  const porDefecto: Vista = grupo && grupo.integrantes.length && grupo.ejercicios ? "avance" : "integrantes";
+  const vista: Vista = pedida && VISTAS.includes(pedida) ? pedida : porDefecto;
+  const cambiarVista = useCallback((v: Vista) => setParametros({ vista: v }, { replace: true }), [setParametros]);
 
   const cargar = useCallback(async () => {
     try {

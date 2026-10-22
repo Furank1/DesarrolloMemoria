@@ -120,6 +120,8 @@ export interface AvanceIntegrante {
   completados: number;
   /** Estado de cada ejercicio de la ruta, por id. */
   estados: Record<number, EstadoResolucion>;
+  /** La última vez que guardó o terminó una solución de la ruta; null si no la ha empezado. */
+  ultimaActividad: string | null;
 }
 
 /** HU-17. Un ejercicio de la ruta con cuántos integrantes lo completaron. */

@@ -22,10 +22,14 @@ export function avanceGrupo(grupoId: number): AvanceGrupo {
   nombreDelGrupo(grupoId);
   const miembros = db()
     .prepare(
-      `SELECT u.id, u.nombre, u.correo FROM pertenencia p JOIN usuario u ON u.id = p.usuario_id
+      `SELECT u.id, u.nombre, u.correo,
+              (SELECT MAX(MAX(d.actualizado_en, COALESCE(d.terminado_en, '')))
+               FROM diagrama d JOIN grupo_ejercicio ge ON ge.ejercicio_id = d.ejercicio_id AND ge.grupo_id = p.grupo_id
+               WHERE d.usuario_id = u.id) AS ultimaActividad
+       FROM pertenencia p JOIN usuario u ON u.id = p.usuario_id
        WHERE p.grupo_id = ? ORDER BY u.nombre COLLATE NOCASE`,
     )
-    .all(grupoId) as { id: number; nombre: string; correo: string }[];
+    .all(grupoId) as { id: number; nombre: string; correo: string; ultimaActividad: string | null }[];
 
   const integrantes = miembros.map((m) => {
     const ruta = rutaDelEstudiante(grupoId, m.id);

@@ -253,7 +253,8 @@ describe("HU-17 avance del grupo", () => {
     expect(r.status).toBe(200);
     const [deCamila, deTomas] = r.body.avance.integrantes;
     expect(deCamila).toMatchObject({ nombre: "Camila Rojas", nivel: "intermedio", completados: 1, estados: { [a]: "terminado", [b]: "sin-empezar" } });
-    expect(deTomas).toMatchObject({ nombre: "Tomás Muñoz", nivel: "basico", completados: 0 });
+    expect(deTomas).toMatchObject({ nombre: "Tomás Muñoz", nivel: "basico", completados: 0, ultimaActividad: null });
+    expect(deCamila.ultimaActividad).toEqual(expect.any(String));
     expect(r.body.avance.ejercicios).toEqual([
       { id: a, titulo: "Biblioteca", nivel: "basico", completados: 1 },
       { id: b, titulo: "Clínica", nivel: "intermedio", completados: 0 },

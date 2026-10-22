@@ -181,6 +181,8 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.goto("/docente/grupos");
       await page.getByRole("link", { name: /Bases de Datos/ }).click();
       await expect(page.getByRole("heading", { name: /Bases de Datos/ })).toBeVisible();
+      // Con integrantes y ruta, el grupo abre en el avance; los integrantes se piden.
+      await page.getByRole("tab", { name: /Integrantes/ }).click();
       await expect(page).toHaveScreenshot(`grupo-${tema}.png`, { mask: fechas(page) });
       // Las otras pestañas: la ruta (HU-15) y el avance (HU-17).
       await page.getByRole("tab", { name: /Ruta de ejercicios/ }).click();
@@ -188,7 +190,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await expect(page).toHaveScreenshot(`grupo-ruta-${tema}.png`);
       await page.getByRole("tab", { name: "Avance" }).click();
       await expect(page.getByRole("region", { name: "Avance del grupo" }).getByRole("table")).toBeVisible();
-      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`);
+      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`, { mask: fechas(page) });
     });
 
     test("solución de un integrante", async ({ page }) => {

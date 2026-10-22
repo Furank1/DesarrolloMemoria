@@ -1,4 +1,4 @@
-import { Dificultad, ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type EstadoResolucion, type GrupoDetalle as Grupo } from "@der/shared";
+import { DIAS_SIN_ACTIVIDAD, Dificultad, ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type EstadoResolucion, type GrupoDetalle as Grupo } from "@der/shared";
 import { m } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -6,8 +6,21 @@ import { api, mensajeDe } from "../../../api/cliente";
 import { Hueso } from "../../../componentes/Esqueletos";
 import { Seleccion } from "../../../componentes/Formulario";
 import { filaAnimada } from "../../../movimiento";
+import { fechaRelativa, formatearFecha } from "../../../utilidades/fechas";
 
-type Orden = "nombre" | "menos" | "mas";
+type Orden = "nombre" | "menos" | "mas" | "actividad";
+
+/** "Trabajó hace 2 h" o, si fue otro día, "Trabajó el 05-10-2026". */
+function cuandoTrabajo(ultima: string): string {
+  const relativa = fechaRelativa(ultima);
+  return relativa.startsWith("hace") ? `Trabajó ${relativa}` : `Trabajó el ${formatearFecha(ultima)}`;
+}
+
+/** Si la última actividad quedó atrás del plazo con que el inicio avisa de la inactividad. */
+function inactivo(ultima: string | null, ahora = Date.now()): boolean {
+  if (!ultima) return true;
+  return ahora - new Date(`${ultima.replace(" ", "T")}Z`).getTime() > DIAS_SIN_ACTIVIDAD * 24 * 60 * 60 * 1000;
+}
 
 const ICONO: Record<EstadoResolucion, string> = { terminado: "●", "en-curso": "◐", "sin-empezar": "○" };
 const COLOR: Record<EstadoResolucion, string> = { terminado: "text-ok", "en-curso": "text-aviso", "sin-empezar": "text-tinta-3" };
@@ -39,6 +52,8 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
   const integrantes = useMemo(() => {
     const lista = [...(avance?.integrantes ?? [])];
     if (orden === "nombre") lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    // Quien nunca empezó va primero; después, de la actividad más antigua a la más reciente.
+    else if (orden === "actividad") lista.sort((a, b) => (a.ultimaActividad ?? "").localeCompare(b.ultimaActividad ?? "") || a.nombre.localeCompare(b.nombre, "es"));
     else lista.sort((a, b) => (orden === "menos" ? a.completados - b.completados : b.completados - a.completados));
     return lista;
   }, [avance, orden]);
@@ -66,6 +81,7 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
               <option value="nombre">Nombre</option>
               <option value="menos">Menos avance primero</option>
               <option value="mas">Más avance primero</option>
+              <option value="actividad">Menos actividad reciente primero</option>
             </Seleccion>
           </label>
         ) : null}
@@ -118,6 +134,10 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
                       <span className="block font-medium text-tinta">{i.nombre}</span>
                       <span className="block text-[12px] text-tinta-3">
                         {i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "Sin nivel"} · {i.completados} de {total}
+                      </span>
+                      {/* La última vez que trabajó en la ruta; si pasó el plazo de inactividad, se destaca. */}
+                      <span data-fecha className={`block text-[12px] ${i.completados < total && inactivo(i.ultimaActividad) ? "font-medium text-aviso" : "text-tinta-3"}`}>
+                        {i.ultimaActividad ? cuandoTrabajo(i.ultimaActividad) : "Aún no empieza la ruta"}
                       </span>
                     </th>
                     {avance.ejercicios.map((e) => {
