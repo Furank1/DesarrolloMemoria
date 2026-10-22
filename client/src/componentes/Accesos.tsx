@@ -42,7 +42,7 @@ export function Accesos({ accesos }: { accesos: Acceso[] }) {
         >
           <Link
             to={x.a}
-            className="group flex min-h-[176px] w-full flex-col rounded-xl border border-linea bg-superficie p-6 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+            className="group flex min-h-[176px] w-full flex-col border-[1.5px] border-tinta bg-superficie p-6 transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
           >
             <GlifoChen figura={x.figura} className="transition-transform duration-300 group-hover:scale-110" />
             <h2 className="mt-5 titular text-[22px] leading-tight text-tinta">{x.titulo}</h2>

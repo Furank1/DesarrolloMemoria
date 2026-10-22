@@ -5,17 +5,16 @@ import {
   siguienteDesbloqueo,
   type Dificultad,
   type EjercicioDisponible,
+  type EstadoResolucion,
   type RutaEstudiante,
   type UltimaRetroalimentacion,
 } from "@der/shared";
 import { TriangleAlert } from "lucide-react";
-import { m } from "motion/react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/cliente";
 import type { FiguraChen } from "../../componentes/Accesos";
 import { clasesBoton } from "../../componentes/Formulario";
-import { transicion } from "../../movimiento";
 import { plural } from "../../utilidades/texto";
 
 /*
@@ -37,23 +36,29 @@ export function textoSiguiente(ruta: RutaEstudiante): string {
   return ruta.completados === ruta.total ? "Completaste toda la ruta." : "Tienes todos los niveles desbloqueados.";
 }
 
-/** Barra de ejercicios terminados sobre el total. */
-export function BarraAvance({ completados, total, className = "" }: { completados: number; total: number; className?: string }) {
-  const porcentaje = total ? Math.round((completados / total) * 100) : 0;
+/** La marca de estado de un ejercicio de la ruta; lo de un nivel bloqueado va punteado. */
+export const claseMarca = (estado: EstadoResolucion, bloqueado = false) =>
+  `marca ${bloqueado && estado !== "terminado" ? "marca-bloqueado" : estado === "terminado" ? "marca-terminado" : estado === "en-curso" ? "marca-en-curso" : ""}`;
+
+/**
+ * Avance por la ruta: una marca por ejercicio (relleno, a medias, vacío o
+ * punteado si su nivel está bloqueado), con un hueco entre niveles. Se cuentan
+ * los ejercicios en vez de leer un porcentaje.
+ */
+export function BarraAvance({ ruta, className = "" }: { ruta: RutaEstudiante; className?: string }) {
   return (
-    <div className={`flex items-center gap-3 ${className}`}>
-      <div
-        role="progressbar"
-        aria-label="Ejercicios terminados"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={completados}
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-superficie-2"
-      >
-        <m.div className="h-full rounded-full bg-ok" initial={{ width: 0 }} animate={{ width: `${porcentaje}%` }} transition={transicion("lenta", 0.1)} />
+    <div className={`flex flex-wrap items-center gap-x-3.5 gap-y-2 ${className}`}>
+      <div role="img" aria-label={`${ruta.completados} de ${ruta.total} ejercicios terminados`} className="flex flex-wrap items-center gap-[3px]">
+        {ruta.niveles.map((n, i) => (
+          <span key={n.nivel} className={`flex gap-[3px] ${i > 0 ? "ml-[5px]" : ""}`}>
+            {n.ejercicios.map((e) => (
+              <span key={e.id} className={claseMarca(e.estado, !n.desbloqueado)} style={{ width: 18, height: 10 }} />
+            ))}
+          </span>
+        ))}
       </div>
-      <span className="shrink-0 text-[13px] tabular-nums text-tinta-2">
-        {completados} de {total} terminados
+      <span className="font-mono text-[13px] tabular-nums text-tinta">
+        {ruta.completados}/{ruta.total}
       </span>
     </div>
   );

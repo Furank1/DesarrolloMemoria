@@ -129,7 +129,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, ESTUDIANTE);
       await page.goto("/estudiante/grupos");
       await page.getByRole("link", { name: /Bases de Datos · Sección 1/ }).click();
-      await expect(page.getByRole("heading", { name: "Biblioteca universitaria" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Biblioteca universitaria/ })).toBeVisible();
       await expect(page.getByLabel("Hotel boutique, bloqueado")).toBeVisible();
       await expect(page).toHaveScreenshot(`grupo-estudiante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });
     });
@@ -157,7 +157,8 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, DOCENTE);
       await page.goto("/docente");
       await expect(page.getByRole("region", { name: "Esta semana" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true });
+      // El rango de la semana cambia cada día.
+      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true, mask: [page.getByRole("heading", { name: /^Semana del/ })] });
     });
 
     test("ejercicios del docente", async ({ page }) => {

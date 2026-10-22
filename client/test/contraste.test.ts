@@ -54,8 +54,6 @@ const TEXTO: [string, string][] = [
   ["error", "error-suave"],
   ["ok", "superficie"],
   ["error", "superficie"],
-  // El destacador va bajo texto en tinta: la vista activa y lo que está en curso.
-  ["tinta", "destacador"],
 ];
 
 /** Trazos con significado: el contorno de cada figura sobre su relleno y sobre el lienzo. */

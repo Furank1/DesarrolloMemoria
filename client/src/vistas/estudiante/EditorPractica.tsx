@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
-import { MarcoEditor, ROTULO_VENTANA, TituloEditable, VentanaFija } from "../../componentes/Editor";
+import { CLASE_LIENZO, MarcoEditor, ROTULO_VENTANA, TituloEditable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
@@ -79,7 +79,7 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
 
   return (
     <MarcoEditor>
-      <div className="absolute inset-0">
+      <div className={CLASE_LIENZO}>
         <Diagramador
           inicial={diagrama.contenido}
           onCambio={alCambiarDiagrama}
@@ -91,7 +91,7 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
         etiqueta={titulo.trim() || diagrama.titulo}
         volver={{ a: "/estudiante/practica", texto: "Volver a la práctica libre" }}
         migas={
-          <Link to="/estudiante/practica" className="hover:text-acento hover:underline">
+          <Link to="/estudiante/practica" className="hover:underline">
             Práctica libre
           </Link>
         }

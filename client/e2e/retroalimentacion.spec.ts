@@ -1,33 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 /*
- * La ventana de retroalimentación se despliega desde su botón flotante y
- * vuelve a él al cerrarse. Aquí se comprueba en un navegador real (con y sin
- * movimiento reducido) que abre, cierra y devuelve el foco, y que en ningún
- * cuadro de la animación algo se ve estirado: la superficie cambia su tamaño
- * real, nunca una escala, y la ventana conserva su ancho mientras se descubre.
+ * El panel de retroalimentación se abre desde su botón en la cabecera, queda
+ * acoplado a la derecha del lienzo (sin taparlo ni estirarse) y, al cerrarse,
+ * devuelve el foco a su botón. Se comprueba en un navegador real, con y sin
+ * movimiento reducido.
  */
 
 const ESTUDIANTE = { correo: "estetica.prueba@local.test", contrasena: "Marfil-Arcilla-2026" };
 
-/** Pulsa el control y registra, cuadro a cuadro, la transformación de la superficie y el ancho de la ventana. */
-function registrarCuadros(page: Page, selectorControl: string) {
-  return page.evaluate(async (selector) => {
-    const superficie = document.querySelector<HTMLElement>('[data-recorrido="ia"]')!;
-    const cuadros: { transformacion: string; anchoVentana: number | null }[] = [];
-    document.querySelector<HTMLElement>(selector)!.click();
-    const inicio = performance.now();
-    while (performance.now() - inicio < 700) {
-      await new Promise((r) => requestAnimationFrame(r));
-      const ventana = document.getElementById("ventana-retroalimentacion");
-      cuadros.push({ transformacion: getComputedStyle(superficie).transform, anchoVentana: ventana ? ventana.getBoundingClientRect().width : null });
-    }
-    return cuadros;
-  }, selectorControl);
-}
-
 for (const movimiento of ["no-preference", "reduce"] as const) {
-  test(`HU-19 la ventana de retroalimentación se abre desde su botón y vuelve a él (movimiento: ${movimiento})`, async ({ page }) => {
+  test(`HU-19 el panel de retroalimentación se abre desde la cabecera y devuelve el foco (movimiento: ${movimiento})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: movimiento });
     const r = await page.request.post("/api/auth/login", { data: ESTUDIANTE });
     expect(r.ok()).toBeTruthy();
@@ -43,19 +26,21 @@ for (const movimiento of ["no-preference", "reduce"] as const) {
     const boton = page.getByRole("button", { name: /^Retroalimentación/ });
     await expect(boton).toBeVisible();
 
-    const alAbrir = await registrarCuadros(page, '[data-recorrido="ia"] button');
+    await boton.click();
     const ventana = page.getByRole("region", { name: "Retroalimentación" });
     await expect(ventana).toBeVisible();
     await expect(boton).toHaveCount(0);
 
-    const alCerrar = await registrarCuadros(page, '[aria-label="Cerrar la retroalimentación"]');
+    // Acoplado: ocupa su columna completa, a la derecha del lienzo, sin escalarse.
+    const panel = page.locator('[data-recorrido="ia"]');
+    const caja = await panel.boundingBox();
+    const lienzo = await page.locator('[data-recorrido="lienzo"]').boundingBox();
+    expect(caja!.width).toBe(380);
+    expect(lienzo!.x + lienzo!.width).toBeLessThanOrEqual(caja!.x + 1);
+    expect(await panel.evaluate((e) => getComputedStyle(e).transform)).toBe("none");
+
+    await page.getByRole("button", { name: "Cerrar la retroalimentación" }).click();
     await expect(ventana).toHaveCount(0);
     await expect(boton).toBeFocused();
-
-    for (const cuadro of [...alAbrir, ...alCerrar]) {
-      expect(cuadro.transformacion).toBe("none");
-      // 400 de la superficie menos su borde.
-      if (cuadro.anchoVentana !== null) expect(cuadro.anchoVentana).toBe(398);
-    }
   });
 }

@@ -131,9 +131,9 @@ describe("HU-02 sesión (cliente)", () => {
     fireEvent.change(await screen.findByLabelText("Correo electrónico"), { target: { value: "r@u.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "Docente123" } });
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByRole("heading", { name: /Buenas, Renzo/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Semana del/ })).toBeInTheDocument();
     const menu = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(menu).getByRole("link", { name: "Cuentas de estudiante" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Cuentas" })).toBeInTheDocument();
     expect(within(menu).queryByRole("link", { name: "Práctica libre" })).toBeNull();
   });
 

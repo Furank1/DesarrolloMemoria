@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
-import { CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaFija } from "../../componentes/Editor";
+import { CLASE_LIENZO, CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
@@ -64,13 +64,12 @@ export function SolucionIntegrante() {
   const mostrada = vista === "referencia" && referencia ? referencia : contenido;
   return (
     <MarcoEditor>
-      <div className="absolute inset-0">
+      <div className={CLASE_LIENZO}>
         {/* La clave rehace el lienzo al cambiar de diagrama o de integrante. */}
         <Diagramador key={`${integrante.id}-${vista}`} inicial={mostrada} soloLectura />
-      </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
-        <div role="group" aria-label="Diagrama que se muestra" className="pointer-events-auto flex rounded-full border border-linea bg-superficie/95 p-[3px] shadow-hoja backdrop-blur">
+        <div role="group" aria-label="Diagrama que se muestra" className="pointer-events-auto flex border-[1.5px] border-tinta bg-superficie">
           {(
             [
               { valor: "solucion", texto: `Solución de ${integrante.nombre.split(" ")[0]}` },
@@ -83,7 +82,7 @@ export function SolucionIntegrante() {
               aria-pressed={vista === o.valor}
               disabled={o.valor === "referencia" && !referencia}
               onClick={() => setVista(o.valor)}
-              className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+              className={`h-8 px-3.5 text-[13px] font-medium transition-colors disabled:opacity-40 ${
                 vista === o.valor ? "bg-pizarra text-marfil" : "text-tinta-2 hover:text-tinta"
               }`}
             >
@@ -92,17 +91,18 @@ export function SolucionIntegrante() {
           ))}
         </div>
       </div>
+      </div>
 
       <VentanaFija
         etiqueta={`Solución de ${integrante.nombre}`}
         volver={volver}
         migas={
           <>
-            <Link to="/docente/grupos" className="hover:text-acento hover:underline">
+            <Link to="/docente/grupos" className="hover:underline">
               Grupos
             </Link>
             <span className="mx-1.5">/</span>
-            <Link to={volver.a} className="hover:text-acento hover:underline">
+            <Link to={volver.a} className="hover:underline">
               {grupo.nombre}
             </Link>
             <span className="mx-1.5">/</span>

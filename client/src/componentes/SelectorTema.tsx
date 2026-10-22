@@ -34,7 +34,7 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
               activo ? "text-tinta" : "text-tinta-3 hover:text-tinta"
             }`}
           >
-            {activo ? <m.span layoutId={`tema-${grupo}`} transition={RESORTE.firme} className="absolute inset-0 rounded-[7px] bg-superficie shadow-hoja" /> : null}
+            {activo ? <m.span layoutId={`tema-${grupo}`} transition={RESORTE.firme} className="absolute inset-0 rounded-[7px] bg-superficie" /> : null}
             <Icono aria-hidden="true" className="relative h-[15px] w-[15px]" strokeWidth={1.75} />
             {conTexto ? <span className="relative">{texto}</span> : null}
           </button>

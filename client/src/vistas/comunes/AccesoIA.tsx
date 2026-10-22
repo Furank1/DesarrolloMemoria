@@ -43,7 +43,7 @@ export function AccesoIA() {
           ) : null}
 
           {!acceso && cargando ? (
-            <div role="status" aria-label="Cargando tu acceso a IA" className="rounded-lg border border-linea bg-superficie p-6 shadow-hoja">
+            <div role="status" aria-label="Cargando tu acceso a IA" className="border-[1.5px] border-tinta bg-superficie p-6">
               <div className="mb-5 flex items-center gap-4">
                 <Hueso className="h-11 w-11 rounded-[10px]" />
                 <div className="flex-1 space-y-2">
@@ -60,7 +60,7 @@ export function AccesoIA() {
           ) : null}
 
           {acceso && (!configurado || edicion) ? (
-            <section aria-label="Configurar el acceso a IA" className="rounded-lg border border-linea bg-superficie p-6 shadow-hoja sm:p-7">
+            <section aria-label="Configurar el acceso a IA" className="border-[1.5px] border-tinta bg-superficie p-6 sm:p-7">
               {!configurado && !edicion ? <Bienvenida /> : null}
               <Asistente
                 key={edicion ?? "inicial"}
@@ -73,7 +73,7 @@ export function AccesoIA() {
           ) : null}
         </div>
 
-        <aside aria-label="Cómo se usa tu clave" className="rounded-lg border border-linea bg-superficie-2/50 p-5">
+        <aside aria-label="Cómo se usa tu clave" className="border-[1.5px] border-tinta bg-superficie-2/50 p-5">
           <h2 className="mb-4 titular text-[17px] text-tinta">{configurado ? "Cómo se usa tu clave" : "Antes de conectar"}</h2>
           <ul className="space-y-4">
             <Nota icono={<Lock className="h-4 w-4" strokeWidth={1.75} />} titulo="Tu clave queda cifrada">
@@ -126,7 +126,7 @@ function Bienvenida() {
 function Nota({ icono, titulo, children }: { icono: ReactNode; titulo: string; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span aria-hidden="true" className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-superficie text-tinta-2 shadow-hoja">
+      <span aria-hidden="true" className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-superficie text-tinta-2">
         {icono}
       </span>
       <div className="min-w-0">

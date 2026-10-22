@@ -111,7 +111,7 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
           className="w-full h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
         />
         {busqueda.trim() ? (
-          <ul aria-label="Ejercicios encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-suave">
+          <ul aria-label="Ejercicios encontrados" className="mt-1.5 border-[1.5px] border-tinta bg-superficie text-[13.5px]">
             {sugerencias.length === 0 ? (
               <li className="px-4 py-3 text-tinta-3">Ningún ejercicio publicado fuera de la ruta coincide con la búsqueda.</li>
             ) : (
@@ -147,7 +147,7 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
           const ids = ejercicios.map((e) => e.id);
           const huecoAlQuitar = huecoSi(nivel, -1);
           return (
-            <li key={nivel} aria-label={`Nivel ${ETIQUETA_DIFICULTAD[nivel]}`} className="rounded-lg border border-linea bg-superficie shadow-hoja">
+            <li key={nivel} aria-label={`Nivel ${ETIQUETA_DIFICULTAD[nivel]}`} className="border-[1.5px] border-tinta bg-superficie">
               <div className="flex items-baseline justify-between gap-3 border-b border-linea px-4 py-3">
                 <h3 className="text-[14px] font-semibold text-tinta">
                   <span className="mr-1.5 text-tinta-3">{posicion + 1}.</span>

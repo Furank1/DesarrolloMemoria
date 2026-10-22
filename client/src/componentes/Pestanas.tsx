@@ -31,16 +31,16 @@ export function Pestanas<T extends string>({
 }) {
   return (
     <Tabs.Root value={valor} onValueChange={(v) => onCambio(v as T)}>
-      <Tabs.List aria-label={etiqueta} className="mb-6 flex gap-1 overflow-x-auto border-b border-linea">
+      <Tabs.List aria-label={etiqueta} className="mb-6 flex gap-7 overflow-x-auto border-b border-tinta">
         {pestanas.map((p) => (
           <Tabs.Trigger
             key={p.valor}
             value={p.valor}
-            className="relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-md px-3 text-[14px] text-tinta-2 outline-none transition-colors hover:text-tinta focus-visible:ring-[3px] focus-visible:ring-acento-suave data-[state=active]:font-medium data-[state=active]:text-tinta"
+            className="relative inline-flex h-[42px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[14px] text-tinta-2 outline-none transition-colors hover:text-tinta focus-visible:outline-2 focus-visible:outline-tinta data-[state=active]:font-semibold data-[state=active]:text-tinta"
           >
             {p.texto}
-            {p.cuenta !== undefined ? <span className="font-normal tabular-nums text-tinta-3">{p.cuenta}</span> : null}
-            {p.valor === valor ? <m.span layoutId="pestana-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-acento" /> : null}
+            {p.cuenta !== undefined ? <span className="font-mono text-[12px] font-normal tabular-nums text-tinta-3">{p.cuenta}</span> : null}
+            {p.valor === valor ? <m.span layoutId="pestana-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-tinta" /> : null}
           </Tabs.Trigger>
         ))}
       </Tabs.List>

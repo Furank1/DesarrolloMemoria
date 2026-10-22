@@ -30,7 +30,7 @@ export function GruposEstudiante() {
       ) : !grupos ? (
         <div role="status" aria-label="Cargando tus grupos" className="grid gap-4 md:grid-cols-2">
           {[0, 1].map((i) => (
-            <div key={i} className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
+            <div key={i} className="border-[1.5px] border-tinta bg-superficie p-5">
               <Hueso className="h-5 w-40 rounded" />
               <Hueso className="mt-3 h-3 w-56 rounded" />
               <Hueso className="mt-8 h-1.5 w-full rounded" />
@@ -49,12 +49,12 @@ export function GruposEstudiante() {
               <m.div key={ruta.grupo.id} {...filaAnimada(i)} whileHover={{ y: -3, transition: RESORTE.firme }} className="flex">
                 <Link
                   to={`/estudiante/grupos/${ruta.grupo.id}`}
-                  className="group flex min-h-[168px] w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+                  className="group flex min-h-[168px] w-full flex-col border-[1.5px] border-tinta bg-superficie p-5 transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
                 >
                   <h2 className="titular text-[20px] leading-snug text-tinta">{ruta.grupo.nombre}</h2>
                   {ruta.grupo.descripcion ? <p className="mt-1 line-clamp-2 text-[13.5px] text-tinta-2">{ruta.grupo.descripcion}</p> : null}
                   <span className="flex-1" />
-                  {ruta.total ? <BarraAvance completados={ruta.completados} total={ruta.total} className="mt-5" /> : null}
+                  {ruta.total ? <BarraAvance ruta={ruta} className="mt-5" /> : null}
                   <div className="mt-3 flex items-center gap-3 text-[12.5px] text-tinta-3">
                     <span>
                       {alcanzado ? <span className="font-medium text-tinta-2">Nivel {ETIQUETA_DIFICULTAD[alcanzado]} · </span> : null}

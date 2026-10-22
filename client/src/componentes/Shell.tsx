@@ -1,4 +1,4 @@
-import { ChevronsUpDown, ClipboardList, House, IdCard, LogOut, PencilRuler, Sparkles, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { LogOut, Sparkles, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Suspense } from "react";
 import { m } from "motion/react";
@@ -10,85 +10,60 @@ import { hayTransicionEnCurso } from "../utilidades/transiciones";
 import { precargar } from "../vistasDiferidas";
 import { EsqueletoPagina } from "./Esqueletos";
 import { Marca } from "./Marca";
-import { Pista } from "./Pista";
 import { SelectorTema } from "./SelectorTema";
 
 interface Item {
   a: string;
   texto: string;
-  Icono: LucideIcon;
   exacto?: boolean;
   /** Otras direcciones (por prefijo) en que el ítem también se marca como activo. */
   tambien?: string[];
 }
 
 const menuEstudiante: Item[] = [
-  { a: "/estudiante", texto: "Inicio", Icono: House, exacto: true },
+  { a: "/estudiante", texto: "Inicio", exacto: true },
   // Los ejercicios se abren desde la ruta de un grupo (HU-16).
-  { a: "/estudiante/grupos", texto: "Mis grupos", Icono: UsersRound, tambien: ["/estudiante/ejercicios/"] },
-  { a: "/estudiante/practica", texto: "Práctica libre", Icono: PencilRuler },
+  { a: "/estudiante/grupos", texto: "Mis grupos", tambien: ["/estudiante/ejercicios/"] },
+  { a: "/estudiante/practica", texto: "Práctica libre" },
 ];
 
 const menuDocente: Item[] = [
-  { a: "/docente", texto: "Inicio", Icono: House, exacto: true },
-  { a: "/docente/ejercicios", texto: "Ejercicios", Icono: ClipboardList },
-  { a: "/docente/grupos", texto: "Grupos", Icono: UsersRound },
-  { a: "/docente/cuentas", texto: "Cuentas de estudiante", Icono: IdCard },
+  { a: "/docente", texto: "Inicio", exacto: true },
+  { a: "/docente/ejercicios", texto: "Ejercicios" },
+  { a: "/docente/grupos", texto: "Grupos" },
+  { a: "/docente/cuentas", texto: "Cuentas" },
 ];
 
-/** Vistas con diagramador: el lienzo ocupa todo el alto que queda, sin desplazar la página. */
+/**
+ * Vistas con diagramador: el lienzo ocupa toda la pantalla, sin la barra de
+ * navegación. Su propia cabecera trae cómo volver.
+ */
 const VISTAS_EDITOR = [/^\/estudiante\/ejercicios\/[^/]+$/, /^\/estudiante\/practica\/[^/]+$/, /^\/docente\/ejercicios\/[^/]+$/, /^\/docente\/grupos\/[^/]+\/soluciones\//];
 
 /**
- * Ítem de navegación del margen. El activo se marca con una pasada de
- * destacador que se desliza de un ítem a otro al navegar (layoutId
- * compartido). Con el margen angosto queda el ícono, y el nombre pasa a la pista.
+ * Ítem de navegación. El activo va en negrita y con una regla gruesa de tinta
+ * al pie, que se desliza de un ítem a otro al navegar (layoutId compartido).
  */
-function Enlace({ item, angosto }: { item: Item; angosto: boolean }) {
+function Enlace({ item }: { item: Item }) {
   const { pathname } = useLocation();
   const coincide = useMatch({ path: item.a, end: item.exacto ?? false }) !== null;
   const activo = coincide || (item.tambien?.some((prefijo) => pathname.startsWith(prefijo)) ?? false);
-  // Angosto, el destacador cubre el ícono; ancho, pasa bajo la palabra, como sobre un apunte.
-  const marca = activo ? (
-    <m.span
-      layoutId="destacador-activo"
-      transition={RESORTE.suave}
-      aria-hidden="true"
-      className={`absolute bg-destacador ${angosto ? "inset-[5px] rounded-[5px]" : "-inset-x-1.5 bottom-[1px] h-[0.62em] rounded-[2px] [transform:skewX(-10deg)]"}`}
-    />
-  ) : null;
-  // La clase va como texto, no como función: la pista (asChild) la combina con la suya.
-  const enlace = (
+  return (
     <Link
       to={item.a}
       aria-current={activo ? "page" : undefined}
-      aria-label={angosto ? item.texto : undefined}
       onMouseEnter={() => precargar(item.a)}
       onFocus={() => precargar(item.a)}
-      className={`relative flex h-10 shrink-0 items-center gap-3 rounded-md text-[14px] transition-colors ${angosto ? "w-10 justify-center" : "px-2.5"} ${
-        activo ? "font-semibold text-tinta" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
-      }`}
+      className={`relative inline-flex shrink-0 items-center whitespace-nowrap text-[14px] transition-colors ${activo ? "font-semibold text-tinta" : "text-tinta-2 hover:text-tinta"}`}
     >
-      {angosto ? marca : null}
-      <item.Icono aria-hidden="true" className="relative h-[18px] w-[18px] shrink-0" strokeWidth={activo ? 2 : 1.75} />
-      {angosto ? null : (
-        <span className="relative whitespace-nowrap">
-          {marca}
-          <span className="relative">{item.texto}</span>
-        </span>
-      )}
+      {item.texto}
+      {activo ? <m.span layoutId="regla-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-tinta" /> : null}
     </Link>
-  );
-  return angosto ? (
-    <Pista texto={item.texto} lado="right">
-      {enlace}
-    </Pista>
-  ) : (
-    enlace
   );
 }
 
-function Iniciales({ nombre, className = "" }: { nombre: string; className?: string }) {
+/** Iniciales en un cuadro: con trazo para el estudiante, relleno para el docente. */
+function Iniciales({ nombre, relleno, className = "" }: { nombre: string; relleno: boolean; className?: string }) {
   const letras = nombre
     .split(/\s+/)
     .filter(Boolean)
@@ -96,21 +71,27 @@ function Iniciales({ nombre, className = "" }: { nombre: string; className?: str
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-pizarra font-semibold text-marfil ${className}`}>
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center font-mono text-[11px] font-medium ${relleno ? "bg-pizarra text-marfil" : "border-[1.5px] border-tinta text-tinta"} ${className}`}
+    >
       {letras}
     </span>
   );
 }
 
 const claseItemMenu =
-  "flex h-9 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[13.5px] text-tinta-2 outline-none transition-colors data-[highlighted]:bg-superficie-2 data-[highlighted]:text-tinta";
+  "flex h-9 cursor-pointer select-none items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] text-tinta-2 outline-none transition-colors data-[highlighted]:bg-superficie-2 data-[highlighted]:text-tinta";
 
-/** Menú de la cuenta, al pie del margen: quién está conectado, acceso a IA, perfil, tema y salir. */
-function MenuCuenta({ angosto }: { angosto: boolean }) {
+/** Menú de la cuenta, a la derecha de la barra: quién está conectado, acceso a IA, perfil, tema y salir. */
+function MenuCuenta() {
   const usuario = useSesion((s) => s.usuario)!;
   const salir = useSesion((s) => s.salir);
   const navegar = useNavigate();
   const rotulo = usuario.rol === "docente" ? "Docente" : "Estudiante";
+  // En la barra va el nombre y el primer apellido, con la inicial del segundo.
+  const partes = usuario.nombre.split(/\s+/).filter(Boolean);
+  const corto = partes.length > 2 ? `${partes.slice(0, 2).join(" ")} ${partes[2]![0]}.` : usuario.nombre;
 
   async function cerrarSesion() {
     await salir();
@@ -123,27 +104,19 @@ function MenuCuenta({ angosto }: { angosto: boolean }) {
         <button
           type="button"
           aria-label={`Menú de la cuenta: ${usuario.nombre} · ${rotulo}`}
-          className={`flex items-center gap-2.5 rounded-md text-left text-tinta-3 transition-colors hover:bg-superficie-2 hover:text-tinta data-[state=open]:bg-superficie-2 ${
-            angosto ? "h-10 w-10 justify-center" : "h-10 w-10 justify-center md:h-12 md:w-full md:justify-start md:px-1.5"
-          }`}
+          className="flex shrink-0 items-center gap-2.5 py-2.5 text-[14px] text-tinta outline-none focus-visible:outline-2 focus-visible:outline-tinta"
         >
-          <Iniciales nombre={usuario.nombre} className="h-8 w-8 text-[12px]" />
-          {angosto ? null : (
-            <>
-              <span aria-hidden="true" className="min-w-0 flex-1 leading-tight max-md:hidden">
-                <span className="block truncate text-[13.5px] font-medium text-tinta">{usuario.nombre}</span>
-                <span className="block text-[12px] text-tinta-3">{rotulo}</span>
-              </span>
-              <ChevronsUpDown aria-hidden="true" className="h-4 w-4 shrink-0 max-md:hidden" strokeWidth={1.75} />
-            </>
-          )}
+          <Iniciales nombre={usuario.nombre} relleno={usuario.rol === "docente"} className="h-7 w-7" />
+          <span aria-hidden="true" className="max-w-[220px] truncate max-sm:hidden">
+            {corto}
+          </span>
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content side="right" align="end" sideOffset={10} collisionPadding={12} className="flotante z-40 w-[264px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave">
+        <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={12} className="flotante z-40 w-[264px] rounded-sm border-[1.5px] bg-superficie p-1.5">
           <div className="px-2.5 pb-2 pt-1.5 leading-tight">
             <p className="truncate text-[13.5px] font-semibold text-tinta">{usuario.nombre}</p>
-            <p className="mt-0.5 text-[12px] text-tinta-3">{rotulo}</p>
+            <p className="rotulo mt-1">{rotulo}</p>
           </div>
           <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linea" />
           <DropdownMenu.Item asChild className={claseItemMenu}>
@@ -173,44 +146,35 @@ function MenuCuenta({ angosto }: { angosto: boolean }) {
   );
 }
 
-/**
- * Margen del cuaderno: la marca, la navegación del rol y la cuenta, separados
- * del contenido por una línea doble. En el diagramador se angosta a íconos
- * para dejarle el ancho al lienzo; en pantallas chicas pasa a ser una barra
- * superior.
- */
-function Margen({ angosto }: { angosto: boolean }) {
+/** Barra superior: la marca, la navegación del rol y la cuenta, sobre una regla de tinta. */
+function BarraSuperior() {
   const usuario = useSesion((s) => s.usuario)!;
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
   return (
-    <header
-      className={`z-30 flex shrink-0 items-center gap-4 border-b-[3px] border-double border-margen bg-fondo px-4 py-2 md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:gap-0 md:border-b-0 md:border-r-[3px] md:py-5 ${
-        angosto ? "md:w-[68px] md:px-3.5" : "md:w-[232px] md:px-4"
-      }`}
-    >
-      <Link to={inicioDe(usuario.rol)} aria-label="Plataforma DER, ir al inicio" className={`rounded-md md:mb-8 ${angosto ? "md:mx-auto" : "md:px-1.5"}`}>
-        <Marca compacta={angosto} nombreEnEscritorio />
-      </Link>
-      <nav aria-label="Principal" className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto md:flex-col md:overflow-visible">
-        {menu.map((item) => (
-          <Enlace key={item.a} item={item} angosto={angosto} />
-        ))}
-      </nav>
-      <div className={angosto ? "md:mx-auto" : ""}>
-        <MenuCuenta angosto={angosto} />
+    <header className="sticky top-0 z-30 flex items-stretch justify-between gap-6 border-b-[1.5px] border-tinta bg-fondo px-4 sm:px-8">
+      <div className="flex min-w-0 items-stretch gap-7">
+        <Link to={inicioDe(usuario.rol)} aria-label="Plataforma DER, ir al inicio" className="flex shrink-0 items-center py-3.5">
+          <Marca nombreEnEscritorio />
+        </Link>
+        <nav aria-label="Principal" className="flex min-w-0 items-stretch gap-7 overflow-x-auto">
+          {menu.map((item) => (
+            <Enlace key={item.a} item={item} />
+          ))}
+        </nav>
       </div>
+      <MenuCuenta />
     </header>
   );
 }
 
-/** Armazón de la aplicación: el margen con la navegación del rol y, a su derecha, el contenido. */
+/** Armazón de la aplicación: la barra superior según el rol y el área de contenido. */
 export function Shell() {
   const ubicacion = useLocation();
   const enEditor = VISTAS_EDITOR.some((r) => r.test(ubicacion.pathname));
 
   return (
-    <div className={`flex flex-col bg-fondo md:flex-row ${enEditor ? "h-screen" : "min-h-full"}`}>
-      <Margen angosto={enEditor} />
+    <div className={`flex flex-col bg-fondo ${enEditor ? "h-screen" : "min-h-full"}`}>
+      {enEditor ? null : <BarraSuperior />}
       <main className={`min-w-0 flex-1 ${enEditor ? "min-h-0" : ""}`}>
         {/* Cada vista entra con un fundido breve; si llega por una transición de vista, esa ya la anima. */}
         <m.div
@@ -231,18 +195,33 @@ export function Shell() {
 }
 
 /**
- * Cabecera de página con título y acciones a la derecha. El contenido se
- * alinea al margen, como se escribe en un cuaderno, y no se centra.
+ * Cabecera de página: un rótulo opcional (dónde se está), el título y las
+ * acciones a la derecha. El contenido va centrado en una columna de 1200 px.
  */
-export function Pagina({ titulo, bajada, acciones, children, ancho = "normal" }: { titulo: string; bajada?: React.ReactNode; acciones?: React.ReactNode; children?: React.ReactNode; ancho?: "normal" | "completo" }) {
+export function Pagina({
+  titulo,
+  rotulo,
+  bajada,
+  acciones,
+  children,
+  ancho = "normal",
+}: {
+  titulo: string;
+  rotulo?: React.ReactNode;
+  bajada?: React.ReactNode;
+  acciones?: React.ReactNode;
+  children?: React.ReactNode;
+  ancho?: "normal" | "completo";
+}) {
   return (
-    <div className={`px-5 pb-16 pt-8 sm:px-10 md:pt-12 lg:px-14 ${ancho === "normal" ? "max-w-[1180px]" : ""}`}>
+    <div className={`px-4 pb-16 pt-10 sm:px-8 ${ancho === "normal" ? "mx-auto max-w-[1264px]" : ""}`}>
       <header className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
-          <h1 className="titular text-[34px] leading-[1.05] text-tinta sm:text-[40px]">{titulo}</h1>
-          {bajada ? <p className="mt-3 max-w-[62ch] text-[15px] leading-relaxed text-tinta-2">{bajada}</p> : null}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {rotulo ? <span className="rotulo">{rotulo}</span> : null}
+          <h1 className="titular text-[32px] leading-[1.1] text-tinta">{titulo}</h1>
+          {bajada ? <p className="mt-1 max-w-[68ch] text-[14.5px] leading-relaxed text-tinta-2">{bajada}</p> : null}
         </div>
-        {acciones ? <div className="flex shrink-0 items-center gap-2.5">{acciones}</div> : null}
+        {acciones ? <div className="flex shrink-0 items-center gap-3">{acciones}</div> : null}
       </header>
       {children}
     </div>

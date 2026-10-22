@@ -141,7 +141,7 @@ export function GrupoDetalle() {
       }
     >
       <nav aria-label="Migas" className="-mt-3 mb-5 text-[12.5px] text-tinta-3">
-        <Link to="/docente/grupos" className="hover:text-acento hover:underline">
+        <Link to="/docente/grupos" className="hover:underline">
           Grupos
         </Link>
         <span className="mx-1.5">/</span>
@@ -176,7 +176,7 @@ export function GrupoDetalle() {
                 className="w-full h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
               />
               {busqueda.trim() ? (
-                <ul aria-label="Estudiantes encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-suave">
+                <ul aria-label="Estudiantes encontrados" className="mt-1.5 border-[1.5px] border-tinta bg-superficie text-[13.5px]">
                   {sugerencias.length === 0 ? (
                     <li className="px-4 py-3 text-tinta-3">Ningún estudiante activo fuera del grupo coincide con la búsqueda.</li>
                   ) : (
@@ -195,7 +195,7 @@ export function GrupoDetalle() {
               ) : null}
             </div>
 
-            <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+            <div className="overflow-x-auto border-t-[1.5px] border-tinta">
               <table className="w-full border-collapse text-left text-[13.5px]">
                 <thead className="text-[12px] text-tinta-3">
                   <tr>

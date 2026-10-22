@@ -74,7 +74,7 @@ export function PracticaLibre() {
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="overflow-x-auto border-t-[1.5px] border-tinta">
           <table className="w-full border-collapse text-left text-[13.5px]">
             <thead className="text-[12px] text-tinta-3">
               <tr>
@@ -96,7 +96,7 @@ export function PracticaLibre() {
                       onMouseEnter={() => precargar("/estudiante/practica/1")}
                       onFocus={() => precargar("/estudiante/practica/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }}
-                      className="hover:text-acento hover:underline"
+                      className="hover:underline"
                     >
                       {d.titulo}
                     </Link>

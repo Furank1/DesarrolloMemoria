@@ -68,7 +68,7 @@ export function MenuRapido({ lienzo }: { lienzo: RefObject<HTMLDivElement> }) {
           initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={transicion("rapida")}
-          className={`flex gap-0.5 rounded-xl border border-linea bg-superficie p-1 shadow-suave ${vertical ? "flex-col" : "flex-row"}`}
+          className={`flex gap-0.5 border-[1.5px] border-tinta bg-superficie p-1 ${vertical ? "flex-col" : "flex-row"}`}
         >
           {opciones.map((v) => (
             <Pista key={v} lado={LADO_PISTA[lado]} contenido={<DetalleElemento variante={v} indicacion="Clic para agregarla aquí, ya conectada." />}>

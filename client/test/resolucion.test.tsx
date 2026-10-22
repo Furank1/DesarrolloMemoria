@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { guardarToken } from "../src/api/cliente";
 import { useSesion } from "../src/estado/sesion";
@@ -76,6 +76,10 @@ function montar(ruta: string) {
 }
 
 describe("HU-13 ejercicios del estudiante", () => {
+  // Como en retroalimentacion.test.tsx: la vista diferida (con el diagramador) se compila aquí, con su propio
+  // plazo, y no dentro del primer caso, que con toda la suite en paralelo superaba los 5 s.
+  beforeAll(() => import("../src/vistas/estudiante/ResolverEjercicio"), 30_000);
+
   it("abre un ejercicio con su minimundo y lo marca como terminado", async () => {
     montar("/estudiante/ejercicios/2");
     expect(await screen.findByRole("heading", { name: "Clínica" })).toBeInTheDocument();

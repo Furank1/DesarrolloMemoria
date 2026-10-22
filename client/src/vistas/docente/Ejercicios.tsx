@@ -120,7 +120,7 @@ export function EjerciciosDocente() {
         {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+      <div className="overflow-x-auto border-t-[1.5px] border-tinta">
         <table className="w-full border-collapse text-left text-[13.5px]">
           <thead className="text-[12px] text-tinta-3">
             <tr>
@@ -152,7 +152,7 @@ export function EjerciciosDocente() {
                       onMouseEnter={() => precargar("/docente/ejercicios/1")}
                       onFocus={() => precargar("/docente/ejercicios/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-                      className="hover:text-acento hover:underline"
+                      className="hover:underline"
                     >
                       {e.titulo}
                     </Link>

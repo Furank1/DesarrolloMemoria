@@ -50,7 +50,7 @@ export function GruposDocente() {
           </Boton>
         </div>
       ) : (
-        <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="overflow-x-auto border-t-[1.5px] border-tinta">
           <table className="w-full border-collapse text-left text-[13.5px]">
             <thead className="text-[12px] text-tinta-3">
               <tr>
@@ -65,7 +65,7 @@ export function GruposDocente() {
               {grupos.map((g, i) => (
                 <m.tr key={g.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
                   <td className="px-5 py-3.5 font-medium">
-                    <Link to={`/docente/grupos/${g.id}`} className="hover:text-acento hover:underline">
+                    <Link to={`/docente/grupos/${g.id}`} className="hover:underline">
                       {g.nombre}
                     </Link>
                   </td>

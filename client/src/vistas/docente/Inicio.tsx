@@ -5,35 +5,26 @@ import {
   type PanelDocente,
   type ResumenGrupoPanel,
 } from "@der/shared";
-import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import { m } from "motion/react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useCarga } from "../../api/useCarga";
-import { GlifoChen, type FiguraChen } from "../../componentes/Accesos";
 import { Hueso } from "../../componentes/Esqueletos";
 import { Aviso } from "../../componentes/Formulario";
-import { Pagina } from "../../componentes/Shell";
-import { filaAnimada, transicion } from "../../movimiento";
-import { useSesion } from "../../estado/sesion";
+import { filaAnimada } from "../../movimiento";
 import { plural } from "../../utilidades/texto";
 
 /*
- * Inicio del docente (mejora sin historia propia): primero lo que puede
- * resolver ahora, luego cómo avanza cada grupo, dónde se traban los
- * estudiantes y la actividad de la semana. Cada dato lleva a la vista donde
- * se actúa sobre él. De las retroalimentaciones solo se muestra el total: el
- * historial de cada estudiante es privado.
+ * Inicio del docente (mejora sin historia propia): la actividad de la semana,
+ * lo que puede resolver ahora, cómo avanza cada grupo y dónde se traban los
+ * estudiantes. Como en una lámina, todo va en filas y tablas con reglas, y
+ * cada dato lleva a la vista donde se actúa sobre él. De las
+ * retroalimentaciones solo se muestra el total: el historial de cada
+ * estudiante es privado.
  */
 
-const ACCESOS: { a: string; titulo: string; figura: FiguraChen }[] = [
-  { a: "/docente/ejercicios", titulo: "Ejercicios", figura: "entidad" },
-  { a: "/docente/grupos", titulo: "Grupos", figura: "relacion" },
-  { a: "/docente/cuentas", titulo: "Cuentas de estudiante", figura: "atributo" },
-];
-
-/** Opacidad del acento por nivel: un solo tono que se intensifica con la dificultad. */
-const TONO_NIVEL = ["bg-acento/35", "bg-acento/65", "bg-acento"];
+/** Gris de cada nivel en la barra del nivel alcanzado: un solo tono que se oscurece con la dificultad. */
+const TONO_NIVEL: Record<string, string> = { basico: "bg-linea-2", intermedio: "bg-tinta-4", avanzado: "bg-tinta" };
 
 /** "Ana, Beto y 3 más". */
 function enumerar(nombres: string[], maximo = 3): string {
@@ -43,116 +34,179 @@ function enumerar(nombres: string[], maximo = 3): string {
 
 const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 
+/** "del 14 al 20 de octubre": los últimos siete días, contando hoy. */
+function rangoSemana(hoy = new Date()): string {
+  const desde = new Date(hoy);
+  desde.setDate(hoy.getDate() - 6);
+  const mes = (f: Date) => f.toLocaleDateString("es-CL", { month: "long" });
+  return mes(desde) === mes(hoy) ? `del ${desde.getDate()} al ${hoy.getDate()} de ${mes(hoy)}` : `del ${desde.getDate()} de ${mes(desde)} al ${hoy.getDate()} de ${mes(hoy)}`;
+}
+
 export function InicioDocente() {
-  const usuario = useSesion((s) => s.usuario)!;
-  const nombre = usuario.nombre.split(" ")[0];
   const { datos, error } = useCarga<{ panel: PanelDocente }>("/panel", { mensajeError: "No se pudo cargar el resumen del curso." });
   const panel = datos?.panel;
 
   return (
-    <Pagina titulo={`Buenas, ${nombre}`} bajada="Lo que conviene atender y cómo avanzan tus grupos.">
+    <div className="mx-auto flex max-w-[1264px] flex-col gap-12 px-4 pb-16 pt-10 sm:px-8">
+      {/* El título de la semana está desde el primer momento; las cifras llegan con el panel. */}
+      <Semana semana={panel?.semana ?? null} />
       {error ? <Aviso>{error}</Aviso> : !panel ? <EsqueletoPanel /> : <Contenido panel={panel} />}
-      <nav aria-label="Accesos" className="mt-12 flex flex-wrap gap-3 border-t border-linea pt-6">
-        {ACCESOS.map((x) => (
-          <Link
-            key={x.a}
-            to={x.a}
-            className="group inline-flex items-center gap-2.5 rounded-lg border border-linea bg-superficie py-2 pl-2.5 pr-4 text-[14px] text-tinta shadow-hoja transition-colors hover:border-linea-2"
-          >
-            <GlifoChen figura={x.figura} className="!h-5 !w-7" />
-            {x.titulo}
-            <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 text-tinta-3 transition group-hover:translate-x-0.5 group-hover:text-acento" />
-          </Link>
-        ))}
-      </nav>
-    </Pagina>
+    </div>
   );
 }
 
 function Contenido({ panel }: { panel: PanelDocente }) {
   return (
-    <div className="space-y-10">
+    <>
       <Atencion panel={panel} />
-      <Seccion titulo="Grupos" id="titulo-grupos">
+      <Seccion titulo="Grupos" id="titulo-grupos" extra={<LeyendaNiveles />}>
         {panel.grupos.length ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            {panel.grupos.map((g, i) => (
-              <TarjetaGrupo key={g.id} grupo={g} indice={i} />
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left text-[14px]">
+              <thead>
+                <tr className="border-b border-tinta">
+                  <th className="py-2 pr-3">Grupo</th>
+                  <th className="py-2 pr-3 text-right">Integr.</th>
+                  <th className="py-2 pr-3 text-right">Ejerc.</th>
+                  <th className="w-[280px] py-2 pr-3">Nivel alcanzado</th>
+                  <th className="py-2 pr-3 text-right">Avance</th>
+                  <th className="py-2 text-right">Activos 7 d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {panel.grupos.map((g, i) => (
+                  <FilaGrupo key={g.id} grupo={g} indice={i} />
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <Vacio>
             Todavía no hay grupos.{" "}
-            <Link to="/docente/grupos" state={{ crear: true }} className="text-acento hover:underline">
+            <Link to="/docente/grupos" state={{ crear: true }} className="enlace">
               Crea el primero
             </Link>{" "}
             para armarle una ruta de ejercicios.
           </Vacio>
         )}
       </Seccion>
-      <Seccion titulo="Dónde se traban" id="titulo-trabados" bajada="Ejercicios con más soluciones empezadas y sin terminar.">
+      <Seccion titulo="Dónde se traban" id="titulo-trabados" bajada="Soluciones empezadas y sin terminar, por ejercicio.">
         {panel.trabados.length ? (
-          <ul className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-            {panel.trabados.map((e, i) => (
-              <m.li key={e.id} {...filaAnimada(i)} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-linea px-5 py-3.5 first:border-t-0">
-                <div className="min-w-0 flex-1">
-                  <Link to={`/docente/ejercicios/${e.id}`} className="font-medium text-tinta hover:text-acento hover:underline">
-                    {e.titulo}
-                  </Link>
-                  <span className="ml-2 text-[12.5px] text-tinta-3">{ETIQUETA_DIFICULTAD[e.dificultad]}</span>
-                </div>
-                <div className="flex w-full items-center gap-3 sm:w-80">
-                  {/* La barra muestra lo mismo que la cifra: la parte de quienes lo empezaron que no lo termina. */}
-                  <Medidor fraccion={(e.empezados - e.terminados) / e.empezados} etiqueta={`${e.empezados - e.terminados} de ${e.empezados} sin terminar`} />
-                  <span className="w-36 shrink-0 text-nowrap text-[13px] text-tinta-2">
-                    <strong className="font-semibold text-tinta">{e.empezados - e.terminados}</strong> de {e.empezados} sin terminar
-                  </span>
-                </div>
-              </m.li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">
+              <thead>
+                <tr className="border-b border-tinta">
+                  <th className="py-2 pr-3">Ejercicio</th>
+                  <th className="py-2 pr-3">Nivel</th>
+                  <th className="w-2/5 py-2 pr-3">Sin terminar</th>
+                  <th className="py-2 text-right">de</th>
+                </tr>
+              </thead>
+              <tbody>
+                {panel.trabados.map((e, i) => {
+                  const sin = e.empezados - e.terminados;
+                  return (
+                    <m.tr key={e.id} {...filaAnimada(i)} className="h-12 border-b border-linea">
+                      <td className="pr-3">
+                        <Link to={`/docente/ejercicios/${e.id}`} className="font-medium text-tinta hover:underline hover:underline-offset-[3px]">
+                          {e.titulo}
+                        </Link>
+                      </td>
+                      <td className="pr-3 text-tinta-2">{ETIQUETA_DIFICULTAD[e.dificultad]}</td>
+                      <td className="pr-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="min-w-[22px] text-right font-mono tabular-nums">{sin}</span>
+                          <span role="img" aria-label={`${sin} de ${e.empezados} sin terminar`} className="flex h-2 flex-1 bg-linea-suave">
+                            <span className="bg-tinta" style={{ width: `${Math.round((sin / e.empezados) * 100)}%` }} />
+                          </span>
+                        </div>
+                      </td>
+                      <td className="text-right font-mono tabular-nums text-tinta-3">{e.empezados}</td>
+                    </m.tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <Vacio>No hay soluciones empezadas sin terminar.</Vacio>
         )}
       </Seccion>
-      <Seccion titulo="Esta semana" id="titulo-semana" bajada="Últimos siete días, comparados con los siete anteriores.">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Cifra etiqueta="Ejercicios completados" cifra={panel.semana.completados} />
-          <Cifra etiqueta="Niveles desbloqueados" cifra={panel.semana.niveles} />
-          <Cifra etiqueta="Estudiantes con actividad" cifra={panel.semana.estudiantesActivos} />
-          <Cifra etiqueta="Retroalimentaciones pedidas" cifra={panel.semana.retroalimentaciones} />
-        </div>
-      </Seccion>
-    </div>
+    </>
   );
 }
 
-function Seccion({ titulo, id, bajada, children }: { titulo: string; id: string; bajada?: string; children: ReactNode }) {
+function Seccion({ titulo, id, bajada, extra, children }: { titulo: string; id: string; bajada?: string; extra?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby={id}>
-      <div className="mb-4">
-        <h2 id={id} className="titular text-[22px] leading-tight text-tinta">
+    <section aria-labelledby={id} className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id={id} className="text-[20px] font-semibold text-tinta">
           {titulo}
         </h2>
-        {bajada ? <p className="mt-1 text-[13.5px] text-tinta-2">{bajada}</p> : null}
+        {extra}
       </div>
+      {bajada ? <p className="mb-2 text-[13px] text-tinta-2">{bajada}</p> : null}
       {children}
     </section>
   );
 }
 
 function Vacio({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-6 py-6 text-[13.5px] text-tinta-2">{children}</p>;
+  return <p className="border-y border-dashed border-tinta-4 py-5 text-[13.5px] text-tinta-2">{children}</p>;
 }
 
-/** Lo que el docente puede resolver ahora. Si no hay nada, el bloque no aparece. */
+/**
+ * La semana en una franja: cada cifra con su diferencia respecto de los siete
+ * días anteriores. Que suba siempre es bueno: es actividad.
+ */
+function Semana({ semana }: { semana: PanelDocente["semana"] | null }) {
+  const cifras: [string, CifraSemanal][] = semana
+    ? [
+        ["Ejercicios completados", semana.completados],
+        ["Niveles desbloqueados", semana.niveles],
+        ["Estudiantes con actividad", semana.estudiantesActivos],
+        ["Retroalimentaciones pedidas", semana.retroalimentaciones],
+      ]
+    : [];
+  return (
+    <section aria-label="Esta semana" className="flex flex-col gap-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="titular text-[32px] leading-[1.1] text-tinta">Semana {rangoSemana()}</h1>
+        <span className="font-mono text-[12px] text-tinta-3">comparado con los 7 días anteriores</span>
+      </div>
+      <dl className="grid min-h-[86px] grid-cols-[repeat(auto-fit,minmax(200px,1fr))] border-b border-t-[1.5px] border-b-tinta border-t-tinta">
+        {cifras.map(([nombre, c]) => {
+          const diferencia = c.actual - c.anterior;
+          return (
+            <div key={nombre} className="mr-4 flex flex-col gap-0.5 border-r border-linea py-3.5 pr-4 last:border-r-0">
+              <dt className="text-[13px] text-tinta-2">{nombre}</dt>
+              <dd className="flex items-baseline gap-2.5">
+                <span className="font-mono text-[28px] font-medium tabular-nums text-tinta">{c.actual}</span>
+                <span className="font-mono text-[12px] text-tinta-3">
+                  <span aria-hidden="true">{diferencia === 0 ? "=" : diferencia > 0 ? `+${diferencia}` : `−${Math.abs(diferencia)}`}</span>
+                  <span className="sr-only">{diferencia === 0 ? "Igual que la semana anterior" : `${Math.abs(diferencia)} ${diferencia > 0 ? "más" : "menos"} que la semana anterior`}</span>
+                </span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * Lo que el docente puede resolver ahora, numerado: cada fila con su cifra, qué
+ * pasa y dónde se resuelve. Si no hay nada, el bloque no aparece.
+ */
 function Atencion({ panel }: { panel: PanelDocente }) {
   const { sinGrupo, rutasVacias, sinActividad, borradores } = panel.atencion;
-  const pendientes: { clave: string; titulo: string; detalle: string; a: string; accion: string }[] = [];
+  const pendientes: { clave: string; cifra: number; titulo: string; detalle: string; a: string; accion: string }[] = [];
 
   if (sinGrupo.length)
     pendientes.push({
       clave: "sin-grupo",
+      cifra: sinGrupo.length,
       titulo: `${plural(sinGrupo.length, "estudiante", "estudiantes")} sin grupo`,
       detalle: `${sinGrupo.length === 1 ? "No puede" : "No pueden"} resolver ejercicios hasta integrar uno: ${enumerar(sinGrupo.map((e) => e.nombre))}.`,
       a: "/docente/grupos",
@@ -161,6 +215,7 @@ function Atencion({ panel }: { panel: PanelDocente }) {
   for (const g of rutasVacias)
     pendientes.push({
       clave: `ruta-${g.id}`,
+      cifra: g.integrantes,
       titulo: `${g.nombre} no tiene ejercicios en su ruta`,
       detalle: `${g.integrantes === 1 ? "Su integrante no tiene" : `Sus ${g.integrantes} integrantes no tienen`} nada que resolver.`,
       a: `/docente/grupos/${g.id}?vista=ruta`,
@@ -170,6 +225,7 @@ function Atencion({ panel }: { panel: PanelDocente }) {
     const nunca = g.estudiantes.filter((e) => !e.ultimaActividad).length;
     pendientes.push({
       clave: `actividad-${g.grupo.id}`,
+      cifra: g.estudiantes.length,
       titulo: `${plural(g.estudiantes.length, "integrante", "integrantes")} de ${g.grupo.nombre} sin actividad hace más de ${DIAS_SIN_ACTIVIDAD} días`,
       detalle: `${enumerar(g.estudiantes.map((e) => e.nombre))}.${nunca ? ` ${nunca === g.estudiantes.length ? (nunca === 1 ? "No ha empezado" : "Ninguno ha empezado") : `${nunca} no ha${nunca === 1 ? "" : "n"} empezado`} la ruta.` : ""}`,
       a: `/docente/grupos/${g.grupo.id}?vista=avance`,
@@ -179,6 +235,7 @@ function Atencion({ panel }: { panel: PanelDocente }) {
   if (borradores.length)
     pendientes.push({
       clave: "borradores",
+      cifra: borradores.length,
       titulo: `${plural(borradores.length, "ejercicio", "ejercicios")} en borrador`,
       detalle: `${enumerar(borradores.map((e) => e.titulo))}. Los estudiantes no los ven hasta que se publican.`,
       a: "/docente/ejercicios?estado=borrador",
@@ -187,132 +244,94 @@ function Atencion({ panel }: { panel: PanelDocente }) {
 
   if (!pendientes.length) return null;
   return (
-    <Seccion titulo="Requiere atención" id="titulo-atencion">
-      <ul className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+    <section aria-labelledby="titulo-atencion" className="flex flex-col">
+      <h2 id="titulo-atencion" className="mb-1 text-[20px] font-semibold text-tinta">
+        Requiere atención{" "}
+        <span aria-hidden="true" className="font-mono text-[14px] font-normal text-tinta-3">
+          {pendientes.length}
+        </span>
+      </h2>
+      <ol className="border-t-[1.5px] border-tinta">
         {pendientes.map((p, i) => (
-          <m.li key={p.clave} {...filaAnimada(i)} className="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-linea px-5 py-4 first:border-t-0">
-            {/* En pantallas angostas la acción baja bajo el texto en vez de estrecharlo. */}
-            <div className="flex min-w-0 flex-1 basis-64 gap-4">
-              <span className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-aviso" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-[14.5px] font-medium text-tinta">{p.titulo}</p>
-                <p className="mt-0.5 text-[13.5px] leading-relaxed text-tinta-2">{p.detalle}</p>
-              </div>
-            </div>
-            <Link to={p.a} className="group ml-6 inline-flex items-center gap-1 self-center text-[13.5px] font-medium text-acento hover:underline">
+          <m.li
+            key={p.clave}
+            {...filaAnimada(i)}
+            className="grid min-h-16 grid-cols-[36px_56px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-b border-linea py-2 sm:grid-cols-[44px_72px_minmax(0,1fr)_auto]"
+          >
+            <span className="font-mono text-[12px] text-tinta-3">{String(i + 1).padStart(2, "0")}</span>
+            <span aria-hidden="true" className="font-mono text-[22px] font-medium tabular-nums text-tinta">
+              {p.cifra}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium text-tinta">{p.titulo}</span>
+              <span className="text-[13px] text-tinta-2">{p.detalle}</span>
+            </span>
+            <Link to={p.a} className="enlace col-start-3 whitespace-nowrap text-[13px] sm:col-start-auto">
               {p.accion}
-              <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </m.li>
         ))}
-      </ul>
-    </Seccion>
+      </ol>
+    </section>
   );
 }
 
-/** Una fracción sobre una pista del mismo tono, más suave. */
-function Medidor({ fraccion, etiqueta }: { fraccion: number; etiqueta: string }) {
+function LeyendaNiveles() {
   return (
-    <div role="img" aria-label={etiqueta} title={etiqueta} className="h-2 min-w-16 flex-1 overflow-hidden rounded-full bg-acento-suave">
-      <div className="h-full rounded-full bg-acento" style={{ width: `${Math.round(fraccion * 100)}%` }} />
-    </div>
+    <span aria-hidden="true" className="inline-flex gap-4 font-mono text-[12px] text-tinta-2">
+      {(["basico", "intermedio", "avanzado"] as const).map((n) => (
+        <span key={n} className="inline-flex items-center gap-1.5">
+          <span className={`h-2.5 w-2.5 ${TONO_NIVEL[n]}`} />
+          {ETIQUETA_DIFICULTAD[n]}
+        </span>
+      ))}
+    </span>
   );
 }
 
-function TarjetaGrupo({ grupo: g, indice }: { grupo: ResumenGrupoPanel; indice: number }) {
+/** Un grupo en la tabla: integrantes, ruta, nivel alcanzado (barra apilada en grises), avance y actividad. */
+function FilaGrupo({ grupo: g, indice }: { grupo: ResumenGrupoPanel; indice: number }) {
   const conDatos = g.avance !== null;
+  const descripcion = g.porNivel.map((n) => `${n.integrantes} en ${ETIQUETA_DIFICULTAD[n.nivel]}`).join(", ");
   return (
-    <m.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={transicion("lenta", 0.04 + indice * 0.05)} className="flex">
-      <Link
-        to={`/docente/grupos/${g.id}${conDatos ? "?vista=avance" : ""}`}
-        className="group flex w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
-      >
-        <div className="flex items-baseline justify-between gap-4">
-          <h3 className="titular text-[19px] leading-snug text-tinta group-hover:text-acento">{g.nombre}</h3>
-          {conDatos ? <span className="shrink-0 text-[19px] font-semibold text-tinta">{porcentaje(g.avance!)}</span> : null}
-        </div>
-        <p className="mt-0.5 text-[13px] text-tinta-3">
-          {plural(g.integrantes, "integrante", "integrantes")} · {plural(g.ejercicios, "ejercicio", "ejercicios")} en la ruta
-        </p>
-        {conDatos ? (
-          <>
-            <div className="mt-4 flex items-center gap-3">
-              <span className="w-28 shrink-0 text-[12.5px] text-tinta-2">Avance promedio</span>
-              <Medidor fraccion={g.avance!} etiqueta={`Avance promedio de la ruta: ${porcentaje(g.avance!)}`} />
-            </div>
-            <NivelesAlcanzados grupo={g} />
-            <p className="mt-4 border-t border-linea pt-3 text-[13px] text-tinta-2">
-              {g.activos === 0 ? "Nadie trabajó en la ruta esta semana." : `${plural(g.activos, "integrante trabajó", "integrantes trabajaron")} en la ruta esta semana.`}
-            </p>
-          </>
+    <m.tr {...filaAnimada(indice)} className="h-12 border-b border-linea">
+      <td className="pr-3">
+        <Link to={`/docente/grupos/${g.id}${conDatos ? "?vista=avance" : ""}`} className="font-medium text-tinta hover:underline hover:underline-offset-[3px]">
+          {g.nombre}
+          <span className="sr-only">
+            {conDatos ? `, ${porcentaje(g.avance!)} de avance. ` : ". "}
+            {g.activos === 0 ? "Nadie trabajó en la ruta esta semana." : `${plural(g.activos, "integrante trabajó", "integrantes trabajaron")} en la ruta esta semana.`}
+          </span>
+        </Link>
+      </td>
+      <td className="pr-3 text-right font-mono tabular-nums">{g.integrantes}</td>
+      <td className="pr-3 text-right font-mono tabular-nums">{g.ejercicios}</td>
+      <td className="pr-3">
+        {conDatos && g.porNivel.some((n) => n.integrantes > 0) ? (
+          <div role="img" aria-label={`Nivel alcanzado: ${descripcion}.`} className="flex h-3 w-full gap-[2px]">
+            {g.porNivel
+              .filter((n) => n.integrantes > 0)
+              .map((n) => (
+                <span key={n.nivel} title={`${ETIQUETA_DIFICULTAD[n.nivel]}: ${n.integrantes}`} className={TONO_NIVEL[n.nivel]} style={{ flexGrow: n.integrantes }} />
+              ))}
+          </div>
         ) : (
-          <p className="mt-4 text-[13px] text-tinta-2">{g.integrantes ? "Sin ejercicios en la ruta todavía." : "Sin integrantes todavía."}</p>
+          <span className="text-[13px] text-tinta-3">{g.integrantes ? "Ruta vacía" : "Sin integrantes"}</span>
         )}
-      </Link>
-    </m.div>
-  );
-}
-
-/** Integrantes según el nivel más alto que desbloquearon: una barra apilada de un solo tono, con su leyenda. */
-function NivelesAlcanzados({ grupo }: { grupo: ResumenGrupoPanel }) {
-  const descripcion = grupo.porNivel.map((n) => `${n.integrantes} en ${ETIQUETA_DIFICULTAD[n.nivel]}`).join(", ");
-  // El tono sigue al nivel y no a su posición: una ruta sin básico empieza en el tono de intermedio.
-  const tono = (nivel: string) => TONO_NIVEL[["basico", "intermedio", "avanzado"].indexOf(nivel)];
-  return (
-    <div className="mt-3 flex items-start gap-3">
-      <span className="w-28 shrink-0 text-[12.5px] leading-4 text-tinta-2">Nivel alcanzado</span>
-      <div className="min-w-0 flex-1">
-        <div role="img" aria-label={`Nivel alcanzado: ${descripcion}.`} className="flex h-2 gap-[2px] overflow-hidden rounded-full">
-          {grupo.porNivel
-            .filter((n) => n.integrantes > 0)
-            .map((n) => (
-              <div key={n.nivel} title={`${ETIQUETA_DIFICULTAD[n.nivel]}: ${n.integrantes}`} className={tono(n.nivel)} style={{ flexGrow: n.integrantes }} />
-            ))}
-        </div>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-tinta-2" aria-hidden="true">
-          {grupo.porNivel.map((n) => (
-            <li key={n.nivel} className="inline-flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${tono(n.nivel)}`} />
-              {ETIQUETA_DIFICULTAD[n.nivel]} <span className="font-semibold text-tinta">{n.integrantes}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-/** Una cifra de la semana y su diferencia con la anterior. Que suba siempre es bueno: es actividad. */
-function Cifra({ etiqueta, cifra }: { etiqueta: string; cifra: CifraSemanal }) {
-  const diferencia = cifra.actual - cifra.anterior;
-  const Flecha = diferencia > 0 ? ArrowUp : ArrowDown;
-  return (
-    <div className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
-      <p className="text-[13px] text-tinta-2">{etiqueta}</p>
-      <p className="mt-2 text-[30px] font-semibold leading-none text-tinta">{cifra.actual}</p>
-      <p className={`mt-2.5 flex items-start gap-1 text-[12.5px] leading-snug ${diferencia > 0 ? "text-ok" : diferencia < 0 ? "text-aviso" : "text-tinta-3"}`}>
-        {diferencia !== 0 ? <Flecha aria-hidden="true" strokeWidth={2} className="mt-px h-3.5 w-3.5 shrink-0" /> : null}
-        {diferencia === 0 ? "Igual que la semana anterior" : `${Math.abs(diferencia)} ${diferencia > 0 ? "más" : "menos"} que la semana anterior`}
-      </p>
-    </div>
+      </td>
+      <td className="pr-3 text-right font-mono tabular-nums">{conDatos ? porcentaje(g.avance!) : "—"}</td>
+      <td className="text-right font-mono tabular-nums">{conDatos ? g.activos : "—"}</td>
+    </m.tr>
   );
 }
 
 function EsqueletoPanel() {
   return (
-    <div role="status" aria-label="Cargando el resumen" className="space-y-10">
-      <div className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
-        <Hueso className="h-4 w-72 rounded" />
-        <Hueso className="mt-3 h-3.5 w-96 max-w-full rounded" />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        {[0, 1].map((i) => (
-          <div key={i} className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
-            <Hueso className="h-5 w-48 rounded" />
-            <Hueso className="mt-4 h-2 w-full rounded-full" />
-            <Hueso className="mt-4 h-2 w-full rounded-full" />
-          </div>
-        ))}
+    <div role="status" aria-label="Cargando el resumen" className="flex flex-col gap-10">
+      <div className="flex flex-col gap-3">
+        <Hueso className="h-5 w-48" />
+        <Hueso className="h-12 w-full" />
+        <Hueso className="h-12 w-full" />
       </div>
     </div>
   );

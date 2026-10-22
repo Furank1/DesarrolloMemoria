@@ -17,7 +17,7 @@ export function AvisoLienzo() {
   return (
     <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-[84px] z-20 flex justify-center px-4">
       {aviso ? (
-        <div key={aviso.id} role="status" className="aparecer pointer-events-auto flex max-w-[520px] items-start gap-2.5 rounded-xl border border-linea bg-superficie px-4 py-3 text-[13px] leading-snug text-tinta shadow-suave">
+        <div key={aviso.id} role="status" className="aparecer pointer-events-auto flex max-w-[520px] items-start gap-2.5 border-[1.5px] border-tinta bg-superficie px-4 py-3 text-[13px] leading-snug text-tinta">
           <Icono nombre="aviso" className="mt-[1px] h-4 w-4 text-aviso" />
           <span className="flex-1">{aviso.texto}</span>
           <button type="button" onClick={cerrar} aria-label="Cerrar aviso" className="-mr-1 rounded p-0.5 text-tinta-3 hover:text-tinta">
@@ -35,7 +35,7 @@ export function EstadoVacio({ onAgregarEntidad }: { onAgregarEntidad: () => void
   if (!vacio) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center p-6">
-      <div className="pointer-events-auto flex max-w-[340px] flex-col items-center rounded-xl border border-linea bg-superficie/90 px-8 py-7 text-center shadow-suave backdrop-blur-[3px]">
+      <div className="pointer-events-auto flex max-w-[340px] flex-col items-center border-[1.5px] border-tinta bg-superficie/90 px-8 py-7 text-center backdrop-blur-[3px]">
         <svg viewBox="0 0 150 44" className="mb-4 h-11 w-[150px]" aria-hidden="true">
           <path d="M44 22h20M86 22h20" stroke="var(--color-tinta-3)" strokeWidth="1.3" />
           <rect x="2" y="10" width="42" height="24" rx="1.5" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.5" />
@@ -119,7 +119,7 @@ export function MenuCreacion({ menu, onElegir, onCerrar }: { menu: MenuAbierto; 
       role="menu"
       aria-label={origen ? `Crear conectado a ${origen.data.nombre}` : "Crear elemento"}
       onKeyDown={teclado}
-      className="aparecer absolute z-30 w-[230px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave"
+      className="aparecer absolute z-30 w-[230px] border-[1.5px] border-tinta bg-superficie p-1.5"
       style={{ left: menu.pantalla.x, top: menu.pantalla.y }}
     >
       <div className="truncate px-2 pb-1.5 pt-1 text-[12px] font-medium text-tinta-3">

@@ -25,7 +25,7 @@ export function Dialogo({
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-5">
           <Dialog.Content
             aria-describedby={undefined}
-            className="emerger pointer-events-auto w-full max-w-[480px] rounded-xl border border-linea bg-superficie p-7 shadow-[var(--sombra-dialogo)] focus:outline-none"
+            className="emerger pointer-events-auto w-full max-w-[480px] rounded-sm border-[1.5px] border-tinta bg-superficie p-7 focus:outline-none"
           >
             <Dialog.Title className="mb-3 titular text-[22px] leading-tight text-tinta">{titulo}</Dialog.Title>
             <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>

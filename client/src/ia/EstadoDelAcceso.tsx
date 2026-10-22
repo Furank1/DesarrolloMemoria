@@ -61,7 +61,7 @@ export function EstadoDelAcceso({
   }
 
   return (
-    <section aria-label="Tu acceso a IA" className="rounded-lg border border-linea bg-superficie shadow-hoja">
+    <section aria-label="Tu acceso a IA" className="border-[1.5px] border-tinta bg-superficie">
       <div className="flex items-center gap-4 border-b border-linea px-6 py-5">
         <Monograma proveedor={proveedor} tamano="grande" />
         <div className="min-w-0 flex-1">

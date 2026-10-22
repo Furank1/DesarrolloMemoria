@@ -22,7 +22,7 @@ function Anuncio({ children }: { children: ReactNode }) {
 /** Filas de una tabla que aún carga, con columnas de ancho variado. */
 export function EsqueletoTabla({ filas = 4, columnas = 4, texto = "Cargando…" }: { filas?: number; columnas?: number; texto?: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+    <div className="overflow-hidden border-t-[1.5px] border-tinta">
       <Anuncio>{texto}</Anuncio>
       <div className="flex gap-6 px-5 pb-3 pt-4">
         {Array.from({ length: columnas }, (_, c) => (
@@ -72,43 +72,44 @@ export function EsqueletoPagina({ texto }: { texto: string }) {
 }
 
 /**
- * Editor que se está abriendo, con la misma forma que el editor: el lienzo,
- * la ventana fija con las migas y el título, y la barra inferior. Muestra ya
- * el título si se conoce (llega desde la lista), con el mismo nombre de
- * transición, para que la transición de vista lo lleve de la fila a la ventana.
+ * Editor que se está abriendo, con la misma forma que el editor: la cabecera
+ * con las migas y el título, el panel del enunciado, el lienzo y la barra al
+ * pie. Muestra ya el título si se conoce (llega desde la lista), con el mismo
+ * nombre de transición, para que la transición de vista lo lleve de la fila a
+ * la cabecera.
  */
 export function EsqueletoEditor({ migas, titulo, nombreTransicion, texto }: { migas: string; titulo?: string; nombreTransicion?: string; texto: string }) {
   return (
-    <div className="relative h-full bg-lienzo">
+    <div className="grid h-full grid-rows-[auto_minmax(0,1fr)] bg-fondo">
       <Anuncio>{texto}</Anuncio>
-      <div className="absolute left-4 top-4 w-[340px] max-w-[calc(100%-32px)] rounded-xl border border-linea bg-superficie shadow-hoja">
-        <div className="border-b border-linea px-4 pb-3 pt-2.5">
-          <p className="py-1 pl-7 text-[12.5px] text-tinta-3">{migas}</p>
-          {titulo ? (
-            <h1 style={{ viewTransitionName: nombreTransicion }} className="mt-1 titular text-[21px] leading-tight text-tinta">
-              {titulo}
-            </h1>
-          ) : (
-            <Hueso className="mt-2 h-5 w-48" />
-          )}
-          <Hueso className="mt-3 h-6 w-52 rounded-full" />
-        </div>
-        <div className="flex flex-col gap-3 p-4">
+      <div className="flex min-h-[52px] items-center gap-4 border-b-[1.5px] border-tinta px-5">
+        <span className="h-8 w-8 border-[1.5px] border-tinta" aria-hidden="true" />
+        <p className="font-mono text-[12px] text-tinta-3">{migas}</p>
+        {titulo ? (
+          <h1 style={{ viewTransitionName: nombreTransicion }} className="text-[17px] font-semibold leading-tight text-tinta">
+            {titulo}
+          </h1>
+        ) : (
+          <Hueso className="h-5 w-48" />
+        )}
+      </div>
+      <div className="flex min-h-0">
+        <div className="flex w-[300px] shrink-0 flex-col gap-3 border-r border-tinta p-5 max-md:hidden">
           <Hueso className="h-3 w-24" />
           <Hueso className="h-3 w-full" />
           <Hueso className="h-3 w-[85%]" />
           <Hueso className="h-3 w-[70%]" />
         </div>
-      </div>
-      <div className="grid h-full place-items-center">
-        <div className="flex items-center gap-6 opacity-60">
-          <Hueso className="h-10 w-24 rounded-[3px]" />
-          <Hueso className="h-10 w-10 rotate-45 rounded-[3px]" />
-          <Hueso className="h-10 w-24 rounded-[3px]" />
+        <div className="flex min-w-0 flex-1 flex-col bg-lienzo">
+          <div className="grid flex-1 place-items-center">
+            <div className="flex items-center gap-6 opacity-60">
+              <Hueso className="h-10 w-24" />
+              <Hueso className="h-10 w-10 rotate-45" />
+              <Hueso className="h-10 w-24" />
+            </div>
+          </div>
+          <div className="h-[49px] border-t border-tinta bg-fondo" />
         </div>
-      </div>
-      <div className="absolute inset-x-0 bottom-4 flex justify-center">
-        <Hueso className="h-[50px] w-[560px] max-w-[calc(100%-32px)] rounded-xl" />
       </div>
     </div>
   );

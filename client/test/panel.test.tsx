@@ -106,9 +106,11 @@ describe("Panel del docente (cliente)", () => {
     montar();
     const grupo = within(await screen.findByRole("region", { name: "Grupos" })).getByRole("link", { name: /Sección 1/ });
     expect(grupo).toHaveAttribute("href", "/docente/grupos/4?vista=avance");
-    expect(within(grupo).getByText("48 %")).toBeInTheDocument();
-    expect(within(grupo).getByRole("img", { name: "Nivel alcanzado: 6 en Básico, 4 en Intermedio." })).toBeInTheDocument();
-    expect(within(grupo).getByText("3 integrantes trabajaron en la ruta esta semana.")).toBeInTheDocument();
+    // Cada grupo es una fila de la tabla: el enlace lleva el resumen para quien no ve las columnas.
+    expect(grupo).toHaveTextContent("48 % de avance. 3 integrantes trabajaron en la ruta esta semana.");
+    const fila = grupo.closest("tr")!;
+    expect(within(fila).getByText("48 %")).toBeInTheDocument();
+    expect(within(fila).getByRole("img", { name: "Nivel alcanzado: 6 en Básico, 4 en Intermedio." })).toBeInTheDocument();
 
     expect(within(seccion("Dónde se traban")).getByRole("img", { name: "5 de 8 sin terminar" })).toBeInTheDocument();
 

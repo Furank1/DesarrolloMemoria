@@ -29,8 +29,8 @@ export function Pista({
           collisionPadding={8}
           className={
             contenido
-              ? "pista z-50 w-[248px] rounded-lg border border-linea bg-superficie p-3.5 text-tinta shadow-suave"
-              : "pista z-50 flex items-center gap-2 rounded-md bg-tinta px-2 py-1 text-[12px] font-medium text-fondo shadow-suave"
+              ? "pista z-50 w-[248px] border-[1.5px] border-tinta bg-superficie p-3.5 text-tinta"
+              : "pista z-50 flex items-center gap-2 rounded-md bg-tinta px-2 py-1 text-[12px] font-medium text-fondo"
           }
         >
           {contenido ?? (

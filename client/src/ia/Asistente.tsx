@@ -250,10 +250,10 @@ function Pasos({ actual }: { actual: Paso }) {
         return (
           <li key={nombre} className="flex items-center gap-1.5" aria-current={activo ? "step" : undefined}>
             {i > 0 ? <span aria-hidden="true" className={`h-px w-6 transition-colors ${hecho || activo ? "bg-acento-linea" : "bg-linea"}`} /> : null}
-            <span className="relative flex items-center gap-2 rounded-full px-3 py-1.5">
-              {activo ? <m.span layoutId="paso-activo" transition={RESORTE.suave} className="absolute inset-0 rounded-full bg-acento-suave" /> : null}
+            <span className="relative flex items-center gap-2 rounded-sm px-3 py-1.5">
+              {activo ? <m.span layoutId="paso-activo" transition={RESORTE.suave} className="absolute inset-0 rounded-sm bg-acento-suave" /> : null}
               <span
-                className={`relative grid h-5 w-5 place-items-center rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
+                className={`relative grid h-5 w-5 place-items-center rounded-sm text-[11px] font-semibold tabular-nums transition-colors ${
                   hecho ? "bg-acento text-sobre-intenso" : activo ? "bg-superficie text-acento ring-1 ring-acento-linea" : "bg-superficie-2 text-tinta-3"
                 }`}
               >

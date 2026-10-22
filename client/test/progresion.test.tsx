@@ -83,7 +83,7 @@ describe("HU-16 mis grupos (cliente)", () => {
     montar("/estudiante/grupos");
     const enlace = await screen.findByRole("link", { name: /Sección 1/ });
     expect(enlace).toHaveAttribute("href", "/estudiante/grupos/4");
-    expect(within(enlace).getByText("1 de 3 terminados")).toBeInTheDocument();
+    expect(within(enlace).getByRole("img", { name: "1 de 3 ejercicios terminados" })).toBeInTheDocument();
     expect(within(enlace).getByText(/Te falta 1 ejercicio para desbloquear Intermedio/)).toBeInTheDocument();
   });
 

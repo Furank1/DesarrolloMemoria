@@ -2,17 +2,14 @@ import {
   ETIQUETA_DIFICULTAD,
   ETIQUETA_TIPO_OBSERVACION,
   type DiagramaResumen,
-  type EstadoResolucion,
   type RutaEstudiante,
   type UltimaRetroalimentacion,
 } from "@der/shared";
-import { ArrowRight, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { GlifoChen } from "../../componentes/Accesos";
 import { Hueso } from "../../componentes/Esqueletos";
-import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
 import { useAccesoIA } from "../../ia/estado";
@@ -23,6 +20,7 @@ import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidade
 import {
   AvisoIA,
   BarraAvance,
+  claseMarca,
   detalleDe,
   ejerciciosDeRutas,
   FIGURA_NIVEL,
@@ -77,14 +75,14 @@ export function InicioEstudiante() {
       {/* El acceso a IA aparece solo cuando impide recibir retroalimentación. */}
       {conEjercicios && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-10" /> : null}
 
-      <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+      <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
         <div className="flex min-w-0 flex-col gap-12">
           {error ? (
-            <p role="alert" className="rounded-xl border border-linea bg-superficie p-6 text-[14px] text-error">
+            <p role="alert" className="border-[1.5px] border-tinta bg-superficie p-6 text-[14px] text-error">
               {error}
             </p>
           ) : !grupos ? (
-            <section aria-label="Cargando" className="rounded-xl border border-linea bg-superficie p-8">
+            <section aria-label="Cargando" className="border-[1.5px] border-tinta bg-superficie p-8">
               <Hueso className="h-4 w-32 rounded" />
               <Hueso className="mt-5 h-8 w-72 rounded" />
               <Hueso className="mt-8 h-16 w-full rounded" />
@@ -120,10 +118,12 @@ function bajadaDe(grupos: RutaEstudiante[], pendientes: EjercicioDeRuta[]): stri
 }
 
 /**
- * HU-13 y HU-21. El ejercicio que conviene retomar y, si ya pidió
- * retroalimentación, lo que le señaló la última: así sabe por dónde seguir sin
- * abrir el panel. Si la revisión no dejó nada pendiente, le recuerda marcarlo
- * como terminado, porque de eso depende desbloquear el nivel siguiente.
+ * HU-13 y HU-21. El ejercicio que conviene retomar, como una hoja enmarcada:
+ * dónde está, su título, el comienzo del enunciado, un cajetín con sus datos y,
+ * si ya pidió retroalimentación, lo que le señaló la última, para saber por
+ * dónde seguir sin abrir el panel. Si la revisión no dejó nada pendiente, le
+ * recuerda marcarlo como terminado, porque de eso depende desbloquear el nivel
+ * siguiente.
  */
 function ParaSeguir({ ejercicio: e, ultima, puedePedir }: { ejercicio: EjercicioDeRuta; ultima: UltimaRetroalimentacion | null; puedePedir: boolean }) {
   const abrirConTransicion = useNavegarConTransicion();
@@ -131,26 +131,40 @@ function ParaSeguir({ ejercicio: e, ultima, puedePedir }: { ejercicio: Ejercicio
   const estado = { titulo: e.titulo, grupo: e.grupo };
   const enCurso = e.estado === "en-curso";
   return (
-    <section aria-labelledby="titulo-seguir" className="rounded-xl border border-linea bg-superficie">
-      <div className="flex flex-col gap-5 p-7 sm:p-9">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Etiqueta tono={enCurso ? "destacado" : "neutro"}>{enCurso ? "Para retomar" : "Siguiente ejercicio"}</Etiqueta>
-          <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
-            <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-4 w-6" />
-            {ETIQUETA_DIFICULTAD[e.dificultad]}
+    <section aria-labelledby="titulo-seguir" className="border-[1.5px] border-tinta bg-superficie">
+      <div className="flex flex-col gap-[18px] px-6 py-7 sm:px-8">
+        <div className="flex flex-col gap-1.5">
+          <span className="rotulo">
+            {enCurso ? "Para continuar" : "Siguiente ejercicio"} · {ETIQUETA_DIFICULTAD[e.dificultad]} · {e.grupo.nombre}
           </span>
-          {e.actualizadoEn ? <span data-fecha className="text-[13px] text-tinta-3">Guardado {fechaRelativa(e.actualizadoEn)}</span> : null}
+          <h2 id="titulo-seguir" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="titular max-w-[28ch] text-[32px] leading-[1.1] text-tinta">
+            {e.titulo}
+          </h2>
         </div>
-        <h2 id="titulo-seguir" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="titular max-w-[26ch] text-[30px] leading-[1.08] text-tinta">
-          {e.titulo}
-        </h2>
+        {e.extracto ? <p className="max-w-[62ch] font-serif text-[16px] leading-[1.55] text-tinta-2">{e.extracto}</p> : null}
+        <dl className="grid grid-cols-3 border-y border-tinta font-mono text-[13px] text-tinta">
+          <div className="border-r border-linea py-2.5 pr-3">
+            <dt className="rotulo text-[10px]">Guardado</dt>
+            <dd data-fecha>{e.actualizadoEn ? fechaRelativa(e.actualizadoEn) : "sin abrir"}</dd>
+          </div>
+          <div className="border-r border-linea px-3 py-2.5">
+            <dt className="rotulo text-[10px]">Revisiones</dt>
+            <dd className="tabular-nums">{e.retroalimentaciones}</dd>
+          </div>
+          <div className="px-3 py-2.5">
+            <dt className="rotulo text-[10px]">Nivel</dt>
+            <dd className="flex items-center gap-1.5">
+              <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-3.5 w-5" />
+              {ETIQUETA_DIFICULTAD[e.dificultad]}
+            </dd>
+          </div>
+        </dl>
         {enCurso ? <UltimaRevision ultima={ultima} puedePedir={puedePedir} /> : null}
-        <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} group px-5`}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} h-11 px-5`}>
             {enCurso ? "Continuar" : "Empezar"}
-            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
           </Link>
-          <Link to={`/estudiante/grupos/${e.grupo.id}`} className="text-[14px] font-medium text-acento underline-offset-4 hover:underline">
+          <Link to={`/estudiante/grupos/${e.grupo.id}`} className="enlace text-[14px]">
             Ver la ruta de {e.grupo.nombre}
           </Link>
         </div>
@@ -158,6 +172,9 @@ function ParaSeguir({ ejercicio: e, ultima, puedePedir }: { ejercicio: Ejercicio
     </section>
   );
 }
+
+/** Qué marca lleva cada tipo de observación: el acierto, un visto; lo demás, un cuadro de su color. */
+const COLOR_TIPO = { acierto: "bg-ok", falta: "bg-aviso", sobra: "bg-error", revisar: "bg-tinta" } as const;
 
 /**
  * Lo que dijo la última retroalimentación del ejercicio, o cómo pedirla si aún
@@ -172,7 +189,7 @@ function UltimaRevision({ ultima, puedePedir }: { ultima: UltimaRetroalimentacio
     return (
       <p className="max-w-[68ch] text-[14px] leading-relaxed text-tinta-2">
         Aún no pides retroalimentación sobre esta solución. Cuando quieras una revisión, ábrela desde el ejercicio o con{" "}
-        <kbd className="rounded-[4px] border border-linea-2 px-1 font-mono text-[11.5px] text-tinta">Ctrl+Enter</kbd>.
+        <kbd className="border border-linea-2 px-1 font-mono text-[11.5px] text-tinta">Ctrl+Enter</kbd>.
       </p>
     );
   }
@@ -180,52 +197,52 @@ function UltimaRevision({ ultima, puedePedir }: { ultima: UltimaRetroalimentacio
   const porTipo = (["falta", "sobra", "revisar", "acierto"] as const).map((tipo) => ({ tipo, n: r.observaciones.filter((o) => o.tipo === tipo).length })).filter((x) => x.n);
   const lista = vigente && pendientesDeLaRevision(ultima) === 0;
   return (
-    <section aria-labelledby="titulo-revision" className="rounded-lg border-l-[3px] border-linea-2 bg-fondo/60 py-4 pl-5 pr-5">
-      <h3 id="titulo-revision" className="text-[13px] font-semibold text-tinta">
-        Tu última retroalimentación<span data-fecha className="font-normal text-tinta-3">, {fechaRelativa(r.creadoEn)}</span>
+    <section aria-labelledby="titulo-revision" className="flex flex-col gap-2">
+      <h3 id="titulo-revision" className="rotulo">
+        Tu última retroalimentación<span data-fecha>, {fechaRelativa(r.creadoEn)}</span>
       </h3>
-      <p className="mt-2 line-clamp-3 max-w-[68ch] text-[14.5px] leading-relaxed text-tinta">{r.resumen}</p>
+      <p className="line-clamp-3 max-w-[68ch] text-[14.5px] leading-relaxed text-tinta">{r.resumen}</p>
       {porTipo.length ? (
-        <ul aria-label="Observaciones" className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+        <ul aria-label="Observaciones" className="flex flex-wrap gap-x-5 gap-y-1.5">
           {porTipo.map(({ tipo, n }) => (
             <li key={tipo} className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
-              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${tipo === "acierto" ? "bg-ok" : tipo === "falta" ? "bg-aviso" : "bg-acento"}`} />
-              <span className="font-semibold tabular-nums text-tinta">{n}</span> {ETIQUETA_TIPO_OBSERVACION[tipo].toLowerCase()}
+              <span aria-hidden="true" className={`h-2 w-2 ${COLOR_TIPO[tipo]}`} />
+              <span className="font-mono font-medium tabular-nums text-tinta">{n}</span> {ETIQUETA_TIPO_OBSERVACION[tipo].toLowerCase()}
             </li>
           ))}
         </ul>
       ) : null}
       {!vigente ? (
-        <p className="mt-3 text-[13px] text-tinta-3">Cambiaste el diagrama después de esta revisión: puede que ya hayas atendido algo.</p>
+        <p className="text-[13px] text-tinta-3">Cambiaste el diagrama después de esta revisión: puede que ya hayas atendido algo.</p>
       ) : lista ? (
-        <p className="mt-3 text-[13.5px] leading-snug text-tinta">
-          <span className="destacado font-medium">No quedaron observaciones pendientes.</span> Si tu solución está lista, márcala como terminada para avanzar en la ruta.
+        <p className="text-[13.5px] leading-snug text-tinta">
+          <span className="destacado">No quedaron observaciones pendientes.</span> Si tu solución está lista, márcala como terminada para avanzar en la ruta.
         </p>
       ) : null}
     </section>
   );
 }
 
-/** Ícono del estado de una solución: vacío o a medias. */
-function IconoEstado({ estado }: { estado: EstadoResolucion }) {
+/** Encabezado de una sección de filas: el título sobre una regla de tinta y, a la derecha, su acción. */
+function Encabezado({ id, titulo, cuenta, children }: { id: string; titulo: string; cuenta?: number; children?: ReactNode }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="none" stroke={estado === "en-curso" ? "var(--color-tinta-2)" : "var(--color-linea-2)"} strokeWidth="2" />
-      {estado === "en-curso" ? <path d="M12 3a9 9 0 0 1 0 18z" fill="var(--color-tinta-2)" /> : null}
-    </svg>
+    <div className="flex min-h-[46px] items-center justify-between gap-3 border-b-[1.5px] border-tinta pb-2.5">
+      <h2 id={id} className="text-[18px] font-semibold text-tinta">
+        {titulo} {cuenta !== undefined ? <span className="font-mono text-[14px] font-normal text-tinta-3">{cuenta}</span> : null}
+      </h2>
+      {children}
+    </div>
   );
 }
 
-/** HU-16. Los demás ejercicios disponibles que no ha terminado. */
+/** HU-16. Los demás ejercicios disponibles que no ha terminado, como filas con regla. */
 function TambienPendiente({ ejercicios, ultimas }: { ejercicios: EjercicioDeRuta[]; ultimas: Map<number, UltimaRetroalimentacion> }) {
   const abrirConTransicion = useNavegarConTransicion();
   const visibles = ejercicios.slice(0, PENDIENTES_VISIBLES);
   return (
-    <section aria-labelledby="titulo-pendientes" className="flex flex-col gap-3">
-      <h2 id="titulo-pendientes" className="titular text-[20px] text-tinta">
-        También pendiente
-      </h2>
-      <ul className="divide-y divide-linea rounded-xl border border-linea bg-superficie">
+    <section aria-labelledby="titulo-pendientes" className="flex flex-col">
+      <Encabezado id="titulo-pendientes" titulo="También pendiente" cuenta={ejercicios.length} />
+      <ul>
         {visibles.map((e) => {
           const destino = `/estudiante/ejercicios/${e.id}`;
           const estado = { titulo: e.titulo, grupo: e.grupo };
@@ -235,22 +252,22 @@ function TambienPendiente({ ejercicios, ultimas }: { ejercicios: EjercicioDeRuta
                 to={destino}
                 state={estado}
                 onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
-                className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-superficie-2/60"
+                className="group flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-linea py-2"
               >
-                <IconoEstado estado={e.estado} />
-                <span className="min-w-0 flex-[1_1_200px] truncate text-[14.5px] text-tinta">{e.titulo}</span>
-                <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-3">
+                <span aria-hidden="true" className={claseMarca(e.estado)} />
+                <span className={`min-w-0 flex-[1_1_200px] truncate text-[14.5px] text-tinta group-hover:underline group-hover:underline-offset-[3px] ${e.estado === "en-curso" ? "font-semibold" : ""}`}>{e.titulo}</span>
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
                   <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-3.5 w-5" />
                   {ETIQUETA_DIFICULTAD[e.dificultad]}
                 </span>
-                <span className="w-full text-[13px] text-tinta-2 sm:w-auto sm:min-w-[190px] sm:text-right">{detalleDe(e, ultimas.get(e.id))}</span>
+                <span className="w-full font-mono text-[12px] text-tinta-3 sm:w-auto sm:min-w-[200px] sm:text-right">{detalleDe(e, ultimas.get(e.id))}</span>
               </Link>
             </li>
           );
         })}
       </ul>
       {ejercicios.length > visibles.length ? (
-        <Link to="/estudiante/grupos" className="self-start text-[13.5px] font-medium text-acento underline-offset-4 hover:underline">
+        <Link to="/estudiante/grupos" className="enlace mt-3 self-start text-[13.5px]">
           Ver los {ejercicios.length} pendientes en Mis grupos
         </Link>
       ) : null}
@@ -258,26 +275,27 @@ function TambienPendiente({ ejercicios, ultimas }: { ejercicios: EjercicioDeRuta
   );
 }
 
-/** HU-16. Avance en la ruta de un grupo: por nivel, y qué falta para el siguiente. */
+/** HU-16. Avance en la ruta de un grupo: una marca por ejercicio, cada nivel y qué falta para el siguiente. */
 function Avance({ ruta }: { ruta: RutaEstudiante }) {
   return (
-    <section aria-labelledby={`avance-${ruta.grupo.id}`} className="flex flex-col gap-4 border-t-2 border-tinta pt-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id={`avance-${ruta.grupo.id}`} className="text-[14px] font-semibold text-tinta">
+    <section aria-labelledby={`avance-${ruta.grupo.id}`} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 border-b-[1.5px] border-tinta pb-2.5">
+        <span className="rotulo">Ruta</span>
+        <h2 id={`avance-${ruta.grupo.id}`} className="text-[16px] font-semibold leading-snug text-tinta">
           Tu avance en {ruta.grupo.nombre}
         </h2>
       </div>
       {ruta.total ? (
         <>
-          <BarraAvance completados={ruta.completados} total={ruta.total} />
-          <ol className="flex flex-col gap-2">
+          <BarraAvance ruta={ruta} />
+          <ol className="border-t border-linea">
             {ruta.niveles.map((n) => {
               const listos = n.ejercicios.filter((e) => e.estado === "terminado").length;
               return (
-                <li key={n.nivel} className={`flex items-center gap-2.5 text-[13.5px] ${n.desbloqueado ? "text-tinta" : "text-tinta-3"}`}>
+                <li key={n.nivel} className={`flex min-h-10 items-center gap-2.5 border-b border-linea text-[14px] ${n.desbloqueado ? "text-tinta" : "text-tinta-3"}`}>
                   <GlifoChen figura={FIGURA_NIVEL[n.nivel]} className={`h-4 w-6 ${n.desbloqueado ? "" : "opacity-40 grayscale"}`} />
                   <span className="flex-1">{ETIQUETA_DIFICULTAD[n.nivel]}</span>
-                  <span className="tabular-nums">{n.desbloqueado ? `${listos} de ${n.ejercicios.length}` : "Bloqueado"}</span>
+                  <span className="font-mono text-[12px] tabular-nums text-tinta-3">{n.desbloqueado ? `${listos}/${n.ejercicios.length}` : "bloqueado"}</span>
                 </li>
               );
             })}
@@ -285,7 +303,7 @@ function Avance({ ruta }: { ruta: RutaEstudiante }) {
         </>
       ) : null}
       <p className="text-[13.5px] leading-snug text-tinta-2">{textoSiguiente(ruta)}</p>
-      <Link to={`/estudiante/grupos/${ruta.grupo.id}`} className="self-start text-[13.5px] font-medium text-acento underline-offset-4 hover:underline">
+      <Link to={`/estudiante/grupos/${ruta.grupo.id}`} className="enlace self-start text-[13.5px]">
         Ver la ruta completa
       </Link>
     </section>
@@ -298,25 +316,21 @@ function Practica({ practicas }: { practicas: DiagramaResumen[] | null }) {
   // Lo editado más recientemente arriba; a igual fecha, el más nuevo, para que el orden no dependa de la respuesta.
   const recientes = practicas ? [...practicas].sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn) || b.id - a.id).slice(0, PRACTICAS_RECIENTES) : [];
   return (
-    <section aria-labelledby="titulo-practica" className="flex flex-col gap-3 border-t-2 border-tinta pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="titulo-practica" className="text-[14px] font-semibold text-tinta">
-          Práctica libre
-        </h2>
-        <Link to="/estudiante/practica" state={{ crear: true }} className={`${clasesBoton("silencioso")} -mr-2 h-8 px-2`}>
-          <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+    <section aria-labelledby="titulo-practica" className="flex flex-col">
+      <Encabezado id="titulo-practica" titulo="Práctica libre">
+        <Link to="/estudiante/practica" state={{ crear: true }} className={`${clasesBoton("normal")} h-9 px-3.5 text-[13px]`}>
           Nuevo diagrama
         </Link>
-      </div>
+      </Encabezado>
       {!practicas ? (
-        <div aria-label="Cargando" className="space-y-2">
-          <Hueso className="h-3 w-full rounded" />
-          <Hueso className="h-3 w-2/3 rounded" />
+        <div aria-label="Cargando" className="space-y-2 pt-3">
+          <Hueso className="h-3 w-full" />
+          <Hueso className="h-3 w-2/3" />
         </div>
       ) : !recientes.length ? (
-        <p className="text-[13.5px] leading-relaxed text-tinta-2">Modela lo que quieras, sin ejercicio ni ruta: sirve para ensayar antes de resolver.</p>
+        <p className="pt-3 text-[13.5px] leading-relaxed text-tinta-2">Modela lo que quieras, sin ejercicio ni ruta: sirve para ensayar antes de resolver.</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul>
           {recientes.map((d) => {
             const destino = `/estudiante/practica/${d.id}`;
             return (
@@ -324,13 +338,13 @@ function Practica({ practicas }: { practicas: DiagramaResumen[] | null }) {
                 <Link
                   to={destino}
                   onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: d.titulo } })}
-                  className="-mx-2 flex flex-col rounded-md px-2 py-2 transition-colors hover:bg-superficie-2"
+                  className="group flex min-h-12 flex-col justify-center border-b border-linea py-2"
                 >
-                  <span style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }} className="truncate text-[14px] font-medium text-tinta">
+                  <span style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }} className="truncate text-[14px] text-tinta group-hover:underline group-hover:underline-offset-[3px]">
                     {d.titulo}
                   </span>
-                  <span data-fecha className="text-[12.5px] text-tinta-3">
-                    {plural(d.elementos, "elemento", "elementos")}, editado {fechaRelativa(d.actualizadoEn)}
+                  <span data-fecha className="font-mono text-[12px] text-tinta-3">
+                    {plural(d.elementos, "elemento", "elementos")} · {fechaRelativa(d.actualizadoEn)}
                   </span>
                 </Link>
               </li>
@@ -339,17 +353,18 @@ function Practica({ practicas }: { practicas: DiagramaResumen[] | null }) {
         </ul>
       )}
       {practicas && practicas.length > PRACTICAS_RECIENTES ? (
-        <Link to="/estudiante/practica" className="self-start text-[13.5px] font-medium text-acento underline-offset-4 hover:underline">
+        <Link to="/estudiante/practica" className="enlace mt-3 self-start text-[13.5px]">
           Ver los {practicas.length} diagramas
         </Link>
       ) : null}
+      <p className="mt-2.5 text-[13px] text-tinta-3">Diagramas propios, sin revisión automática.</p>
     </section>
   );
 }
 
 function Bloque({ titulo, children, accion }: { titulo: string; children: ReactNode; accion: ReactNode }) {
   return (
-    <section className="flex flex-col items-start gap-3 rounded-xl border border-linea bg-superficie p-7 sm:p-9">
+    <section className="flex flex-col items-start gap-3 border-[1.5px] border-tinta bg-superficie px-6 py-7 sm:px-8">
       <h2 className="titular text-[24px] text-tinta">{titulo}</h2>
       <p className="max-w-[56ch] text-[14.5px] leading-relaxed text-tinta-2">{children}</p>
       <div className="mt-2">{accion}</div>

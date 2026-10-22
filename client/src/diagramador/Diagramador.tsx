@@ -313,7 +313,9 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
   }, [almacen]);
 
   return (
-    <div className="relative h-full min-h-[420px] overflow-hidden bg-lienzo">
+    <div className="relative flex h-full min-h-[420px] flex-col overflow-hidden bg-lienzo">
+      {/* El lienzo ocupa lo que deja la barra, acoplada al pie. */}
+      <div className="relative min-h-0 flex-1">
       <div
         ref={lienzo}
         data-recorrido="lienzo"
@@ -413,6 +415,7 @@ function Marco({ onCambio, onObservaciones, guardado, ajustarAlInicio, recorrido
         ) : null}
       </div>
       {soloLectura ? null : <EstadoNotacion observaciones={observaciones} onIrA={irA} />}
+      </div>
       <BarraInferior onAgregar={agregar} onOrdenar={() => void ordenar()} ordenando={ordenando} soloLectura={soloLectura} />
       {enRecorrido ? <Recorrido pasos={pasosExtra?.length ? [...PASOS_RECORRIDO, ...pasosExtra] : PASOS_RECORRIDO} onCerrar={terminarRecorrido} /> : null}
       <div role="status" aria-live="polite" className="sr-only">

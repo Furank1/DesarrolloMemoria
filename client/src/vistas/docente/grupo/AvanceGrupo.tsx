@@ -1,11 +1,13 @@
-import { DIAS_SIN_ACTIVIDAD, Dificultad, ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type EstadoResolucion, type GrupoDetalle as Grupo } from "@der/shared";
+import { DIAS_SIN_ACTIVIDAD, Dificultad, ETIQUETA_DIFICULTAD, ETIQUETA_RESOLUCION, type AvanceGrupo as Avance, type GrupoDetalle as Grupo } from "@der/shared";
 import { m } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../../api/cliente";
 import { Hueso } from "../../../componentes/Esqueletos";
 import { Seleccion } from "../../../componentes/Formulario";
+import { GlifoChen } from "../../../componentes/Accesos";
 import { filaAnimada } from "../../../movimiento";
+import { claseMarca, FIGURA_NIVEL } from "../../estudiante/avance";
 import { fechaRelativa, formatearFecha } from "../../../utilidades/fechas";
 
 type Orden = "nombre" | "menos" | "mas" | "actividad";
@@ -22,11 +24,9 @@ function inactivo(ultima: string | null, ahora = Date.now()): boolean {
   return ahora - new Date(`${ultima.replace(" ", "T")}Z`).getTime() > DIAS_SIN_ACTIVIDAD * 24 * 60 * 60 * 1000;
 }
 
-const ICONO: Record<EstadoResolucion, string> = { terminado: "●", "en-curso": "◐", "sin-empezar": "○" };
-const COLOR: Record<EstadoResolucion, string> = { terminado: "text-ok", "en-curso": "text-aviso", "sin-empezar": "text-tinta-3" };
 
 /** La primera columna queda fija al desplazar la tabla de lado: con una ruta larga no cabe entera. */
-const COLUMNA_FIJA = "sticky left-0 z-[1] border-r border-linea bg-superficie";
+const COLUMNA_FIJA = "sticky left-0 z-[1] bg-fondo";
 
 /**
  * HU-17. Avance de los integrantes por la ruta: nivel alcanzado, completados
@@ -90,7 +90,7 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
       {error ? (
         <p className="text-[13.5px] text-error">{error}</p>
       ) : !avance ? (
-        <div role="status" aria-label="Cargando el avance" className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
+        <div role="status" aria-label="Cargando el avance" className="border-[1.5px] border-tinta bg-superficie p-5">
           <Hueso className="h-4 w-64 rounded" />
           <Hueso className="mt-3 h-4 w-48 rounded" />
         </div>
@@ -99,28 +99,39 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
           {!avance.integrantes.length ? "Cuando el grupo tenga integrantes, aquí verás su avance." : "Cuando la ruta tenga ejercicios, aquí verás el avance de cada integrante."}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+        <div className="border-t-[1.5px] border-tinta">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13.5px]">
-              <thead className="text-[12px] text-tinta-3">
+              <thead>
                 <tr>
-                  <th rowSpan={2} className={`${COLUMNA_FIJA} px-5 pb-3 pt-4 align-bottom font-medium`}>
+                  <th rowSpan={2} className={`${COLUMNA_FIJA} py-2 pr-5 align-bottom`}>
                     Integrante
                   </th>
                   {niveles.map((n) => (
-                    <th key={n.nivel} colSpan={n.columnas} className="border-l border-linea px-3 pt-3 text-center font-semibold text-tinta-2">
-                      {ETIQUETA_DIFICULTAD[n.nivel]}
+                    <th key={n.nivel} colSpan={n.columnas} className="border-l border-tinta px-2.5 pb-1.5 pt-2.5 text-left font-sans text-[13px] font-semibold normal-case tracking-normal text-tinta">
+                      <span className="inline-flex items-center gap-2">
+                        <GlifoChen figura={FIGURA_NIVEL[n.nivel]} className="h-3 w-5" />
+                        {ETIQUETA_DIFICULTAD[n.nivel]}
+                      </span>
                     </th>
                   ))}
                 </tr>
                 <tr>
                   {avance.ejercicios.map((e) => (
-                    <th key={e.id} className={`w-24 min-w-24 max-w-24 px-2 pb-3 pt-1.5 text-center font-medium ${abreNivel.has(e.id) ? "border-l border-linea" : ""}`}>
-                      <span className="line-clamp-2 leading-snug text-tinta-2" title={e.titulo}>
-                        {e.titulo}
-                      </span>
-                      <span className="block font-normal tabular-nums">
-                        {e.completados} de {avance.integrantes.length}
+                    <th
+                      key={e.id}
+                      className={`w-24 min-w-24 max-w-24 border-b border-tinta px-1 pb-2.5 pt-1.5 text-center align-bottom normal-case tracking-normal ${abreNivel.has(e.id) ? "border-l border-l-tinta" : "border-l border-l-linea-suave"}`}
+                    >
+                      <span className="flex flex-col items-center gap-1">
+                        <span className="line-clamp-2 font-sans text-[12px] leading-tight text-tinta" title={e.titulo}>
+                          {e.titulo}
+                        </span>
+                        <span className="tabular-nums">
+                          {e.completados} de {avance.integrantes.length}
+                        </span>
+                        <span aria-hidden="true" className="flex h-1 w-11 bg-linea-suave">
+                          <span className="bg-tinta" style={{ width: `${avance.integrantes.length ? Math.round((e.completados / avance.integrantes.length) * 100) : 0}%` }} />
+                        </span>
                       </span>
                     </th>
                   ))}
@@ -128,15 +139,15 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
               </thead>
               <tbody>
                 {integrantes.map((i, n) => (
-                  <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-t border-linea">
+                  <m.tr key={i.id} layout="position" {...filaAnimada(n)} className="border-b border-linea-suave hover:bg-superficie/60">
                     {/* text-nowrap y no whitespace-nowrap: la regresión visual oculta esas celdas, que en las demás tablas son fechas. */}
-                    <th scope="row" className={`${COLUMNA_FIJA} text-nowrap px-5 py-2.5 text-left font-normal`}>
+                    <th scope="row" className={`${COLUMNA_FIJA} text-nowrap py-2 pr-5 text-left font-normal`}>
                       <span className="block font-medium text-tinta">{i.nombre}</span>
-                      <span className="block text-[12px] text-tinta-3">
+                      <span className="block font-mono text-[11px] text-tinta-3">
                         {i.nivel ? ETIQUETA_DIFICULTAD[i.nivel] : "Sin nivel"} · {i.completados} de {total}
                       </span>
                       {/* La última vez que trabajó en la ruta; si pasó el plazo de inactividad, se destaca. */}
-                      <span data-fecha className={`block text-[12px] ${i.completados < total && inactivo(i.ultimaActividad) ? "font-medium text-aviso" : "text-tinta-3"}`}>
+                      <span data-fecha className={`block font-mono text-[11px] ${i.completados < total && inactivo(i.ultimaActividad) ? "font-medium text-aviso" : "text-tinta-3"}`}>
                         {i.ultimaActividad ? cuandoTrabajo(i.ultimaActividad) : "Aún no empieza la ruta"}
                       </span>
                     </th>
@@ -144,19 +155,17 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
                       const estado = i.estados[e.id] ?? "sin-empezar";
                       const texto = `${i.nombre} en «${e.titulo}»: ${ETIQUETA_RESOLUCION[estado].toLowerCase()}`;
                       return (
-                        <td key={e.id} className={`px-2 py-2.5 text-center ${abreNivel.has(e.id) ? "border-l border-linea" : ""}`}>
+                        <td key={e.id} className={`p-0 text-center ${abreNivel.has(e.id) ? "border-l border-tinta" : "border-l border-linea-suave"}`}>
                           {estado === "sin-empezar" ? (
-                            <span role="img" aria-label={texto} title={texto} className={COLOR[estado]}>
-                              {ICONO[estado]}
-                            </span>
+                            <span role="img" aria-label={texto} title={texto} className="mx-auto block h-1 w-1 bg-linea-2" />
                           ) : (
                             <Link
                               to={`/docente/grupos/${grupo.id}/soluciones/${i.id}/${e.id}`}
                               aria-label={`Ver la solución de ${texto}`}
                               title={`Ver la solución (${ETIQUETA_RESOLUCION[estado].toLowerCase()})`}
-                              className={`inline-grid h-7 w-7 place-items-center rounded-md transition-colors hover:bg-superficie-2 ${COLOR[estado]}`}
+                              className="grid h-11 place-items-center transition-colors hover:bg-superficie-2"
                             >
-                              {ICONO[estado]}
+                              <span aria-hidden="true" className={claseMarca(estado)} style={{ "--lado": "14px" } as React.CSSProperties} />
                             </Link>
                           )}
                         </td>
@@ -167,9 +176,17 @@ export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-linea px-5 py-2.5 text-[12px] text-tinta-3">
-            <span className="text-ok">●</span> Terminado · <span className="text-aviso">◐</span> En curso · <span>○</span> Sin empezar. Un clic abre la solución, solo
-            para mirarla.
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 font-mono text-[12px] text-tinta-3">
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="marca marca-terminado" /> terminado
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="marca marca-en-curso" /> en curso
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden="true" className="h-1 w-1 bg-linea-2" /> sin empezar
+            </span>
+            <span>· Cada marca abre la solución, solo para mirarla.</span>
           </p>
         </div>
       )}

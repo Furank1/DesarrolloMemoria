@@ -39,7 +39,7 @@ export function Restablecer() {
     }
   }
 
-  const pie = <Link to="/login" className="text-acento hover:underline">Volver a iniciar sesión</Link>;
+  const pie = <Link to="/login" className="enlace">Volver a iniciar sesión</Link>;
 
   if (!token) {
     return (

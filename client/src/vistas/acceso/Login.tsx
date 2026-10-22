@@ -40,7 +40,7 @@ export function Login() {
       titulo="Iniciar sesión"
       pie={
         <>
-          ¿No tienes cuenta? <Link to="/registro" className="text-acento hover:underline">Regístrate</Link>
+          ¿No tienes cuenta? <Link to="/registro" className="enlace">Regístrate</Link>
         </>
       }
     >
@@ -56,7 +56,7 @@ export function Login() {
           value={valores.contrasena}
           onChange={(e) => setValores({ ...valores, contrasena: e.target.value })}
           error={errores.contrasena}
-          ayuda={<Link to="/recuperar" className="text-acento hover:underline">¿Olvidaste tu contraseña?</Link>}
+          ayuda={<Link to="/recuperar" className="enlace">¿Olvidaste tu contraseña?</Link>}
         />
         <Boton type="submit" className="w-full" disabled={enviando}>
           {enviando ? "Entrando…" : "Entrar"}

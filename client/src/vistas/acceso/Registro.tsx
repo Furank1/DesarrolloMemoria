@@ -38,7 +38,7 @@ export function Registro() {
       titulo="Crear cuenta"
       pie={
         <>
-          ¿Ya tienes cuenta? <Link to="/login" className="text-acento hover:underline">Inicia sesión</Link>
+          ¿Ya tienes cuenta? <Link to="/login" className="enlace">Inicia sesión</Link>
         </>
       }
     >

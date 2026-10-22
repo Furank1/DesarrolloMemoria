@@ -20,7 +20,7 @@ export function SelectorProveedor({ valor, onCambio }: { valor: ProveedorIA | nu
             key={id}
             value={id}
             className={`group relative flex min-h-[132px] flex-col items-start gap-3 rounded-lg border bg-superficie p-4 text-left outline-none transition-[border-color,box-shadow,background-color] duration-150 focus-visible:ring-[3px] focus-visible:ring-acento-suave ${
-              elegido ? "border-acento shadow-hoja ring-[3px] ring-acento-suave" : "border-linea hover:border-linea-2 hover:bg-superficie-2/40"
+              elegido ? "border-acento ring-[3px] ring-acento-suave" : "border-linea hover:border-linea-2 hover:bg-superficie-2/40"
             }`}
           >
             <span className="flex w-full items-center gap-3">
@@ -38,7 +38,7 @@ export function SelectorProveedor({ valor, onCambio }: { valor: ProveedorIA | nu
             <span className="text-[13px] leading-snug text-tinta-2">{p.descripcion}</span>
             <span className="mt-auto flex flex-wrap gap-1.5">
               {p.etiquetas.map((e) => (
-                <span key={e} className="rounded-full bg-superficie-2 px-2 py-[2px] text-[11.5px] font-medium text-tinta-2">
+                <span key={e} className="rounded-sm bg-superficie-2 px-2 py-[2px] text-[11.5px] font-medium text-tinta-2">
                   {e}
                 </span>
               ))}

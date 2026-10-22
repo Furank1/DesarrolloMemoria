@@ -136,7 +136,7 @@ export function Recorrido({ pasos, onCerrar }: { pasos: PasoRecorrido[]; onCerra
         initial={{ opacity: 0, x: pos.x, y: pos.y + 8 }}
         animate={{ opacity: 1, x: pos.x, y: pos.y }}
         transition={RESORTE.suave}
-        className="absolute left-0 top-0 rounded-xl border border-linea bg-superficie p-5 shadow-[var(--sombra-dialogo)]"
+        className="absolute left-0 top-0 border-[1.5px] border-tinta bg-superficie p-5 shadow-[var(--sombra-dialogo)]"
         style={{ width: ANCHO_TARJETA }}
       >
         <p className="text-[12px] font-medium text-acento">
@@ -162,7 +162,7 @@ export function Recorrido({ pasos, onCerrar }: { pasos: PasoRecorrido[]; onCerra
         </div>
         <div className="mt-4 flex justify-center gap-1.5" aria-hidden="true">
           {pasos.map((_, i) => (
-            <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === indice ? "w-5 bg-acento" : "w-1.5 bg-linea-2"}`} />
+            <span key={i} className={`h-1.5 rounded-sm transition-all duration-300 ${i === indice ? "w-5 bg-acento" : "w-1.5 bg-linea-2"}`} />
           ))}
         </div>
       </m.div>

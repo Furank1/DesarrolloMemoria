@@ -39,7 +39,7 @@ export function SelectorModelo({ modelos, valor, onCambio }: { modelos: ModeloIA
   }
 
   return (
-    <Command label="Modelos del proveedor" className="overflow-hidden rounded-lg border border-linea bg-superficie" loop>
+    <Command label="Modelos del proveedor" className="overflow-hidden border-[1.5px] border-tinta bg-superficie" loop>
       <div className="flex items-center gap-2.5 border-b border-linea px-3.5">
         <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-tinta-3" strokeWidth={1.75} />
         <Command.Input placeholder={`Buscar entre ${modelos.length} modelos…`} className="h-11 w-full bg-transparent text-[14px] text-tinta outline-none placeholder:text-tinta-3" />
@@ -77,14 +77,14 @@ export function SelectorModelo({ modelos, valor, onCambio }: { modelos: ModeloIA
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 {m.sugerido ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-[2px] text-[11px] font-medium text-acento">
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-acento-suave px-2 py-[2px] text-[11px] font-medium text-acento">
                     <Sparkles aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
                     Sugerido
                   </span>
                 ) : null}
-                {m.gratuito ? <span className="rounded-full bg-ok-suave px-2 py-[2px] text-[11px] font-medium text-ok">Gratis</span> : null}
+                {m.gratuito ? <span className="rounded-sm bg-ok-suave px-2 py-[2px] text-[11px] font-medium text-ok">Gratis</span> : null}
                 {m.imagenes ? (
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-superficie-2 text-tinta-3">
+                  <span className="grid h-5 w-5 place-items-center rounded-sm bg-superficie-2 text-tinta-3">
                     <ImageIcon aria-label="Admite imágenes" className="h-3 w-3" strokeWidth={2} />
                   </span>
                 ) : null}
@@ -103,7 +103,7 @@ function Ficha({ activa, onClick, children }: { activa: boolean; onClick: () => 
       type="button"
       aria-pressed={activa}
       onClick={onClick}
-      className={`rounded-full border px-2.5 py-[3px] text-[12px] font-medium transition-colors ${
+      className={`rounded-sm border px-2.5 py-[3px] text-[12px] font-medium transition-colors ${
         activa ? "border-pizarra bg-pizarra text-marfil" : "border-linea-2 bg-superficie text-tinta-2 hover:border-tinta-3/50"
       }`}
     >

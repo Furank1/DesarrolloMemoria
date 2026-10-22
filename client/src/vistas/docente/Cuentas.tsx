@@ -95,7 +95,7 @@ export function CuentasDocente() {
         {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+      <div className="overflow-x-auto border-t-[1.5px] border-tinta">
         <table className="w-full border-collapse text-left text-[13.5px]">
           <thead className="text-[12px] text-tinta-3">
             <tr>
@@ -125,7 +125,7 @@ export function CuentasDocente() {
                     {c.grupos.length ? (
                       <div className="flex flex-wrap gap-1">
                         {c.grupos.map((g) => (
-                          <span key={g.id} className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] text-tinta-2">
+                          <span key={g.id} className="rounded-sm bg-superficie-2 px-2.5 py-[3px] text-[12px] text-tinta-2">
                             {g.nombre}
                           </span>
                         ))}
@@ -136,10 +136,10 @@ export function CuentasDocente() {
                   </td>
                   <td className="px-5 py-3.5">
                     {c.estado === "activa" ? (
-                      <span className="rounded-full bg-ok-suave px-2.5 py-[3px] text-[12px] font-medium text-ok">Activa</span>
+                      <span className="rounded-sm bg-ok-suave px-2.5 py-[3px] text-[12px] font-medium text-ok">Activa</span>
                     ) : (
                       <>
-                        <span className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] font-medium text-tinta-2">Desactivada</span>
+                        <span className="rounded-sm bg-superficie-2 px-2.5 py-[3px] text-[12px] font-medium text-tinta-2">Desactivada</span>
                         {c.desactivadoEn ? <div className="mt-1 text-xs text-tinta-3">desde el {formatearFecha(c.desactivadoEn)}</div> : null}
                       </>
                     )}
@@ -171,7 +171,7 @@ export function CuentasDocente() {
       {eliminadas.length ? (
         <details className="mt-6 max-w-[900px]">
           <summary className="cursor-pointer text-[13px] font-medium text-tinta-2 hover:text-tinta">Cuentas eliminadas ({eliminadas.length})</summary>
-          <ul className="mt-2 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-hoja">
+          <ul className="mt-2 border-[1.5px] border-tinta bg-superficie text-[13.5px]">
             {eliminadas.map((e) => (
               <li key={e.id} className="flex flex-wrap gap-x-4 border-t border-linea px-4 py-2.5 first:border-t-0">
                 <span className="font-medium">{e.nombre}</span>
