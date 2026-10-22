@@ -18,6 +18,8 @@ const ejercicio = (id: number, titulo: string, dificultad: string, estado: strin
   estado,
   actualizadoEn: estado === "sin-empezar" ? null : "2026-10-08 12:00:00",
   retroalimentaciones,
+  // Lo bloqueado no trae minimundo; aquí solo Clínica está en un nivel bloqueado.
+  extracto: dificultad === "intermedio" ? null : `Minimundo de ${titulo}.`,
 });
 const RUTA = {
   grupo: { id: 4, nombre: "Sección 1", descripcion: "Primer semestre" },
@@ -92,15 +94,20 @@ describe("HU-16 mis grupos (cliente)", () => {
   });
 
   it("muestra la ruta por nivel: los disponibles se abren y los bloqueados no", async () => {
+    ultimas = [ultimaDeHotel(["falta", "revisar"])];
     montar("/estudiante/grupos/4");
     expect(await screen.findByRole("heading", { name: "Sección 1", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Hotel/ })).toHaveAttribute("href", "/estudiante/ejercicios/2");
-    expect(screen.getByText("2 retroalimentaciones")).toBeInTheDocument();
+    const hotel = screen.getByRole("link", { name: /Hotel/ });
+    expect(hotel).toHaveAttribute("href", "/estudiante/ejercicios/2");
+    // Cada disponible muestra el comienzo de su minimundo y qué dijo su última revisión.
+    expect(within(hotel).getByText("Minimundo de Hotel.")).toBeInTheDocument();
+    expect(await within(hotel).findByText("2 observaciones por atender")).toBeInTheDocument();
     const intermedio = screen.getByRole("region", { name: /Intermedio/ });
     expect(within(intermedio).getByText(/Bloqueado: completa Básico para desbloquearlo/)).toBeInTheDocument();
     expect(within(intermedio).getByLabelText("Clínica, bloqueado")).toBeInTheDocument();
     expect(within(intermedio).queryByRole("link")).toBeNull();
-    expect(await screen.findByRole("link", { name: /Configura tu acceso a IA/ })).toHaveAttribute("href", "/acceso-ia");
+    expect(within(intermedio).queryByText(/Minimundo/)).toBeNull();
+    expect(await screen.findByRole("link", { name: "Configurar el acceso" })).toHaveAttribute("href", "/acceso-ia");
   });
 
   it("un grupo que no integra muestra un error con la vuelta a sus grupos", async () => {

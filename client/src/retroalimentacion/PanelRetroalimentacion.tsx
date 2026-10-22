@@ -1,6 +1,6 @@
-import { PROVEEDORES, ProveedorIA, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
+import { observacionesPorAtender, PROVEEDORES, ProveedorIA, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Info, KeyRound, Loader2, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Info, KeyRound, Loader2, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { InteriorVentana } from "../componentes/Editor";
@@ -62,6 +62,8 @@ export function PanelRetroalimentacion({
   diagramaVacio,
   notacion,
   control,
+  terminado = false,
+  onMarcarTerminado,
 }: {
   id?: string;
   onCerrar: () => void;
@@ -77,6 +79,10 @@ export function PanelRetroalimentacion({
   /** Observaciones de notación del diagrama actual: mientras haya alguna, no se puede pedir (HU-19). */
   notacion: readonly Observacion[];
   control: RefObject<ControlDiagramador | null>;
+  /** Si la solución ya está marcada como terminada (HU-13). */
+  terminado?: boolean;
+  /** Marcarla como terminada desde aquí, cuando la última revisión no dejó nada por atender. */
+  onMarcarTerminado?: () => void;
 }) {
   const [indice, setIndice] = useState<number | null>(null);
   const total = historial?.length ?? 0;
@@ -107,6 +113,8 @@ export function PanelRetroalimentacion({
   const actual = historial && total ? historial[indice ?? total - 1]! : null;
   const generando = peticion.fase === "generando";
   const cambio = actual && actual.huella !== huellaActual;
+  // La última revisión, sobre el diagrama tal como está y sin nada por atender: la solución puede estar lista.
+  const lista = !!actual && (indice === null || indice === total - 1) && !cambio && observacionesPorAtender(actual) === 0 && !terminado && !!onMarcarTerminado;
 
   const pie = (
     <div className="flex flex-col gap-2 px-3.5 pb-3.5 pt-3">
@@ -174,6 +182,19 @@ export function PanelRetroalimentacion({
                       <TarjetaObservacion key={`${actual.id}-${i}`} observacion={o} indice={i} idsActuales={idsActuales} control={control} />
                     ))}
                   </ul>
+                ) : null}
+                {lista ? (
+                  <div className="mt-4 rounded-md border border-ok/30 bg-ok-suave px-3.5 py-3">
+                    <p className="text-[13px] leading-snug text-tinta">No quedaron observaciones por atender. Si tu solución está lista, márcala como terminada para avanzar en la ruta.</p>
+                    <button
+                      type="button"
+                      onClick={onMarcarTerminado}
+                      className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-ok/40 bg-superficie px-3 text-[13px] font-medium text-ok transition-colors hover:bg-ok-suave"
+                    >
+                      <Check aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      Marcar como terminado
+                    </button>
+                  </div>
                 ) : null}
                 <p className="mt-4 text-[11.5px] text-tinta-3">
                   Generada con {nombreProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>

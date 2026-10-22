@@ -96,7 +96,10 @@ describe("HU-16 mis grupos", () => {
     ]);
     expect(r.body.ruta.niveles[0].ejercicios.map((x: { titulo: string }) => x.titulo)).toEqual(["Hotel", "Biblioteca"]);
     expect(r.body.ruta).toMatchObject({ completados: 0, total: 3 });
-    expect(JSON.stringify(r.body)).not.toContain("Minimundo secreto");
+    // Lo desbloqueado trae el comienzo del minimundo; lo bloqueado no adelanta nada.
+    expect(r.body.ruta.niveles[0].ejercicios[0].extracto).toBe("Minimundo secreto de Hotel.");
+    expect(r.body.ruta.niveles[1].ejercicios[0].extracto).toBeNull();
+    expect(JSON.stringify(r.body)).not.toContain("Minimundo secreto de Clínica");
     expect((await abrir(tokenCamila, c)).status).toBe(404);
   });
 

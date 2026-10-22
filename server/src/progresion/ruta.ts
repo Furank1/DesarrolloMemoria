@@ -1,4 +1,4 @@
-import type { Dificultad, EjercicioDisponible, EstadoResolucion, RutaEstudiante } from "@der/shared";
+import { extractoDe, type Dificultad, type EjercicioDisponible, type EstadoResolucion, type RutaEstudiante } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { calcularNiveles } from "./calculo.js";
 
@@ -13,6 +13,7 @@ import { calcularNiveles } from "./calculo.js";
 interface FilaRuta {
   id: number;
   titulo: string;
+  minimundo: string;
   nivel: Dificultad;
   diagrama_id: number | null;
   elementos: number | null;
@@ -31,7 +32,7 @@ export function rutaDelEstudiante(grupoId: number, usuarioId: number): RutaEstud
   const grupo = db().prepare("SELECT id, nombre, COALESCE(descripcion, '') AS descripcion FROM grupo WHERE id = ?").get(grupoId) as RutaEstudiante["grupo"];
   const filas = db()
     .prepare(
-      `SELECT e.id, e.titulo, e.dificultad AS nivel, d.id AS diagrama_id, d.terminado_en, d.actualizado_en,
+      `SELECT e.id, e.titulo, e.minimundo, e.dificultad AS nivel, d.id AS diagrama_id, d.terminado_en, d.actualizado_en,
               json_array_length(d.contenido_json, '$.nodos') AS elementos,
               (SELECT COUNT(*) FROM retroalimentacion r WHERE r.diagrama_id = d.id) AS retroalimentaciones
        FROM grupo_ejercicio ge
@@ -56,17 +57,18 @@ export function rutaDelEstudiante(grupoId: number, usuarioId: number): RutaEstud
     for (const nivel of nuevos) registrar.run(grupoId, usuarioId, nivel);
   }
 
-  const aDisponible = (f: FilaRuta): EjercicioDisponible => ({
+  const aDisponible = (f: FilaRuta, desbloqueado: boolean): EjercicioDisponible => ({
     id: f.id,
     titulo: f.titulo,
     dificultad: f.nivel,
     estado: estadoDe(f),
     actualizadoEn: f.diagrama_id !== null ? f.actualizado_en : null,
     retroalimentaciones: f.retroalimentaciones,
+    extracto: desbloqueado ? extractoDe(f.minimundo) : null,
   });
   return {
     grupo,
-    niveles: niveles.map((n) => ({ nivel: n.nivel, desbloqueado: n.desbloqueado, faltan: n.faltan, ejercicios: n.ejercicios.map(aDisponible) })),
+    niveles: niveles.map((n) => ({ nivel: n.nivel, desbloqueado: n.desbloqueado, faltan: n.faltan, ejercicios: n.ejercicios.map((f) => aDisponible(f, n.desbloqueado)) })),
     completados: filas.filter((f) => f.terminado_en !== null).length,
     total: filas.length,
   };

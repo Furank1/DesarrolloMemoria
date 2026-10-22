@@ -6,37 +6,36 @@ import {
   type EstadoResolucion,
   type NivelEstudiante,
   type RutaEstudiante,
+  type UltimaRetroalimentacion,
 } from "@der/shared";
 import { m } from "motion/react";
-import { ArrowRight, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
-import { GlifoChen, type FiguraChen } from "../../componentes/Accesos";
+import { GlifoChen } from "../../componentes/Accesos";
 import { EsqueletoPagina } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError, IlustracionVacio } from "../../componentes/Ilustraciones";
 import { Pagina } from "../../componentes/Shell";
 import { useAccesoIA } from "../../ia/estado";
-import { filaAnimada, RESORTE } from "../../movimiento";
-import { formatearFecha } from "../../utilidades/fechas";
-import { plural } from "../../utilidades/texto";
+import { filaAnimada } from "../../movimiento";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
-import { BarraAvance, textoSiguiente } from "./avance";
+import { AvisoIA, BarraAvance, detalleDe, FIGURA_NIVEL, textoSiguiente, useUltimasRetroalimentaciones } from "./avance";
 
-const FIGURA: Record<Dificultad, FiguraChen> = { basico: "entidad", intermedio: "relacion", avanzado: "atributo" };
-
-const TONO: Record<EstadoResolucion, "ok" | "aviso" | "neutro"> = {
+const TONO: Record<EstadoResolucion, "ok" | "destacado" | "neutro"> = {
   terminado: "ok",
-  "en-curso": "aviso",
+  "en-curso": "destacado",
   "sin-empezar": "neutro",
 };
 
 /**
  * HU-16. La ruta de un grupo: sus niveles en orden de dificultad, con lo
- * completado, lo disponible y lo bloqueado. Los ejercicios de un nivel
- * bloqueado se ven, pero no se pueden abrir.
+ * completado, lo disponible y lo bloqueado. Cada ejercicio disponible muestra
+ * el comienzo de su minimundo y qué dijo su última revisión (HU-21), para
+ * elegir qué abrir sin tener que entrar a cada uno. De un nivel bloqueado se
+ * ven solo los títulos.
  */
 export function GrupoEstudiante() {
   const { id } = useParams();
@@ -44,6 +43,7 @@ export function GrupoEstudiante() {
   const [error, setError] = useState<string | null>(null);
   const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
+  const ultimas = useUltimasRetroalimentaciones();
 
   useEffect(() => {
     api<{ ruta: RutaEstudiante }>(`/progresion/${id}`)
@@ -71,24 +71,8 @@ export function GrupoEstudiante() {
   }
   if (!ruta) return <EsqueletoPagina texto="Abriendo el grupo…" />;
 
-  const sinIA = acceso?.estado === "sin-configurar";
-
   return (
-    <Pagina
-      titulo={ruta.grupo.nombre}
-      bajada={ruta.grupo.descripcion || undefined}
-      acciones={
-        sinIA ? (
-          <Link
-            to="/acceso-ia"
-            className="inline-flex items-center gap-2 rounded-full border border-acento-linea bg-acento-suave/60 px-3.5 py-1.5 text-[13px] font-medium text-acento transition-colors hover:bg-acento-suave"
-          >
-            <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-            Configura tu acceso a IA
-          </Link>
-        ) : null
-      }
-    >
+    <Pagina titulo={ruta.grupo.nombre} bajada={ruta.grupo.descripcion || undefined}>
       <nav aria-label="Migas" className="-mt-3 mb-5 text-[12.5px] text-tinta-3">
         <Link to="/estudiante/grupos" className="hover:text-acento hover:underline">
           Mis grupos
@@ -96,6 +80,9 @@ export function GrupoEstudiante() {
         <span className="mx-1.5">/</span>
         <span>{ruta.grupo.nombre}</span>
       </nav>
+
+      {/* Igual que en el inicio: el acceso a IA aparece solo cuando impide recibir retroalimentación. */}
+      {ruta.total && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-8" /> : null}
 
       {ruta.total === 0 ? (
         <EstadoIlustrado ilustracion={<IlustracionVacio />} titulo="Aún no hay ejercicios en este grupo">
@@ -108,7 +95,7 @@ export function GrupoEstudiante() {
             <p className="mt-2 text-[13.5px] text-tinta-2">{textoSiguiente(ruta)}</p>
           </div>
           {ruta.niveles.map((nivel, i) => (
-            <Nivel key={nivel.nivel} nivel={nivel} anterior={ruta.niveles[i - 1]?.nivel} grupo={ruta.grupo} />
+            <Nivel key={nivel.nivel} nivel={nivel} anterior={ruta.niveles[i - 1]?.nivel} grupo={ruta.grupo} ultimas={ultimas} />
           ))}
         </>
       )}
@@ -116,65 +103,81 @@ export function GrupoEstudiante() {
   );
 }
 
-function Nivel({ nivel: n, anterior, grupo }: { nivel: NivelEstudiante; anterior?: Dificultad; grupo: RutaEstudiante["grupo"] }) {
+function Nivel({
+  nivel: n,
+  anterior,
+  grupo,
+  ultimas,
+}: {
+  nivel: NivelEstudiante;
+  anterior?: Dificultad;
+  grupo: RutaEstudiante["grupo"];
+  ultimas: Map<number, UltimaRetroalimentacion>;
+}) {
   const listos = n.ejercicios.length - n.faltan;
   return (
-    <section aria-labelledby={`nivel-${n.nivel}`} className="mb-9">
-      <h2 id={`nivel-${n.nivel}`} className="mb-3.5 flex flex-wrap items-center gap-2.5 text-[13px] font-medium text-tinta-2">
-        <GlifoChen figura={FIGURA[n.nivel]} className={`h-5 w-7 ${n.desbloqueado ? "" : "opacity-50"}`} />
+    <section aria-labelledby={`nivel-${n.nivel}`} className="mb-10">
+      <h2 id={`nivel-${n.nivel}`} className="mb-3.5 flex flex-wrap items-center gap-2.5 text-[14px] font-semibold text-tinta">
+        <GlifoChen figura={FIGURA_NIVEL[n.nivel]} className={`h-5 w-7 ${n.desbloqueado ? "" : "opacity-40 grayscale"}`} />
         {ETIQUETA_DIFICULTAD[n.nivel]}
-        <span className="font-normal normal-case tracking-normal text-tinta-3">
-          · {listos} de {plural(n.ejercicios.length, "ejercicio", "ejercicios")}
+        <span className="font-normal tabular-nums text-tinta-3">
+          {listos} de {n.ejercicios.length}
         </span>
-        {n.desbloqueado ? null : (
-          <span className="inline-flex items-center gap-1 font-normal normal-case tracking-normal text-tinta-3">
-            <Lock aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Bloqueado{anterior ? `: completa ${ETIQUETA_DIFICULTAD[anterior]} para desbloquearlo` : ""}
-          </span>
-        )}
       </h2>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {n.ejercicios.map((e, i) =>
-          n.desbloqueado ? <TarjetaEjercicio key={e.id} ejercicio={e} indice={i} grupo={grupo} /> : <TarjetaBloqueada key={e.id} ejercicio={e} indice={i} />,
-        )}
-      </div>
+      {n.desbloqueado ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {n.ejercicios.map((e, i) => (
+            <TarjetaEjercicio key={e.id} ejercicio={e} indice={i} grupo={grupo} ultima={ultimas.get(e.id)} />
+          ))}
+        </div>
+      ) : (
+        <NivelBloqueado ejercicios={n.ejercicios} anterior={anterior} />
+      )}
     </section>
   );
 }
 
-function TarjetaEjercicio({ ejercicio: e, indice, grupo }: { ejercicio: EjercicioDisponible; indice: number; grupo: RutaEstudiante["grupo"] }) {
+function TarjetaEjercicio({
+  ejercicio: e,
+  indice,
+  grupo,
+  ultima,
+}: {
+  ejercicio: EjercicioDisponible;
+  indice: number;
+  grupo: RutaEstudiante["grupo"];
+  ultima: UltimaRetroalimentacion | undefined;
+}) {
   const abrirConTransicion = useNavegarConTransicion();
   const destino = `/estudiante/ejercicios/${e.id}`;
   // El grupo viaja con la navegación para que el ejercicio vuelva a esta ruta.
   const estado = { titulo: e.titulo, grupo: { id: grupo.id, nombre: grupo.nombre } };
+  const accion = e.estado === "sin-empezar" ? "Empezar" : e.estado === "en-curso" ? "Continuar" : "Ver tu solución";
   return (
-    <m.div {...filaAnimada(indice)} whileHover={{ y: -3, transition: RESORTE.firme }} className="flex">
+    <m.div {...filaAnimada(indice)} className="flex">
       <Link
         to={destino}
         state={estado}
         onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
-        className="group flex min-h-[156px] w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+        className="group flex min-h-[176px] w-full flex-col rounded-xl border border-linea bg-superficie p-5 transition-colors duration-200 hover:border-tinta-3"
       >
         <div className="flex items-start justify-between gap-3">
-          <h3
-            style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-            className="titular text-[19px] leading-snug text-tinta"
-          >
+          <h3 style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="titular text-[18px] leading-snug text-tinta">
             {e.titulo}
           </h3>
           <Etiqueta tono={TONO[e.estado]}>{ETIQUETA_RESOLUCION[e.estado]}</Etiqueta>
         </div>
+        {e.extracto ? <p className="mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-tinta-2">{e.extracto}</p> : null}
         <span className="flex-1" />
-        <div className="mt-5 flex items-center gap-3 text-[12.5px] text-tinta-3">
-          <span>{e.actualizadoEn ? `Guardado el ${formatearFecha(e.actualizadoEn)}` : "Aún sin abrir"}</span>
-          {e.retroalimentaciones > 0 ? (
-            <span className="inline-flex items-center gap-1">
-              <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-acento" strokeWidth={1.75} />
-              {plural(e.retroalimentaciones, "retroalimentación", "retroalimentaciones")}
-            </span>
+        <div className="mt-4 flex items-center gap-3 border-t border-linea pt-3 text-[13px]">
+          {/* El estado ya está en la etiqueta: aquí solo lo que dijo la retroalimentación. */}
+          {e.estado === "terminado" ? null : ultima ? (
+            <span className="min-w-0 truncate text-tinta-2">{detalleDe(e, ultima)}</span>
+          ) : e.estado === "en-curso" ? (
+            <span className="min-w-0 truncate text-tinta-3">Sin retroalimentación todavía</span>
           ) : null}
-          <span className="ml-auto inline-flex items-center gap-1 font-medium text-tinta-3 transition group-hover:text-acento">
-            {e.estado === "sin-empezar" ? "Empezar" : "Continuar"}
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium text-tinta-3 transition group-hover:text-acento">
+            {accion}
             <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
           </span>
         </div>
@@ -183,24 +186,22 @@ function TarjetaEjercicio({ ejercicio: e, indice, grupo }: { ejercicio: Ejercici
   );
 }
 
-/** Un ejercicio de un nivel bloqueado: se ve su título, pero no se puede abrir. */
-function TarjetaBloqueada({ ejercicio: e, indice }: { ejercicio: EjercicioDisponible; indice: number }) {
+/** Un nivel bloqueado, en una línea: qué falta para abrirlo y los títulos que trae, sin enlace ni minimundo. */
+function NivelBloqueado({ ejercicios, anterior }: { ejercicios: EjercicioDisponible[]; anterior?: Dificultad }) {
   return (
-    <m.div
-      {...filaAnimada(indice)}
-      aria-label={`${e.titulo}, bloqueado`}
-      className="flex min-h-[156px] flex-col rounded-lg border border-dashed border-linea-2 bg-superficie/60 p-5"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="titular text-[19px] leading-snug text-tinta-3">{e.titulo}</h3>
-        {e.estado === "terminado" ? (
-          <Etiqueta tono="ok">{ETIQUETA_RESOLUCION.terminado}</Etiqueta>
-        ) : (
-          <Lock aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-tinta-3" strokeWidth={1.75} />
-        )}
-      </div>
-      <span className="flex-1" />
-      <p className="mt-5 text-[12.5px] text-tinta-3">Se desbloquea al completar el nivel anterior.</p>
-    </m.div>
+    <div className="rounded-xl border border-dashed border-linea-2 px-5 py-4">
+      <p className="flex items-center gap-2 text-[13.5px] text-tinta-2">
+        <Lock aria-hidden="true" className="h-4 w-4 shrink-0 text-tinta-3" strokeWidth={1.75} />
+        Bloqueado{anterior ? `: completa ${ETIQUETA_DIFICULTAD[anterior]} para desbloquearlo` : ""}
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 pl-6 text-[13.5px] text-tinta-3">
+        {ejercicios.map((e) => (
+          <li key={e.id} aria-label={`${e.titulo}, ${e.estado === "terminado" ? "terminado" : "bloqueado"}`} className="inline-flex items-center gap-1.5">
+            {e.estado === "terminado" ? <Check aria-hidden="true" className="h-3.5 w-3.5 text-ok" strokeWidth={2.25} /> : null}
+            {e.titulo}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

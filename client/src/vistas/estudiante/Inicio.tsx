@@ -1,20 +1,16 @@
 import {
   ETIQUETA_DIFICULTAD,
-  ETIQUETA_RESOLUCION,
   ETIQUETA_TIPO_OBSERVACION,
   type DiagramaResumen,
-  type Dificultad,
-  type EjercicioDisponible,
   type EstadoResolucion,
   type RutaEstudiante,
-  type TipoObservacionIA,
   type UltimaRetroalimentacion,
 } from "@der/shared";
-import { ArrowRight, Plus, TriangleAlert } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
-import { GlifoChen, type FiguraChen } from "../../componentes/Accesos";
+import { GlifoChen } from "../../componentes/Accesos";
 import { Hueso } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
@@ -24,7 +20,18 @@ import { useSesion } from "../../estado/sesion";
 import { fechaRelativa } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
-import { BarraAvance, textoSiguiente } from "./avance";
+import {
+  AvisoIA,
+  BarraAvance,
+  detalleDe,
+  ejerciciosDeRutas,
+  FIGURA_NIVEL,
+  pendientesDe,
+  pendientesDeLaRevision,
+  textoSiguiente,
+  useUltimasRetroalimentaciones,
+  type EjercicioDeRuta,
+} from "./avance";
 
 /*
  * Inicio del estudiante. Responde, en este orden, lo que un estudiante del
@@ -35,55 +42,9 @@ import { BarraAvance, textoSiguiente } from "./avance";
  * acceso a IA cuando funciona) vive en su propia vista.
  */
 
-const FIGURA_NIVEL: Record<Dificultad, FiguraChen> = { basico: "entidad", intermedio: "relacion", avanzado: "atributo" };
-const ORDEN_NIVEL: Dificultad[] = ["basico", "intermedio", "avanzado"];
-
 /** Cuántos pendientes y diagramas de práctica se listan; el resto, en sus vistas. */
 const PENDIENTES_VISIBLES = 5;
 const PRACTICAS_RECIENTES = 3;
-
-/** Lo que la retroalimentación pide atender; los aciertos no son trabajo pendiente. */
-const TIPOS_PENDIENTES: TipoObservacionIA[] = ["falta", "sobra", "revisar"];
-
-/** Un ejercicio de las rutas del estudiante, con el grupo por el que se abre (HU-16). */
-interface EjercicioDeRuta extends EjercicioDisponible {
-  grupo: { id: number; nombre: string };
-  bloqueado: boolean;
-}
-
-/**
- * Los ejercicios de todos sus grupos, cada uno una vez. Si está en varios, se
- * abre por el primero que lo tenga desbloqueado.
- */
-function ejerciciosDeRutas(grupos: RutaEstudiante[]): EjercicioDeRuta[] {
-  const vistos = new Map<number, EjercicioDeRuta>();
-  for (const { grupo, niveles } of grupos) {
-    for (const nivel of niveles) {
-      for (const e of nivel.ejercicios) {
-        const previo = vistos.get(e.id);
-        if (!previo || (previo.bloqueado && nivel.desbloqueado)) {
-          vistos.set(e.id, { ...e, grupo: { id: grupo.id, nombre: grupo.nombre }, bloqueado: !nivel.desbloqueado });
-        }
-      }
-    }
-  }
-  return [...vistos.values()];
-}
-
-/**
- * Lo que queda por hacer, en el orden en que conviene: primero lo que está en
- * curso (lo guardado más recientemente arriba) y después lo que no ha
- * empezado, de menor a mayor nivel. Lo bloqueado no se lista: el avance dice
- * qué falta para abrirlo.
- */
-function pendientesDe(todos: EjercicioDeRuta[]): EjercicioDeRuta[] {
-  const disponibles = todos.filter((e) => !e.bloqueado && e.estado !== "terminado");
-  const enCurso = disponibles.filter((e) => e.estado === "en-curso").sort((a, b) => (b.actualizadoEn ?? "").localeCompare(a.actualizadoEn ?? ""));
-  const sinEmpezar = disponibles.filter((e) => e.estado === "sin-empezar").sort((a, b) => ORDEN_NIVEL.indexOf(a.dificultad) - ORDEN_NIVEL.indexOf(b.dificultad));
-  return [...enCurso, ...sinEmpezar];
-}
-
-const pendientesDeLaRevision = (u: UltimaRetroalimentacion) => u.retroalimentacion.observaciones.filter((o) => TIPOS_PENDIENTES.includes(o.tipo)).length;
 
 /** Inicio del estudiante (HU-13, HU-16 y HU-21). */
 export function InicioEstudiante() {
@@ -91,7 +52,7 @@ export function InicioEstudiante() {
   const nombre = usuario.nombre.split(" ")[0];
   const [grupos, setGrupos] = useState<RutaEstudiante[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ultimas, setUltimas] = useState<Map<number, UltimaRetroalimentacion>>(new Map());
+  const ultimas = useUltimasRetroalimentaciones();
   const [practicas, setPracticas] = useState<DiagramaResumen[] | null>(null);
   const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
@@ -100,10 +61,6 @@ export function InicioEstudiante() {
     api<{ grupos: RutaEstudiante[] }>("/progresion")
       .then((r) => setGrupos(r.grupos))
       .catch((err: unknown) => setError(mensajeDe(err, "No se pudieron cargar tus ejercicios.")));
-    // Sin las retroalimentaciones el inicio sigue sirviendo: solo no dice qué señalaron.
-    api<{ ultimas: UltimaRetroalimentacion[] }>("/retroalimentacion/ultimas")
-      .then((r) => setUltimas(new Map(r.ultimas.map((u) => [u.ejercicioId, u]))))
-      .catch(() => undefined);
     api<{ diagramas: DiagramaResumen[] }>("/diagramas")
       .then((r) => setPracticas(r.diagramas))
       .catch(() => setPracticas([]));
@@ -118,7 +75,7 @@ export function InicioEstudiante() {
   return (
     <Pagina titulo={`Hola, ${nombre}`} bajada={grupos ? bajadaDe(grupos, pendientes) : undefined}>
       {/* El acceso a IA aparece solo cuando impide recibir retroalimentación. */}
-      {conEjercicios && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} /> : null}
+      {conEjercicios && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-10" /> : null}
 
       <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
         <div className="flex min-w-0 flex-col gap-12">
@@ -160,22 +117,6 @@ function bajadaDe(grupos: RutaEstudiante[], pendientes: EjercicioDeRuta[]): stri
   if (!pendientes.length) return "No tienes ejercicios pendientes.";
   const partes = [enCurso ? plural(enCurso, "ejercicio en curso", "ejercicios en curso") : null, sinEmpezar ? `${sinEmpezar} por empezar` : null].filter(Boolean);
   return `Tienes ${partes.join(" y ")}.`;
-}
-
-function AvisoIA({ ilegible }: { ilegible: boolean }) {
-  return (
-    <div role="status" className="mb-10 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-aviso/40 bg-aviso-suave px-5 py-4">
-      <TriangleAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-aviso" strokeWidth={1.75} />
-      <p className="min-w-0 flex-[1_1_320px] text-[14px] leading-snug text-tinta">
-        {ilegible
-          ? "Tu clave de IA guardada ya no se puede leer. Regístrala de nuevo para seguir recibiendo retroalimentación."
-          : "Para recibir retroalimentación sobre tus soluciones, conecta tu cuenta de un proveedor de IA. Toma un par de minutos."}
-      </p>
-      <Link to="/acceso-ia" className={clasesBoton("normal")}>
-        {ilegible ? "Registrar la clave" : "Configurar el acceso"}
-      </Link>
-    </div>
-  );
 }
 
 /**
@@ -273,14 +214,6 @@ function IconoEstado({ estado }: { estado: EstadoResolucion }) {
       {estado === "en-curso" ? <path d="M12 3a9 9 0 0 1 0 18z" fill="var(--color-tinta-2)" /> : null}
     </svg>
   );
-}
-
-/** Qué pasa con un pendiente, según su última revisión. */
-function detalleDe(e: EjercicioDeRuta, ultima: UltimaRetroalimentacion | undefined): string {
-  if (!ultima) return ETIQUETA_RESOLUCION[e.estado];
-  if (!ultima.vigente) return "Cambió desde la última revisión";
-  const n = pendientesDeLaRevision(ultima);
-  return n ? `${plural(n, "observación", "observaciones")} por atender` : "Listo para marcar terminado";
 }
 
 /** HU-16. Los demás ejercicios disponibles que no ha terminado. */
