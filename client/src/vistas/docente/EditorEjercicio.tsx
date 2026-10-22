@@ -150,7 +150,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
         volver={{ a: "/docente/ejercicios", texto: "Volver a los ejercicios" }}
         migas={
           <>
-            <Link to="/docente/ejercicios" className="hover:text-acento hover:underline">
+            <Link to="/docente/ejercicios" className="hover:text-tinta hover:underline">
               Ejercicios
             </Link>
             <span className="mx-1.5">/</span>

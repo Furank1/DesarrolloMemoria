@@ -91,7 +91,7 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
         etiqueta={titulo.trim() || diagrama.titulo}
         volver={{ a: "/estudiante/practica", texto: "Volver a la práctica libre" }}
         migas={
-          <Link to="/estudiante/practica" className="hover:text-acento hover:underline">
+          <Link to="/estudiante/practica" className="hover:text-tinta hover:underline">
             Práctica libre
           </Link>
         }

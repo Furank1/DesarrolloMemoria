@@ -35,7 +35,7 @@ export function Recuperar() {
     <TarjetaAcceso
       titulo="Recuperar acceso"
       bajada="Te enviaremos un enlace para definir una contraseña nueva."
-      pie={<Link to="/login" className="text-acento hover:underline">Volver a iniciar sesión</Link>}
+      pie={<Link to="/login" className="enlace">Volver a iniciar sesión</Link>}
     >
       {confirmacion ? (
         <Aviso tipo="ok">{confirmacion}</Aviso>

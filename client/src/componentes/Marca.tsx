@@ -12,9 +12,9 @@ export function Marca({ className = "", sobreOscuro = false, compacta = false }:
         <ellipse cx="10" cy="22" rx="6.5" ry="3.4" stroke={sobreOscuro ? "#9DB1CB" : "var(--color-atributo)"} strokeWidth="1.7" />
       </svg>
       {compacta ? (
-        <span className="font-serif text-[19px] leading-none tracking-[-0.01em] text-tinta">Plataforma DER</span>
+        <span className="text-[17px] font-semibold leading-none tracking-[-0.01em] text-tinta">Plataforma DER</span>
       ) : (
-        <span className={`font-serif text-[19px] leading-none tracking-[-0.01em] ${sobreOscuro ? "text-sobre-panel" : "text-tinta"}`}>Plataforma DER</span>
+        <span className={`text-[17px] font-semibold leading-none tracking-[-0.01em] ${sobreOscuro ? "text-sobre-panel" : "text-tinta"}`}>Plataforma DER</span>
       )}
     </div>
   );

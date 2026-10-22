@@ -90,7 +90,7 @@ export function GrupoEstudiante() {
       }
     >
       <nav aria-label="Migas" className="-mt-3 mb-5 text-[12.5px] text-tinta-3">
-        <Link to="/estudiante/grupos" className="hover:text-acento hover:underline">
+        <Link to="/estudiante/grupos" className="hover:text-tinta hover:underline">
           Mis grupos
         </Link>
         <span className="mx-1.5">/</span>
@@ -158,7 +158,7 @@ function TarjetaEjercicio({ ejercicio: e, indice, grupo }: { ejercicio: Ejercici
         <div className="flex items-start justify-between gap-3">
           <h3
             style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-            className="font-serif text-[19px] font-normal leading-snug tracking-[-0.01em] text-tinta"
+            className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-tinta"
           >
             {e.titulo}
           </h3>
@@ -192,7 +192,7 @@ function TarjetaBloqueada({ ejercicio: e, indice }: { ejercicio: EjercicioDispon
       className="flex min-h-[156px] flex-col rounded-lg border border-dashed border-linea-2 bg-superficie/60 p-5"
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-serif text-[19px] font-normal leading-snug tracking-[-0.01em] text-tinta-3">{e.titulo}</h3>
+        <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] text-tinta-3">{e.titulo}</h3>
         {e.estado === "terminado" ? (
           <Etiqueta tono="ok">{ETIQUETA_RESOLUCION.terminado}</Etiqueta>
         ) : (

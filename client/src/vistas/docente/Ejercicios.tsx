@@ -152,7 +152,7 @@ export function EjerciciosDocente() {
                       onMouseEnter={() => precargar("/docente/ejercicios/1")}
                       onFocus={() => precargar("/docente/ejercicios/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-                      className="hover:text-acento hover:underline"
+                      className="hover:text-tinta hover:underline"
                     >
                       {e.titulo}
                     </Link>

@@ -139,7 +139,7 @@ export function GrupoDetalle() {
       }
     >
       <nav aria-label="Migas" className="-mt-3 mb-5 text-[12.5px] text-tinta-3">
-        <Link to="/docente/grupos" className="hover:text-acento hover:underline">
+        <Link to="/docente/grupos" className="hover:text-tinta hover:underline">
           Grupos
         </Link>
         <span className="mx-1.5">/</span>

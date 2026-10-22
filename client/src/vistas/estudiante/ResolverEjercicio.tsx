@@ -281,7 +281,7 @@ function VentanaEjercicio({
       volver={{ a: volver.a, texto: volver.texto }}
       migas={
         <>
-          <Link to={volver.a} className="hover:text-acento hover:underline">
+          <Link to={volver.a} className="hover:text-tinta hover:underline">
             {volver.miga}
           </Link>
           <span className="mx-1.5">/</span>

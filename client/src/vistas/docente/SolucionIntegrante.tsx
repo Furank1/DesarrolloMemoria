@@ -51,11 +51,11 @@ export function SolucionIntegrante() {
         volver={volver}
         migas={
           <>
-            <Link to="/docente/grupos" className="hover:text-acento hover:underline">
+            <Link to="/docente/grupos" className="hover:text-tinta hover:underline">
               Grupos
             </Link>
             <span className="mx-1.5">/</span>
-            <Link to={volver.a} className="hover:text-acento hover:underline">
+            <Link to={volver.a} className="hover:text-tinta hover:underline">
               {grupo.nombre}
             </Link>
             <span className="mx-1.5">/</span>

@@ -234,7 +234,7 @@ export function Asistente({
 
 function TituloPaso({ children }: { children: string }) {
   return (
-    <h3 data-titulo-paso tabIndex={-1} className="mb-2 font-serif text-[19px] font-normal tracking-[-0.01em] text-tinta outline-none">
+    <h3 data-titulo-paso tabIndex={-1} className="mb-2 text-[19px] font-semibold tracking-[-0.01em] text-tinta outline-none">
       {children}
     </h3>
   );

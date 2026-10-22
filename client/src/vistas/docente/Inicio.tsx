@@ -83,7 +83,7 @@ function Contenido({ panel }: { panel: PanelDocente }) {
         ) : (
           <Vacio>
             Todavía no hay grupos.{" "}
-            <Link to="/docente/grupos" state={{ crear: true }} className="text-acento hover:underline">
+            <Link to="/docente/grupos" state={{ crear: true }} className="enlace">
               Crea el primero
             </Link>{" "}
             para armarle una ruta de ejercicios.
@@ -96,7 +96,7 @@ function Contenido({ panel }: { panel: PanelDocente }) {
             {panel.trabados.map((e, i) => (
               <m.li key={e.id} {...filaAnimada(i)} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-linea px-5 py-3.5 first:border-t-0">
                 <div className="min-w-0 flex-1">
-                  <Link to={`/docente/ejercicios/${e.id}`} className="font-medium text-tinta hover:text-acento hover:underline">
+                  <Link to={`/docente/ejercicios/${e.id}`} className="font-medium text-tinta hover:text-tinta hover:underline">
                     {e.titulo}
                   </Link>
                   <span className="ml-2 text-[12.5px] text-tinta-3">{ETIQUETA_DIFICULTAD[e.dificultad]}</span>
@@ -131,7 +131,7 @@ function Seccion({ titulo, id, bajada, children }: { titulo: string; id: string;
   return (
     <section aria-labelledby={id}>
       <div className="mb-4">
-        <h2 id={id} className="font-serif text-[22px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+        <h2 id={id} className="text-[22px] font-semibold leading-tight tracking-[-0.01em] text-tinta">
           {titulo}
         </h2>
         {bajada ? <p className="mt-1 text-[13.5px] text-tinta-2">{bajada}</p> : null}
@@ -199,7 +199,7 @@ function Atencion({ panel }: { panel: PanelDocente }) {
                 <p className="mt-0.5 text-[13.5px] leading-relaxed text-tinta-2">{p.detalle}</p>
               </div>
             </div>
-            <Link to={p.a} className="group ml-6 inline-flex items-center gap-1 self-center text-[13.5px] font-medium text-acento hover:underline">
+            <Link to={p.a} className="group ml-6 inline-flex items-center gap-1 self-center text-[13.5px] font-medium enlace">
               {p.accion}
               <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
@@ -228,7 +228,7 @@ function TarjetaGrupo({ grupo: g, indice }: { grupo: ResumenGrupoPanel; indice: 
         className="group flex w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
       >
         <div className="flex items-baseline justify-between gap-4">
-          <h3 className="font-serif text-[19px] font-normal leading-snug text-tinta group-hover:text-acento">{g.nombre}</h3>
+          <h3 className="text-[19px] font-semibold leading-snug text-tinta group-hover:text-acento">{g.nombre}</h3>
           {conDatos ? <span className="shrink-0 text-[19px] font-semibold text-tinta">{porcentaje(g.avance!)}</span> : null}
         </div>
         <p className="mt-0.5 text-[13px] text-tinta-3">

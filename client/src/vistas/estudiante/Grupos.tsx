@@ -51,7 +51,7 @@ export function GruposEstudiante() {
                   to={`/estudiante/grupos/${ruta.grupo.id}`}
                   className="group flex min-h-[168px] w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
                 >
-                  <h2 className="font-serif text-[20px] font-normal leading-snug tracking-[-0.01em] text-tinta">{ruta.grupo.nombre}</h2>
+                  <h2 className="text-[20px] font-semibold leading-snug tracking-[-0.01em] text-tinta">{ruta.grupo.nombre}</h2>
                   {ruta.grupo.descripcion ? <p className="mt-1 line-clamp-2 text-[13.5px] text-tinta-2">{ruta.grupo.descripcion}</p> : null}
                   <span className="flex-1" />
                   {ruta.total ? <BarraAvance completados={ruta.completados} total={ruta.total} className="mt-5" /> : null}

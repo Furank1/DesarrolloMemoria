@@ -171,7 +171,7 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
   if (!e) {
     return (
       <Tarjeta className="flex h-full flex-col justify-center gap-3 p-7">
-        <h2 className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">No tienes ejercicios pendientes</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">No tienes ejercicios pendientes</h2>
         <p className="max-w-[460px] text-[14px] leading-relaxed text-tinta-2">
           Cuando el docente asigne nuevos ejercicios a tus grupos, aparecerán aquí. Mientras tanto, puedes practicar con tus propios diagramas.
         </p>
@@ -203,7 +203,7 @@ function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
             {ETIQUETA_DIFICULTAD[e.dificultad]}
           </span>
         </div>
-        <h2 id="titulo-continuar" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="font-serif text-[24px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+        <h2 id="titulo-continuar" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="text-[24px] font-semibold leading-tight tracking-[-0.01em] text-tinta">
           {e.titulo}
         </h2>
         <dl className="grid grid-cols-2 gap-3 border-y border-linea py-3.5">
@@ -268,7 +268,7 @@ function EstadoIA() {
               <dd className="font-mono text-[12.5px] text-tinta">•••• {acceso.sufijo}</dd>
             </div>
           </dl>
-          <Link to="/acceso-ia" className="text-[13.5px] font-medium text-acento hover:underline">
+          <Link to="/acceso-ia" className="text-[13.5px] font-medium enlace">
             Cambiar proveedor o modelo
           </Link>
         </>
@@ -336,7 +336,7 @@ function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
     <section aria-labelledby="titulo-niveles" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="titulo-niveles" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+          <h2 id="titulo-niveles" className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">
             Tus ejercicios por nivel
           </h2>
         </div>
@@ -418,12 +418,12 @@ function Practicas({ practicas }: { practicas: DiagramaResumen[] | null }) {
     <section aria-labelledby="titulo-practica" className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <h2 id="titulo-practica" className="font-serif text-[22px] font-normal tracking-[-0.01em] text-tinta">
+          <h2 id="titulo-practica" className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">
             Práctica libre
           </h2>
         </div>
         {practicas && practicas.length > PRACTICAS_RECIENTES ? (
-          <Link to="/estudiante/practica" className="text-[13.5px] font-medium text-acento hover:underline">
+          <Link to="/estudiante/practica" className="text-[13.5px] font-medium enlace">
             Ver todos
           </Link>
         ) : null}

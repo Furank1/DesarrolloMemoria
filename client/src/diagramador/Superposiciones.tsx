@@ -42,7 +42,7 @@ export function EstadoVacio({ onAgregarEntidad }: { onAgregarEntidad: () => void
           <path d="M75 6l22 16-22 16-22-16z" fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" strokeWidth="1.5" strokeLinejoin="round" />
           <rect x="106" y="10" width="42" height="24" rx="1.5" fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth="1.5" />
         </svg>
-        <h2 className="font-serif text-[21px] font-normal tracking-[-0.01em] text-tinta">Tu diagrama está vacío</h2>
+        <h2 className="text-[21px] font-semibold tracking-[-0.01em] text-tinta">Tu diagrama está vacío</h2>
         <p className="mt-1 text-[13px] leading-snug text-tinta-2">
           Agrega una entidad desde la barra inferior, arrástrala al lienzo o presiona <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[11px]">E</kbd>.
         </p>

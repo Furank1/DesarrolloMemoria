@@ -142,7 +142,7 @@ export function Recorrido({ pasos, onCerrar }: { pasos: PasoRecorrido[]; onCerra
         <p className="text-[12px] font-medium text-acento">
           Paso {indice + 1} de {pasos.length}
         </p>
-        <h2 id={idTitulo} className="mt-1 font-serif text-[20px] font-normal leading-tight tracking-[-0.01em] text-tinta">
+        <h2 id={idTitulo} className="mt-1 text-[20px] font-semibold leading-tight tracking-[-0.01em] text-tinta">
           {paso.titulo}
         </h2>
         <div className="mt-2 text-[13.5px] leading-relaxed text-tinta-2">{paso.texto}</div>

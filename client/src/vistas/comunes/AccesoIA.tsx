@@ -74,7 +74,7 @@ export function AccesoIA() {
         </div>
 
         <aside aria-label="Cómo se usa tu clave" className="rounded-lg border border-linea bg-superficie-2/50 p-5">
-          <h2 className="mb-4 font-serif text-[17px] font-normal tracking-[-0.01em] text-tinta">{configurado ? "Cómo se usa tu clave" : "Antes de conectar"}</h2>
+          <h2 className="mb-4 text-[17px] font-semibold tracking-[-0.01em] text-tinta">{configurado ? "Cómo se usa tu clave" : "Antes de conectar"}</h2>
           <ul className="space-y-4">
             <Nota icono={<Lock className="h-4 w-4" strokeWidth={1.75} />} titulo="Tu clave queda cifrada">
               No se vuelve a mostrar completa y es de uso exclusivo de tu cuenta: nadie más en la plataforma puede verla ni usarla.

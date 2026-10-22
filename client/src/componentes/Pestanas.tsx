@@ -15,6 +15,11 @@ export interface Pestana<T extends string> {
  * teclado (flechas, Inicio y Fin) y de los roles de accesibilidad; la marca
  * bajo la pestaña activa se desliza al cambiar, como la del menú. Solo se
  * monta el panel activo, así cada parte carga sus datos al mostrarse.
+ *
+ * La línea inferior es una sombra interior y no un borde: la lista desplaza en
+ * horizontal (pantallas angostas), y con overflow-x el navegador también
+ * recorta en vertical, así que una marca que bajara un píxel bajo el borde
+ * hacía aparecer una barra de desplazamiento vertical junto a las pestañas.
  */
 export function Pestanas<T extends string>({
   etiqueta,
@@ -31,7 +36,7 @@ export function Pestanas<T extends string>({
 }) {
   return (
     <Tabs.Root value={valor} onValueChange={(v) => onCambio(v as T)}>
-      <Tabs.List aria-label={etiqueta} className="mb-6 flex gap-1 overflow-x-auto border-b border-linea">
+      <Tabs.List aria-label={etiqueta} className="mb-6 flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-linea)]">
         {pestanas.map((p) => (
           <Tabs.Trigger
             key={p.valor}
@@ -40,7 +45,7 @@ export function Pestanas<T extends string>({
           >
             {p.texto}
             {p.cuenta !== undefined ? <span className="font-normal tabular-nums text-tinta-3">{p.cuenta}</span> : null}
-            {p.valor === valor ? <m.span layoutId="pestana-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-acento" /> : null}
+            {p.valor === valor ? <m.span layoutId="pestana-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-acento" /> : null}
           </Tabs.Trigger>
         ))}
       </Tabs.List>

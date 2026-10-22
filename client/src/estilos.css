@@ -2,75 +2,82 @@
 @import "@xyflow/react/dist/style.css";
 
 /*
- * Sistema visual de la plataforma: neutros cálidos (marfil y pizarra), un
- * solo acento arcilla, semánticos aparte y tres tonos apagados para la
- * notación de Chen. Tailwind los expone como utilidades (bg-superficie,
- * text-tinta-2, border-linea, etc.) que leen la variable en tiempo de
- * ejecución, así que el modo oscuro solo redefine los valores (más abajo,
- * bajo [data-tema="oscuro"]).
+ * Sistema visual de la plataforma: tinta sobre papel. La interfaz es neutra
+ * (el "acento" es la misma tinta, y los enlaces se distinguen por el
+ * subrayado), y el color queda para lo que significa algo: los tres tonos de
+ * la notación de Chen y los estados correcto, aviso y error. Así la interfaz
+ * no compite con el diagrama. Tailwind los expone como utilidades
+ * (bg-superficie, text-tinta-2, border-linea, etc.) que leen la variable en
+ * tiempo de ejecución, así que el modo oscuro solo redefine los valores (más
+ * abajo, bajo [data-tema="oscuro"]).
  */
 @theme {
-  /* Toda la aplicación va en la serif; solo las pantallas de acceso conservan su sans original. */
-  --font-sans: "Source Serif 4", Georgia, serif;
-  --font-acceso: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /*
+   * Cada familia tiene un papel: la sans para la interfaz, la serif solo para
+   * el texto que se lee como problema (el minimundo) y la mono para cifras,
+   * fechas, cardinalidades y metadatos.
+   */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 
-  --color-fondo: #f5f4ee;
-  --color-superficie: #fffefb;
-  --color-superficie-2: #f0eee6;
-  --color-superficie-3: #e8e6dc;
-  --color-linea: #e6e1d6;
-  --color-linea-2: #d3cec2;
-  --color-tinta: #1f1e1d;
-  --color-tinta-2: #5e5d59;
-  --color-tinta-3: #6b6a64;
+  --color-fondo: #f5f5f2;
+  --color-superficie: #fdfdfb;
+  --color-superficie-2: #efeeea;
+  --color-superficie-3: #e5e4df;
+  --color-linea: #dedcd6;
+  --color-linea-2: #c9c8c2;
+  --color-tinta: #17181b;
+  --color-tinta-2: #4a4b50;
+  --color-tinta-3: #5d5e63;
 
-  /* Botón principal: pizarra con texto marfil (en modo oscuro se invierte). */
-  --color-pizarra: #1f1e1d;
-  --color-pizarra-hover: #3a3936;
-  --color-marfil: #faf9f5;
+  /* Botón principal: tinta con texto papel (en modo oscuro se invierte). */
+  --color-pizarra: #17181b;
+  --color-pizarra-hover: #303136;
+  --color-marfil: #f5f5f2;
   /* Texto sobre rellenos intensos (error, aviso, acento). */
-  --color-sobre-intenso: #fffefb;
+  --color-sobre-intenso: #fdfdfb;
 
   /* Panel oscuro de las vistas de acceso: oscuro en ambos temas. */
-  --color-panel: #1f1e1d;
-  --color-sobre-panel: #faf9f5;
-  --color-sobre-panel-2: #b7b3a8;
-  --color-sobre-panel-3: #8a867e;
-  --color-trazo-panel: #6e6a63;
+  --color-panel: #17181b;
+  --color-sobre-panel: #f5f5f2;
+  --color-sobre-panel-2: #b9bab5;
+  --color-sobre-panel-3: #8f9095;
+  --color-trazo-panel: #6c6d70;
 
   /* Fondo de los diálogos y del lienzo. */
-  --color-velo: rgb(31 30 29 / 0.35);
-  --color-lienzo: #fdfcf8;
+  --color-velo: rgb(23 24 27 / 0.35);
+  --color-lienzo: #fdfdfb;
 
-  --color-acento: #a4502c;
-  --color-acento-hover: #8e4526;
-  --color-acento-suave: #f6e9e1;
-  --color-acento-linea: #e7c3b1;
-  --color-arcilla: #d97757;
+  /* El acento es la tinta: marca lo activo y lo seleccionado sin agregar un color más. */
+  --color-acento: #17181b;
+  --color-acento-hover: #303136;
+  --color-acento-suave: #ebeae5;
+  --color-acento-linea: #c9c8c2;
+  /* Trazo de la entidad sobre el panel oscuro de acceso. */
+  --color-arcilla: #e3906f;
 
-  --color-ok: #45703f;
-  --color-ok-suave: #ebf1e4;
-  --color-aviso: #8a5a0f;
-  --color-aviso-suave: #f8eed8;
-  --color-error: #b0413e;
-  --color-error-suave: #f8e5e1;
+  --color-ok: #2c6636;
+  --color-ok-suave: #e8f0e6;
+  --color-aviso: #875607;
+  --color-aviso-suave: #f6eedb;
+  --color-error: #a8332c;
+  --color-error-suave: #f7e4e1;
 
-  --color-entidad: #b8593a;
-  --color-relacion: #5b7b61;
-  --color-atributo: #4d6886;
+  --color-entidad: #a3412a;
+  --color-relacion: #3b6647;
+  --color-atributo: #3a5b82;
   /* Rellenos opacos de las formas: tapan el tramo de línea que queda dentro de ellas. */
-  --color-entidad-fondo: #fbf1eb;
-  --color-relacion-fondo: #eef3ee;
-  --color-atributo-fondo: #edf1f5;
-  --color-cuadricula: #dcd7cb;
+  --color-entidad-fondo: #fbefea;
+  --color-relacion-fondo: #edf3ee;
+  --color-atributo-fondo: #ecf1f7;
+  --color-cuadricula: #d6d5cf;
 
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-xl: 18px;
-  --shadow-suave: 0 1px 2px rgba(31, 30, 29, 0.05), 0 12px 32px -16px rgba(31, 30, 29, 0.22);
-  --shadow-hoja: 0 1px 2px rgba(31, 30, 29, 0.07);
+  --shadow-suave: 0 1px 2px rgba(23, 24, 27, 0.05), 0 12px 32px -16px rgba(23, 24, 27, 0.22);
+  --shadow-hoja: 0 1px 2px rgba(23, 24, 27, 0.07);
 }
 
 /* Sistema de movimiento: los mismos valores de src/movimiento.ts, para las animaciones solo con CSS. */
@@ -79,43 +86,43 @@
   --dur-normal: 240ms;
   --dur-lenta: 400ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sombra-dialogo: 0 24px 64px -24px rgb(31 30 29 / 0.45);
+  --sombra-dialogo: 0 24px 64px -24px rgb(23 24 27 / 0.45);
   color-scheme: light;
 }
 
 /*
- * Modo oscuro: pizarra cálida, no negro puro. El acento arcilla se aclara para
- * mantener el contraste, el botón principal se invierte (marfil sobre oscuro) y
- * los tonos de Chen se iluminan sobre rellenos oscuros teñidos. El atributo
- * data-tema lo fija index.html antes de pintar y luego estado/tema.ts.
+ * Modo oscuro: papel y tinta se invierten, sobre un gris carbón neutro y no
+ * negro puro. El botón principal y el acento pasan a tinta clara, y los tonos
+ * de Chen se iluminan sobre rellenos oscuros teñidos. El atributo data-tema lo
+ * fija index.html antes de pintar y luego estado/tema.ts.
  */
 [data-tema="oscuro"] {
   color-scheme: dark;
-  --color-fondo: #1a1918;
-  --color-superficie: #232220;
-  --color-superficie-2: #2c2b28;
-  --color-superficie-3: #35332f;
-  --color-linea: #3a3835;
-  --color-linea-2: #4a4843;
-  --color-tinta: #f0eee6;
-  --color-tinta-2: #bdb9ae;
-  --color-tinta-3: #9a968d;
+  --color-fondo: #141517;
+  --color-superficie: #1c1d20;
+  --color-superficie-2: #25262a;
+  --color-superficie-3: #2e2f34;
+  --color-linea: #34353a;
+  --color-linea-2: #46474d;
+  --color-tinta: #ededea;
+  --color-tinta-2: #b8b9b4;
+  --color-tinta-3: #9a9b97;
 
-  --color-pizarra: #f0eee6;
+  --color-pizarra: #ededea;
   --color-pizarra-hover: #ffffff;
-  --color-marfil: #1f1e1d;
-  --color-sobre-intenso: #1a1918;
+  --color-marfil: #17181b;
+  --color-sobre-intenso: #141517;
 
-  --color-panel: #121110;
+  --color-panel: #0f1012;
 
   --color-velo: rgb(0 0 0 / 0.55);
-  --color-lienzo: #1e1d1b;
+  --color-lienzo: #18191c;
 
-  --color-acento: #e08a68;
-  --color-acento-hover: #eaa084;
-  --color-acento-suave: #3a2821;
-  --color-acento-linea: #6b4232;
-  --color-arcilla: #e08a68;
+  --color-acento: #ededea;
+  --color-acento-hover: #ffffff;
+  --color-acento-suave: #2c2d32;
+  --color-acento-linea: #4a4b51;
+  --color-arcilla: #e3906f;
 
   --color-ok: #93c08b;
   --color-ok-suave: #223020;
@@ -130,7 +137,7 @@
   --color-entidad-fondo: #33241e;
   --color-relacion-fondo: #222b24;
   --color-atributo-fondo: #212833;
-  --color-cuadricula: #3a3833;
+  --color-cuadricula: #34353a;
 
   --shadow-suave: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
   --shadow-hoja: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
@@ -192,6 +199,17 @@ button:not(:disabled):active {
 .panel-acceso {
   background: var(--color-panel);
   color: var(--color-sobre-panel);
+}
+
+/* Enlace dentro de un texto: como el acento es la tinta, lo distingue el subrayado. */
+.enlace {
+  color: var(--color-acento);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.enlace:hover {
+  text-decoration-thickness: 2px;
 }
 
 /* Trozo de lienzo punteado, como el del diagramador: fondo de las miniaturas. */

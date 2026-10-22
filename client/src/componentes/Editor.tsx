@@ -86,7 +86,7 @@ export function SeparadorEstado() {
 }
 
 /** Clases del título de la ventana fija; el campo editable las comparte para verse igual. */
-export const CLASES_TITULO_VENTANA = "font-serif text-[21px] font-normal leading-tight tracking-[-0.01em] text-tinta";
+export const CLASES_TITULO_VENTANA = "text-[21px] font-semibold leading-tight tracking-[-0.01em] text-tinta";
 
 /** Título editable de la ventana fija (práctica libre y editor del docente). */
 export function TituloEditable({

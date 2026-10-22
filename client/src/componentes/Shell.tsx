@@ -72,7 +72,7 @@ function Iniciales({ nombre, className = "" }: { nombre: string; className?: str
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-pizarra font-serif text-sobre-intenso ${className}`}>
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-pizarra font-mono text-sobre-intenso ${className}`}>
       {letras}
     </span>
   );
@@ -199,7 +199,7 @@ export function Pagina({ titulo, bajada, acciones, children, ancho = "normal" }:
     <div className={`px-8 pb-16 pt-10 ${ancho === "normal" ? "mx-auto max-w-[1240px]" : ""}`}>
       <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
-          <h1 className="font-serif text-[34px] font-normal leading-[1.1] tracking-[-0.02em] text-tinta">{titulo}</h1>
+          <h1 className="text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-tinta">{titulo}</h1>
           {bajada ? <p className="mt-2 max-w-[640px] text-[15px] leading-relaxed text-tinta-2">{bajada}</p> : null}
         </div>
         {acciones ? <div className="flex shrink-0 items-center gap-2.5">{acciones}</div> : null}
