@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -131,10 +131,13 @@ describe("HU-16 mis grupos (cliente)", () => {
 });
 
 describe("HU-09, HU-16 y HU-21 inicio del estudiante", () => {
-  it("propone retomar el último diagrama de un ejercicio, con su grupo, su nivel y su última retroalimentación", async () => {
+  /** La tarjeta del último diagrama: la sección cuyo título es el del diagrama. */
+  const tarjetaDe = async (titulo: string) => (await screen.findByRole("heading", { name: titulo, level: 2 })).closest("section")!;
+
+  it("toda la tarjeta retoma el último diagrama de un ejercicio, con su grupo, su nivel y su última retroalimentación", async () => {
     ultimas = [ultimaDeHotel(["falta", "revisar", "acierto"])];
     montar("/estudiante");
-    const tarjeta = (await screen.findByRole("heading", { name: "Hotel", level: 2 })).closest("section")!;
+    const tarjeta = await tarjetaDe("Hotel");
     expect(within(tarjeta).getByText("Lo último que editaste")).toBeInTheDocument();
     expect(within(tarjeta).getByRole("img", { name: "Diagrama con 1 elemento" })).toBeInTheDocument();
     expect(within(tarjeta).getByText("Sección 1")).toBeInTheDocument();
@@ -146,20 +149,22 @@ describe("HU-09, HU-16 y HU-21 inicio del estudiante", () => {
     const observaciones = within(tarjeta).getByRole("list", { name: "Observaciones" });
     expect(observaciones).toHaveTextContent("1 algo que falta");
     expect(observaciones).toHaveTextContent("1 para revisar");
-    expect(within(tarjeta).getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/ejercicios/2");
-    expect(within(tarjeta).queryByRole("link", { name: /Ver la ruta/ })).toBeNull();
+    // Un solo enlace, el título, cuya área cubre la tarjeta: sin botón aparte.
+    const enlaces = within(tarjeta).getAllByRole("link");
+    expect(enlaces).toHaveLength(1);
+    expect(enlaces[0]).toHaveAccessibleName("Hotel");
+    expect(enlaces[0]).toHaveAttribute("href", "/estudiante/ejercicios/2");
+    expect(within(tarjeta).queryByRole("link", { name: "Continuar" })).toBeNull();
   });
 
   it("si lo último fue una práctica libre, la retoma sin nivel ni revisión", async () => {
     ultimoDiagrama = guardado(31, "Ensayo de clínica", null);
     montar("/estudiante");
-    const tarjeta = (await screen.findByRole("heading", { name: "Ensayo de clínica", level: 2 })).closest("section")!;
+    const tarjeta = await tarjetaDe("Ensayo de clínica");
     expect(within(tarjeta).getByText("Práctica libre")).toBeInTheDocument();
     expect(within(tarjeta).queryByText("Básico")).toBeNull();
     expect(within(tarjeta).queryByRole("list", { name: "Observaciones" })).toBeNull();
-    expect(within(tarjeta).getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/practica/31");
-    // Hotel sigue en curso, así que pasa a los pendientes.
-    expect(within(screen.getByRole("region", { name: /Pendientes/ })).getByText("Hotel")).toBeInTheDocument();
+    expect(within(tarjeta).getByRole("link", { name: "Ensayo de clínica" })).toHaveAttribute("href", "/estudiante/practica/31");
   });
 
   it("sin diagramas trabajados, dice que el último aparecerá ahí", async () => {
@@ -169,17 +174,52 @@ describe("HU-09, HU-16 y HU-21 inicio del estudiante", () => {
     expect(screen.getByText(/aparecerá aquí para que lo retomes/)).toBeInTheDocument();
   });
 
-  it("sin grupos lo dice en los pendientes", async () => {
+  it("muestra la ruta del grupo por nivel: lo disponible se abre y lo bloqueado no", async () => {
+    montar("/estudiante");
+    const ruta = (await screen.findByRole("heading", { name: "Sección 1", level: 2 })).closest("section")!;
+    expect(within(ruta).getByText("Te falta 1 ejercicio para desbloquear Intermedio.")).toBeInTheDocument();
+    expect(within(ruta).getByRole("link", { name: "Hotel" })).toHaveAttribute("href", "/estudiante/ejercicios/2");
+    const intermedio = within(ruta).getByRole("region", { name: "Intermedio" });
+    expect(within(intermedio).getByText("Clínica")).toBeInTheDocument();
+    expect(within(intermedio).queryByRole("link")).toBeNull();
+    // Una sola ruta: no hay flechas.
+    expect(within(ruta).queryByRole("button", { name: "Grupo siguiente" })).toBeNull();
+  });
+
+  it("con varios grupos, las flechas pasan de una ruta a otra y parte en la del diagrama que se retoma", async () => {
+    const taller = {
+      grupo: { id: 5, nombre: "Taller", descripcion: "" },
+      niveles: [{ nivel: "basico", desbloqueado: true, faltan: 1, ejercicios: [ejercicio(8, "Aerolínea", "basico", "sin-empezar")] }],
+      completados: 0,
+      total: 1,
+    };
+    grupos = [taller, RUTA];
+    montar("/estudiante");
+    expect(await screen.findByRole("heading", { name: "Sección 1", level: 2 })).toBeInTheDocument();
+    expect(screen.getByText("Grupo 2 de 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Grupo siguiente" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Grupo anterior" }));
+    expect(await screen.findByRole("heading", { name: "Taller", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Aerolínea" })).toHaveAttribute("href", "/estudiante/ejercicios/8");
+    expect(screen.getByRole("button", { name: "Grupo anterior" })).toBeDisabled();
+  });
+
+  it("sin grupos lo dice donde iría la ruta", async () => {
     grupos = [];
     ultimoDiagrama = guardado(31, "Ensayo de clínica", null);
     montar("/estudiante");
     expect(await screen.findByText(/Aún no integras ningún grupo/)).toBeInTheDocument();
   });
 
-  it("no lista lo bloqueado: dice qué falta para desbloquearlo", async () => {
+  it("resume los ejercicios terminados, los diagramas de práctica y el estado del acceso a IA", async () => {
     montar("/estudiante");
-    expect(await screen.findByText("Te falta 1 ejercicio para desbloquear Intermedio.")).toBeInTheDocument();
-    expect(screen.queryByText(/Clínica/)).toBeNull();
+    const resumen = await screen.findByRole("complementary", { name: "Resumen" });
+    expect(await within(resumen).findByText("de 3")).toBeInTheDocument();
+    expect(within(resumen).getByText("Ejercicios terminados").nextElementSibling).toHaveTextContent("1de 3");
+    expect(within(resumen).getByText("Práctica libre").nextElementSibling).toHaveTextContent("0diagramas");
+    const ia = await within(resumen).findByRole("link", { name: /Acceso a IA/ });
+    expect(ia).toHaveAttribute("href", "/acceso-ia");
+    expect(ia).toHaveTextContent("Sin configurar");
   });
 
   it("si la última revisión no dejó nada por atender, sugiere marcarlo como terminado", async () => {

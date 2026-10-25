@@ -3,30 +3,30 @@ import {
   ETIQUETA_TIPO_OBSERVACION,
   type DiagramaGuardado,
   type DiagramaResumen,
+  type EstadoAccesoIA,
   type RutaEstudiante,
   type UltimaRetroalimentacion,
 } from "@der/shared";
+import { AnimatePresence, m } from "motion/react";
+import { ArrowRight, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { GlifoChen } from "../../componentes/Accesos";
-import { MiniaturaDiagrama } from "../../diagramador/Miniatura";
 import { Hueso } from "../../componentes/Esqueletos";
-import { clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
-import { useAccesoIA } from "../../ia/estado";
+import { MiniaturaDiagrama } from "../../diagramador/Miniatura";
 import { useSesion } from "../../estado/sesion";
+import { useAccesoIA } from "../../ia/estado";
+import { transicion } from "../../movimiento";
 import { fechaRelativa } from "../../utilidades/fechas";
-import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 import {
   AvisoIA,
   BarraAvance,
   claseMarca,
-  detalleDe,
   ejerciciosDeRutas,
   FIGURA_NIVEL,
-  pendientesDe,
   pendientesDeLaRevision,
   textoSiguiente,
   useUltimasRetroalimentaciones,
@@ -37,14 +37,10 @@ import {
  * Inicio del estudiante. Responde, en este orden, lo que un estudiante del
  * ramo busca al entrar: dónde lo dejé (el último diagrama en que trabajó, de
  * un ejercicio o de práctica libre, con lo que dijo su última
- * retroalimentación), qué más tengo pendiente, cuánto me falta para el nivel
- * siguiente y mis diagramas de práctica. Lo que no ayuda a decidir (atajos del diagramador, el detalle del
- * acceso a IA cuando funciona) vive en su propia vista.
+ * retroalimentación), cómo va su ruta y, al costado, cuánto lleva hecho y si
+ * puede recibir retroalimentación. Lo que no ayuda a decidir (atajos del
+ * diagramador, el detalle del acceso a IA) vive en su propia vista.
  */
-
-/** Cuántos pendientes y diagramas de práctica se listan; el resto, en sus vistas. */
-const PENDIENTES_VISIBLES = 5;
-const PRACTICAS_RECIENTES = 3;
 
 /** Inicio del estudiante (HU-09, HU-13, HU-16 y HU-21). */
 export function InicioEstudiante() {
@@ -67,27 +63,21 @@ export function InicioEstudiante() {
     api<{ diagramas: DiagramaResumen[] }>("/diagramas")
       .then((r) => setPracticas(r.diagramas))
       .catch(() => setPracticas([]));
-    void cargarAcceso();
-  }, [cargarAcceso]);
-
-  useEffect(() => {
     api<{ diagrama: DiagramaGuardado | null }>("/diagramas/ultimo")
       .then((r) => setUltimo(r.diagrama))
       .catch((err: unknown) => setErrorUltimo(mensajeDe(err, "No se pudo cargar tu último diagrama.")));
-  }, []);
+    void cargarAcceso();
+  }, [cargarAcceso]);
 
   const ejercicios = grupos ? ejerciciosDeRutas(grupos) : null;
-  const todosPendientes = ejercicios ? pendientesDe(ejercicios) : [];
-  // La solución que ya se muestra para retomar no se repite en los pendientes.
-  const pendientes = todosPendientes.filter((e) => e.id !== ultimo?.ejercicioId);
-  const conEjercicios = !!ejercicios?.length;
+  const ejercicioUltimo = ejercicios?.find((e) => e.id === ultimo?.ejercicioId) ?? null;
 
   return (
     <Pagina titulo={`Hola, ${nombre}`}>
       {/* El acceso a IA aparece solo cuando impide recibir retroalimentación. */}
-      {conEjercicios && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-10" /> : null}
+      {ejercicios?.length && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-10" /> : null}
 
-      <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+      <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(240px,300px)]">
         <div className="flex min-w-0 flex-col gap-12">
           {error || errorUltimo ? (
             <p role="alert" className="border-[1.5px] border-tinta bg-superficie p-6 text-[14px] text-error">
@@ -102,20 +92,18 @@ export function InicioEstudiante() {
               </div>
             </section>
           ) : ultimo ? (
-            <Retomar diagrama={ultimo} ejercicio={ejercicios?.find((e) => e.id === ultimo.ejercicioId) ?? null} ultimas={ultimas} puedePedir={acceso?.estado === "listo"} />
+            <Retomar diagrama={ultimo} ejercicio={ejercicioUltimo} ultimas={ultimas} puedePedir={acceso?.estado === "listo"} />
           ) : (
             <SinDiagramas />
           )}
 
-          {/* Si lo único pendiente es lo que se retoma arriba, no hay nada más que listar. */}
-          {grupos && (pendientes.length || !todosPendientes.length) ? (
-            <Pendientes ejercicios={pendientes} sinGrupos={!grupos.length} completoTodo={conEjercicios && !!ejercicios?.every((e) => e.estado === "terminado")} ultimas={ultimas} />
-          ) : null}
+          {/* Se abre en el grupo del diagrama que se retoma, si viene de uno. */}
+          {grupos ? <Rutas grupos={grupos} inicial={ejercicioUltimo?.grupo.id ?? null} /> : null}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-10">
-          {grupos?.map((ruta) => <Avance key={ruta.grupo.id} ruta={ruta} />)}
-          <Practica practicas={practicas} />
+        <aside aria-label="Resumen" className="flex min-w-0 flex-col gap-8">
+          <Cifras ejercicios={ejercicios} practicas={practicas} />
+          <EstadoIA estado={acceso?.estado ?? null} />
         </aside>
       </div>
     </Pagina>
@@ -129,6 +117,11 @@ export function InicioEstudiante() {
  * abajo de dónde viene, su título y, en un ejercicio en curso, lo que le
  * señaló la última retroalimentación, para saber por dónde seguir sin abrir
  * el panel. El nivel solo existe en los ejercicios de un grupo.
+ *
+ * Toda la lámina abre el diagrama: el enlace es el título y su área se estira
+ * sobre la tarjeta, así el lector de pantalla oye solo el título y el resto se
+ * sigue leyendo como texto. Al pasar el puntero la hoja se levanta sobre una
+ * sombra de tinta y la flecha avanza.
  */
 function Retomar({
   diagrama: d,
@@ -144,8 +137,12 @@ function Retomar({
   const abrirConTransicion = useNavegarConTransicion();
   const destino = d.ejercicioId !== null ? `/estudiante/ejercicios/${d.ejercicioId}` : `/estudiante/practica/${d.id}`;
   const estado = e ? { titulo: e.titulo, grupo: e.grupo } : { titulo: d.titulo };
+  const transicionTitulo = d.ejercicioId !== null ? nombreTransicionTitulo("ejercicio", d.ejercicioId) : nombreTransicionTitulo("diagrama", d.id);
   return (
-    <section aria-labelledby="titulo-retomar" className="border-[1.5px] border-tinta bg-superficie">
+    <section
+      aria-labelledby="titulo-retomar"
+      className="group relative border-[1.5px] border-tinta bg-superficie transition-[translate,box-shadow] duration-[var(--dur-normal)] ease-[var(--curva)] hover:-translate-x-[3px] hover:-translate-y-[3px] hover:shadow-[4px_4px_0_var(--color-tinta)] active:translate-x-0 active:translate-y-0 active:shadow-none has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-tinta motion-reduce:hover:translate-x-0 motion-reduce:hover:translate-y-0"
+    >
       <div className="cuadriculado relative h-[240px] border-b-[1.5px] border-tinta">
         <span className="rotulo absolute left-4 top-3 text-[10px] text-tinta-3">Lo último que editaste</span>
         {d.contenido.nodos.length ? (
@@ -165,17 +162,25 @@ function Retomar({
               </span>
             ) : null}
           </div>
-          {/* La práctica libre no lleva nombre de transición: el mismo diagrama ya lo usa en la lista de la derecha. */}
-          <h2 id="titulo-retomar" style={e ? { viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) } : undefined} className="titular max-w-[28ch] text-[32px] leading-[1.1] text-tinta">
-            {d.titulo}
-          </h2>
+          <div className="flex items-start justify-between gap-4">
+            <h2 id="titulo-retomar" style={{ viewTransitionName: transicionTitulo }} className="titular max-w-[28ch] text-[32px] leading-[1.1] text-tinta">
+              <Link
+                to={destino}
+                state={estado}
+                onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
+                className="decoration-[1.5px] underline-offset-[5px] outline-none after:absolute after:inset-0 group-hover:underline"
+              >
+                {d.titulo}
+              </Link>
+            </h2>
+            <ArrowRight
+              aria-hidden="true"
+              className="mt-2 h-6 w-6 shrink-0 text-tinta-3 transition-[translate,color] duration-[var(--dur-normal)] ease-[var(--curva)] group-hover:translate-x-1 group-hover:text-tinta"
+              strokeWidth={1.75}
+            />
+          </div>
         </div>
         {e?.estado === "en-curso" ? <UltimaRevision ultima={ultimas.get(e.id) ?? null} puedePedir={puedePedir} /> : null}
-        <div>
-          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} h-11 px-5`}>
-            Continuar
-          </Link>
-        </div>
       </div>
     </section>
   );
@@ -255,165 +260,194 @@ function UltimaRevision({ ultima, puedePedir }: { ultima: UltimaRetroalimentacio
   );
 }
 
-/** Encabezado de una sección de filas: el título sobre una regla de tinta y, a la derecha, su acción. */
-function Encabezado({ id, titulo, cuenta, children }: { id: string; titulo: string; cuenta?: number; children?: ReactNode }) {
+/**
+ * HU-16. La ruta de sus grupos, una a la vez: los niveles en columnas con sus
+ * ejercicios, como en la vista del grupo pero sin minimundos ni revisiones.
+ * Con varios grupos, unas flechas pasan de uno a otro; la ruta entra desde el
+ * lado hacia el que se avanzó.
+ */
+function Rutas({ grupos, inicial }: { grupos: RutaEstudiante[]; inicial: number | null }) {
+  const [elegido, setElegido] = useState<{ id: number; sentido: number } | null>(null);
+  if (!grupos.length) {
+    return (
+      <section aria-labelledby="titulo-ruta" className="flex flex-col">
+        <h2 id="titulo-ruta" className="border-b-[1.5px] border-tinta pb-2.5 text-[18px] font-semibold text-tinta">
+          Tu ruta
+        </h2>
+        <p className="max-w-[60ch] pt-3 text-[14px] leading-relaxed text-tinta-2">
+          Aún no integras ningún grupo. Tu docente te agrega al de tu sección; desde ahí tendrás la ruta de ejercicios.
+        </p>
+      </section>
+    );
+  }
+  const idActual = elegido?.id ?? inicial ?? grupos[0]!.grupo.id;
+  const indice = Math.max(0, grupos.findIndex((g) => g.grupo.id === idActual));
+  const ruta = grupos[indice]!;
+  const sentido = elegido?.sentido ?? 0;
+  const ir = (paso: number) => setElegido({ id: grupos[indice + paso]!.grupo.id, sentido: paso });
+
   return (
-    <div className="flex min-h-[46px] items-center justify-between gap-3 border-b-[1.5px] border-tinta pb-2.5">
-      <h2 id={id} className="text-[18px] font-semibold text-tinta">
-        {titulo} {cuenta !== undefined ? <span className="font-mono text-[14px] font-normal text-tinta-3">{cuenta}</span> : null}
-      </h2>
-      {children}
-    </div>
+    <section aria-labelledby="titulo-ruta" aria-roledescription={grupos.length > 1 ? "carrusel" : undefined} className="flex flex-col">
+      <div className="flex min-h-[46px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b-[1.5px] border-tinta pb-2.5">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="rotulo text-[10px]">Ruta</span>
+          <h2 id="titulo-ruta" className="truncate text-[18px] font-semibold text-tinta">
+            <Link to={`/estudiante/grupos/${ruta.grupo.id}`} className="hover:underline hover:underline-offset-[3px]">
+              {ruta.grupo.nombre}
+            </Link>
+          </h2>
+        </div>
+        {grupos.length > 1 ? (
+          <div className="flex items-center gap-1.5">
+            <span aria-live="polite" className="mr-1 font-mono text-[12px] tabular-nums text-tinta-3">
+              Grupo {indice + 1} de {grupos.length}
+            </span>
+            <BotonFlecha etiqueta="Grupo anterior" deshabilitado={indice === 0} onClick={() => ir(-1)}>
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+            </BotonFlecha>
+            <BotonFlecha etiqueta="Grupo siguiente" deshabilitado={indice === grupos.length - 1} onClick={() => ir(1)}>
+              <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+            </BotonFlecha>
+          </div>
+        ) : null}
+      </div>
+
+      {/* El sentido llega por `custom` para que la ruta que sale use el del último paso, no el de cuando entró. */}
+      <AnimatePresence mode="wait" initial={false} custom={sentido}>
+        <m.div key={ruta.grupo.id} custom={sentido} variants={DESLIZAR} initial="entra" animate="queda" exit="sale">
+          {ruta.total ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-3">
+                <p className="text-[13.5px] text-tinta-2">{textoSiguiente(ruta)}</p>
+                <BarraAvance ruta={ruta} />
+              </div>
+              <div className="mt-4 grid gap-x-8 gap-y-6 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+                {ruta.niveles.map((n) => (
+                  <NivelCompacto key={n.nivel} nivel={n} grupo={ruta.grupo} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="pt-3 text-[14px] text-tinta-2">{textoSiguiente(ruta)}</p>
+          )}
+        </m.div>
+      </AnimatePresence>
+    </section>
   );
 }
 
-/**
- * HU-16. Los ejercicios disponibles que no ha terminado, como filas con regla.
- * Sin pendientes, dice por qué: no integra ningún grupo, terminó la ruta o el
- * docente aún no publica más.
- */
-function Pendientes({
-  ejercicios,
-  sinGrupos,
-  completoTodo,
-  ultimas,
-}: {
-  ejercicios: EjercicioDeRuta[];
-  sinGrupos: boolean;
-  completoTodo: boolean;
-  ultimas: Map<number, UltimaRetroalimentacion>;
-}) {
-  const abrirConTransicion = useNavegarConTransicion();
-  const visibles = ejercicios.slice(0, PENDIENTES_VISIBLES);
+/** La ruta que cambia entra desde el lado hacia el que se avanzó y sale por el contrario. */
+const DESLIZAR = {
+  entra: (sentido: number) => ({ opacity: 0, x: sentido * 16 }),
+  queda: { opacity: 1, x: 0, transition: transicion("normal") },
+  sale: (sentido: number) => ({ opacity: 0, x: sentido * -16, transition: transicion("rapida") }),
+};
+
+function BotonFlecha({ etiqueta, deshabilitado, onClick, children }: { etiqueta: string; deshabilitado: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <section aria-labelledby="titulo-pendientes" className="flex flex-col">
-      <Encabezado id="titulo-pendientes" titulo="Pendientes" cuenta={ejercicios.length || undefined} />
-      {!ejercicios.length ? (
-        <p className="max-w-[60ch] pt-3 text-[14px] leading-relaxed text-tinta-2">
-          {sinGrupos
-            ? "Aún no integras ningún grupo. Tu docente te agrega al de tu sección; desde ahí tendrás la ruta de ejercicios."
-            : completoTodo
-              ? "Terminaste todos tus ejercicios. Si el docente agrega más a tu ruta, aparecerán aquí."
-              : "Estás al día: no tienes ejercicios disponibles por hacer. Cuando el docente publique más, aparecerán aquí."}
-        </p>
-      ) : null}
+    <button
+      type="button"
+      aria-label={etiqueta}
+      disabled={deshabilitado}
+      onClick={onClick}
+      className="grid h-8 w-8 place-items-center border-[1.5px] border-tinta text-tinta transition-colors duration-[var(--dur-rapida)] hover:bg-tinta hover:text-superficie disabled:cursor-default disabled:border-linea disabled:text-tinta-3 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Un nivel de la ruta en una columna: sus ejercicios con la marca de estado; los de un nivel bloqueado, sin enlace. */
+function NivelCompacto({ nivel: n, grupo }: { nivel: RutaEstudiante["niveles"][number]; grupo: RutaEstudiante["grupo"] }) {
+  const abrirConTransicion = useNavegarConTransicion();
+  const listos = n.ejercicios.filter((e) => e.estado === "terminado").length;
+  return (
+    <section aria-label={ETIQUETA_DIFICULTAD[n.nivel]} className="flex min-w-0 flex-col">
+      <h3 className={`flex items-center gap-2.5 border-b border-tinta py-2 text-[14px] font-semibold ${n.desbloqueado ? "text-tinta" : "text-tinta-3"}`}>
+        <GlifoChen figura={FIGURA_NIVEL[n.nivel]} className={`h-4 w-6 ${n.desbloqueado ? "" : "opacity-40 grayscale"}`} />
+        <span className="flex-1">{ETIQUETA_DIFICULTAD[n.nivel]}</span>
+        {n.desbloqueado ? (
+          <span className="font-mono text-[12px] font-normal tabular-nums text-tinta-3">
+            {listos}/{n.ejercicios.length}
+          </span>
+        ) : (
+          <Lock aria-label="Bloqueado" className="h-3.5 w-3.5 text-tinta-3" strokeWidth={1.75} />
+        )}
+      </h3>
       <ul>
-        {visibles.map((e) => {
+        {n.ejercicios.map((e) => {
+          if (!n.desbloqueado) {
+            return (
+              <li key={e.id} className="flex min-h-10 items-center gap-2.5 border-b border-linea text-[14px] text-tinta-3">
+                <span aria-hidden="true" className={claseMarca(e.estado, true)} />
+                <span className="truncate">{e.titulo}</span>
+              </li>
+            );
+          }
           const destino = `/estudiante/ejercicios/${e.id}`;
-          const estado = { titulo: e.titulo, grupo: e.grupo };
+          const estado = { titulo: e.titulo, grupo: { id: grupo.id, nombre: grupo.nombre } };
           return (
             <li key={e.id}>
               <Link
                 to={destino}
                 state={estado}
                 onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
-                className="group flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-linea py-2"
+                className="group flex min-h-10 items-center gap-2.5 border-b border-linea"
               >
                 <span aria-hidden="true" className={claseMarca(e.estado)} />
-                <span className={`min-w-0 flex-[1_1_200px] truncate text-[14.5px] text-tinta group-hover:underline group-hover:underline-offset-[3px] ${e.estado === "en-curso" ? "font-semibold" : ""}`}>{e.titulo}</span>
-                <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
-                  <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-3.5 w-5" />
-                  {ETIQUETA_DIFICULTAD[e.dificultad]}
-                </span>
-                <span className="w-full font-mono text-[12px] text-tinta-3 sm:w-auto sm:min-w-[200px] sm:text-right">{detalleDe(e, ultimas.get(e.id))}</span>
+                <span className={`truncate text-[14px] text-tinta group-hover:underline group-hover:underline-offset-[3px] ${e.estado === "en-curso" ? "font-semibold" : ""}`}>{e.titulo}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-      {ejercicios.length > visibles.length ? (
-        <Link to="/estudiante/grupos" className="enlace mt-3 self-start text-[13.5px]">
-          Ver los {ejercicios.length} pendientes en Mis grupos
-        </Link>
-      ) : null}
     </section>
   );
 }
 
-/** HU-16. Avance en la ruta de un grupo: una marca por ejercicio, cada nivel y qué falta para el siguiente. */
-function Avance({ ruta }: { ruta: RutaEstudiante }) {
+/** Cuánto lleva hecho, en dos cifras: los ejercicios terminados de sus rutas y sus diagramas de práctica libre. */
+function Cifras({ ejercicios, practicas }: { ejercicios: EjercicioDeRuta[] | null; practicas: DiagramaResumen[] | null }) {
+  const terminados = ejercicios?.filter((e) => e.estado === "terminado").length;
   return (
-    <section aria-labelledby={`avance-${ruta.grupo.id}`} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1 border-b-[1.5px] border-tinta pb-2.5">
-        <span className="rotulo">Ruta</span>
-        <h2 id={`avance-${ruta.grupo.id}`} className="text-[16px] font-semibold leading-snug text-tinta">
-          Tu avance en {ruta.grupo.nombre}
-        </h2>
-      </div>
-      {ruta.total ? (
-        <>
-          <BarraAvance ruta={ruta} />
-          <ol className="border-t border-linea">
-            {ruta.niveles.map((n) => {
-              const listos = n.ejercicios.filter((e) => e.estado === "terminado").length;
-              return (
-                <li key={n.nivel} className={`flex min-h-10 items-center gap-2.5 border-b border-linea text-[14px] ${n.desbloqueado ? "text-tinta" : "text-tinta-3"}`}>
-                  <GlifoChen figura={FIGURA_NIVEL[n.nivel]} className={`h-4 w-6 ${n.desbloqueado ? "" : "opacity-40 grayscale"}`} />
-                  <span className="flex-1">{ETIQUETA_DIFICULTAD[n.nivel]}</span>
-                  <span className="font-mono text-[12px] tabular-nums text-tinta-3">{n.desbloqueado ? `${listos}/${n.ejercicios.length}` : "bloqueado"}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </>
-      ) : null}
-      <p className="text-[13.5px] leading-snug text-tinta-2">{textoSiguiente(ruta)}</p>
-      <Link to={`/estudiante/grupos/${ruta.grupo.id}`} className="enlace self-start text-[13.5px]">
-        Ver la ruta completa
-      </Link>
-    </section>
+    <dl className="grid grid-cols-2 border-[1.5px] border-tinta bg-superficie">
+      <Cifra etiqueta="Ejercicios terminados" valor={terminados} total={ejercicios?.length} className="border-r border-tinta" />
+      <Cifra etiqueta="Práctica libre" valor={practicas?.length} unidad={practicas?.length === 1 ? "diagrama" : "diagramas"} />
+    </dl>
   );
 }
 
-/** HU-10. Práctica libre: crear un diagrama o retomar uno reciente. */
-function Practica({ practicas }: { practicas: DiagramaResumen[] | null }) {
-  const abrirConTransicion = useNavegarConTransicion();
-  // Lo editado más recientemente arriba; a igual fecha, el más nuevo, para que el orden no dependa de la respuesta.
-  const recientes = practicas ? [...practicas].sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn) || b.id - a.id).slice(0, PRACTICAS_RECIENTES) : [];
+function Cifra({ etiqueta, valor, total, unidad, className = "" }: { etiqueta: string; valor: number | undefined; total?: number; unidad?: string; className?: string }) {
   return (
-    <section aria-labelledby="titulo-practica" className="flex flex-col">
-      <Encabezado id="titulo-practica" titulo="Práctica libre">
-        <Link to="/estudiante/practica" state={{ crear: true }} className={`${clasesBoton("normal")} h-9 px-3.5 text-[13px]`}>
-          Nuevo diagrama
-        </Link>
-      </Encabezado>
-      {!practicas ? (
-        <div aria-label="Cargando" className="space-y-2 pt-3">
-          <Hueso className="h-3 w-full" />
-          <Hueso className="h-3 w-2/3" />
-        </div>
-      ) : !recientes.length ? (
-        <p className="pt-3 text-[13.5px] leading-relaxed text-tinta-2">Modela lo que quieras, sin ejercicio ni ruta: sirve para ensayar antes de resolver.</p>
+    <div className={`flex flex-col justify-between gap-2 px-4 py-3.5 ${className}`}>
+      <dt className="rotulo text-[10px]">{etiqueta}</dt>
+      <dd className="flex items-baseline gap-1.5">
+        {valor === undefined ? (
+          <Hueso className="h-8 w-10 rounded" />
+        ) : (
+          <>
+            <span className="font-mono text-[30px] leading-none tabular-nums text-tinta">{valor}</span>
+            <span className="font-mono text-[12px] text-tinta-3">{total !== undefined ? `de ${total}` : unidad}</span>
+          </>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+/** HU-18. Si puede recibir retroalimentación: el acceso a IA y su estado, que lleva a configurarlo. */
+function EstadoIA({ estado }: { estado: EstadoAccesoIA | null }) {
+  const listo = estado === "listo";
+  return (
+    <Link to="/acceso-ia" className="group flex min-h-12 items-center justify-between gap-3 border-y-[1.5px] border-tinta py-2.5">
+      <span className="text-[15px] font-semibold text-tinta group-hover:underline group-hover:underline-offset-[3px]">Acceso a IA</span>
+      {estado === null ? (
+        <Hueso className="h-5 w-20 rounded" />
       ) : (
-        <ul>
-          {recientes.map((d) => {
-            const destino = `/estudiante/practica/${d.id}`;
-            return (
-              <li key={d.id}>
-                <Link
-                  to={destino}
-                  onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: d.titulo } })}
-                  className="group flex min-h-12 flex-col justify-center border-b border-linea py-2"
-                >
-                  <span style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }} className="truncate text-[14px] text-tinta group-hover:underline group-hover:underline-offset-[3px]">
-                    {d.titulo}
-                  </span>
-                  <span data-fecha className="font-mono text-[12px] text-tinta-3">
-                    {plural(d.elementos, "elemento", "elementos")} · {fechaRelativa(d.actualizadoEn)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <span className="inline-flex items-center gap-1.5 border border-tinta px-2 py-0.5 font-mono text-[11.5px] leading-4 text-tinta">
+          <span aria-hidden="true" className={`h-2 w-2 ${listo ? "bg-ok" : "bg-aviso"}`} />
+          {listo ? "Listo" : "Sin configurar"}
+        </span>
       )}
-      {practicas && practicas.length > PRACTICAS_RECIENTES ? (
-        <Link to="/estudiante/practica" className="enlace mt-3 self-start text-[13.5px]">
-          Ver los {practicas.length} diagramas
-        </Link>
-      ) : null}
-      <p className="mt-2.5 text-[13px] text-tinta-3">Diagramas propios, sin revisión automática.</p>
-    </section>
+    </Link>
   );
 }
-
