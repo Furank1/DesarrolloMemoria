@@ -1,6 +1,7 @@
 import {
   ETIQUETA_DIFICULTAD,
   ETIQUETA_TIPO_OBSERVACION,
+  type DiagramaGuardado,
   type DiagramaResumen,
   type RutaEstudiante,
   type UltimaRetroalimentacion,
@@ -9,6 +10,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { GlifoChen } from "../../componentes/Accesos";
+import { MiniaturaDiagrama } from "../../diagramador/Miniatura";
 import { Hueso } from "../../componentes/Esqueletos";
 import { clasesBoton } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -33,10 +35,10 @@ import {
 
 /*
  * Inicio del estudiante. Responde, en este orden, lo que un estudiante del
- * ramo busca al entrar: qué hago ahora y dónde lo dejé (el ejercicio por
- * retomar, con lo que dijo su última retroalimentación), qué más tengo
- * pendiente, cuánto me falta para el nivel siguiente y mis diagramas de
- * práctica. Lo que no ayuda a decidir (atajos del diagramador, el detalle del
+ * ramo busca al entrar: dónde lo dejé (el último diagrama en que trabajó, de
+ * un ejercicio o de práctica libre, con lo que dijo su última
+ * retroalimentación), qué más tengo pendiente, cuánto me falta para el nivel
+ * siguiente y mis diagramas de práctica. Lo que no ayuda a decidir (atajos del diagramador, el detalle del
  * acceso a IA cuando funciona) vive en su propia vista.
  */
 
@@ -44,7 +46,7 @@ import {
 const PENDIENTES_VISIBLES = 5;
 const PRACTICAS_RECIENTES = 3;
 
-/** Inicio del estudiante (HU-13, HU-16 y HU-21). */
+/** Inicio del estudiante (HU-09, HU-13, HU-16 y HU-21). */
 export function InicioEstudiante() {
   const usuario = useSesion((s) => s.usuario)!;
   const nombre = usuario.nombre.split(" ")[0];
@@ -52,6 +54,9 @@ export function InicioEstudiante() {
   const [error, setError] = useState<string | null>(null);
   const ultimas = useUltimasRetroalimentaciones();
   const [practicas, setPracticas] = useState<DiagramaResumen[] | null>(null);
+  /** undefined mientras carga; null si aún no trabaja en ningún diagrama. */
+  const [ultimo, setUltimo] = useState<DiagramaGuardado | null | undefined>(undefined);
+  const [errorUltimo, setErrorUltimo] = useState<string | null>(null);
   const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
 
@@ -65,37 +70,47 @@ export function InicioEstudiante() {
     void cargarAcceso();
   }, [cargarAcceso]);
 
+  useEffect(() => {
+    api<{ diagrama: DiagramaGuardado | null }>("/diagramas/ultimo")
+      .then((r) => setUltimo(r.diagrama))
+      .catch((err: unknown) => setErrorUltimo(mensajeDe(err, "No se pudo cargar tu último diagrama.")));
+  }, []);
+
   const ejercicios = grupos ? ejerciciosDeRutas(grupos) : null;
-  const pendientes = ejercicios ? pendientesDe(ejercicios) : [];
-  const [primero, ...resto] = pendientes;
+  const todosPendientes = ejercicios ? pendientesDe(ejercicios) : [];
+  // La solución que ya se muestra para retomar no se repite en los pendientes.
+  const pendientes = todosPendientes.filter((e) => e.id !== ultimo?.ejercicioId);
   const conEjercicios = !!ejercicios?.length;
 
   return (
-    <Pagina titulo={`Hola, ${nombre}`} bajada={grupos ? bajadaDe(grupos, pendientes) : undefined}>
+    <Pagina titulo={`Hola, ${nombre}`}>
       {/* El acceso a IA aparece solo cuando impide recibir retroalimentación. */}
       {conEjercicios && acceso && acceso.estado !== "listo" ? <AvisoIA ilegible={acceso.estado === "ilegible"} className="mb-10" /> : null}
 
       <div className="grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
         <div className="flex min-w-0 flex-col gap-12">
-          {error ? (
+          {error || errorUltimo ? (
             <p role="alert" className="border-[1.5px] border-tinta bg-superficie p-6 text-[14px] text-error">
-              {error}
+              {error ?? errorUltimo}
             </p>
-          ) : !grupos ? (
-            <section aria-label="Cargando" className="border-[1.5px] border-tinta bg-superficie p-8">
-              <Hueso className="h-4 w-32 rounded" />
-              <Hueso className="mt-5 h-8 w-72 rounded" />
-              <Hueso className="mt-8 h-16 w-full rounded" />
+          ) : !grupos || ultimo === undefined ? (
+            <section aria-label="Cargando" className="border-[1.5px] border-tinta bg-superficie">
+              <Hueso className="h-[240px] w-full rounded-none" />
+              <div className="p-8">
+                <Hueso className="h-4 w-32 rounded" />
+                <Hueso className="mt-4 h-8 w-72 rounded" />
+              </div>
             </section>
-          ) : !grupos.length ? (
-            <SinGrupos />
-          ) : primero ? (
-            <ParaSeguir ejercicio={primero} ultima={ultimas.get(primero.id) ?? null} puedePedir={acceso?.estado === "listo"} />
+          ) : ultimo ? (
+            <Retomar diagrama={ultimo} ejercicio={ejercicios?.find((e) => e.id === ultimo.ejercicioId) ?? null} ultimas={ultimas} puedePedir={acceso?.estado === "listo"} />
           ) : (
-            <TodoAlDia completoTodo={!!ejercicios?.length && ejercicios.every((e) => e.estado === "terminado")} />
+            <SinDiagramas />
           )}
 
-          {resto.length ? <TambienPendiente ejercicios={resto} ultimas={ultimas} /> : null}
+          {/* Si lo único pendiente es lo que se retoma arriba, no hay nada más que listar. */}
+          {grupos && (pendientes.length || !todosPendientes.length) ? (
+            <Pendientes ejercicios={pendientes} sinGrupos={!grupos.length} completoTodo={conEjercicios && !!ejercicios?.every((e) => e.estado === "terminado")} ultimas={ultimas} />
+          ) : null}
         </div>
 
         <aside className="flex min-w-0 flex-col gap-10">
@@ -107,67 +122,84 @@ export function InicioEstudiante() {
   );
 }
 
-/** Una línea con el estado general; el detalle está abajo. */
-function bajadaDe(grupos: RutaEstudiante[], pendientes: EjercicioDeRuta[]): string {
-  if (!grupos.length) return "Aún no integras ningún grupo.";
-  const enCurso = pendientes.filter((e) => e.estado === "en-curso").length;
-  const sinEmpezar = pendientes.length - enCurso;
-  if (!pendientes.length) return "No tienes ejercicios pendientes.";
-  const partes = [enCurso ? plural(enCurso, "ejercicio en curso", "ejercicios en curso") : null, sinEmpezar ? `${sinEmpezar} por empezar` : null].filter(Boolean);
-  return `Tienes ${partes.join(" y ")}.`;
-}
-
 /**
- * HU-13 y HU-21. El ejercicio que conviene retomar, como una hoja enmarcada:
- * dónde está, su título, el comienzo del enunciado, un cajetín con sus datos y,
- * si ya pidió retroalimentación, lo que le señaló la última, para saber por
- * dónde seguir sin abrir el panel. Si la revisión no dejó nada pendiente, le
- * recuerda marcarlo como terminado, porque de eso depende desbloquear el nivel
- * siguiente.
+ * HU-09, HU-13 y HU-21. El último diagrama en que trabajó, sea la solución de
+ * un ejercicio o una práctica libre, como una lámina: arriba el dibujo tal
+ * como lo dejó, con un rótulo discreto que dice que es lo último editado, y
+ * abajo de dónde viene, su título y, en un ejercicio en curso, lo que le
+ * señaló la última retroalimentación, para saber por dónde seguir sin abrir
+ * el panel. El nivel solo existe en los ejercicios de un grupo.
  */
-function ParaSeguir({ ejercicio: e, ultima, puedePedir }: { ejercicio: EjercicioDeRuta; ultima: UltimaRetroalimentacion | null; puedePedir: boolean }) {
+function Retomar({
+  diagrama: d,
+  ejercicio: e,
+  ultimas,
+  puedePedir,
+}: {
+  diagrama: DiagramaGuardado;
+  ejercicio: EjercicioDeRuta | null;
+  ultimas: Map<number, UltimaRetroalimentacion>;
+  puedePedir: boolean;
+}) {
   const abrirConTransicion = useNavegarConTransicion();
-  const destino = `/estudiante/ejercicios/${e.id}`;
-  const estado = { titulo: e.titulo, grupo: e.grupo };
-  const enCurso = e.estado === "en-curso";
+  const destino = d.ejercicioId !== null ? `/estudiante/ejercicios/${d.ejercicioId}` : `/estudiante/practica/${d.id}`;
+  const estado = e ? { titulo: e.titulo, grupo: e.grupo } : { titulo: d.titulo };
   return (
-    <section aria-labelledby="titulo-seguir" className="border-[1.5px] border-tinta bg-superficie">
+    <section aria-labelledby="titulo-retomar" className="border-[1.5px] border-tinta bg-superficie">
+      <div className="cuadriculado relative h-[240px] border-b-[1.5px] border-tinta">
+        <span className="rotulo absolute left-4 top-3 text-[10px] text-tinta-3">Lo último que editaste</span>
+        {d.contenido.nodos.length ? (
+          <MiniaturaDiagrama diagrama={d.contenido} className="h-full w-full px-6 pb-5 pt-9" />
+        ) : (
+          <p className="grid h-full place-items-center font-mono text-[12px] text-tinta-3">Diagrama vacío</p>
+        )}
+      </div>
       <div className="flex flex-col gap-[18px] px-6 py-7 sm:px-8">
-        <div className="flex flex-col gap-1.5">
-          <span className="rotulo">
-            {enCurso ? "Para continuar" : "Siguiente ejercicio"} · {ETIQUETA_DIFICULTAD[e.dificultad]} · {e.grupo.nombre}
-          </span>
-          <h2 id="titulo-seguir" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="titular max-w-[28ch] text-[32px] leading-[1.1] text-tinta">
-            {e.titulo}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="border border-tinta px-2 py-0.5 font-mono text-[11.5px] leading-4 text-tinta">{e ? e.grupo.nombre : d.ejercicioId !== null ? "Ejercicio" : "Práctica libre"}</span>
+            {e ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-tinta-2">
+                <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-3.5 w-5" />
+                {ETIQUETA_DIFICULTAD[e.dificultad]}
+              </span>
+            ) : null}
+          </div>
+          {/* La práctica libre no lleva nombre de transición: el mismo diagrama ya lo usa en la lista de la derecha. */}
+          <h2 id="titulo-retomar" style={e ? { viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) } : undefined} className="titular max-w-[28ch] text-[32px] leading-[1.1] text-tinta">
+            {d.titulo}
           </h2>
         </div>
-        {e.extracto ? <p className="max-w-[62ch] font-serif text-[16px] leading-[1.55] text-tinta-2">{e.extracto}</p> : null}
-        <dl className="grid grid-cols-3 border-y border-tinta font-mono text-[13px] text-tinta">
-          <div className="border-r border-linea py-2.5 pr-3">
-            <dt className="rotulo text-[10px]">Guardado</dt>
-            <dd data-fecha>{e.actualizadoEn ? fechaRelativa(e.actualizadoEn) : "sin abrir"}</dd>
-          </div>
-          <div className="border-r border-linea px-3 py-2.5">
-            <dt className="rotulo text-[10px]">Revisiones</dt>
-            <dd className="tabular-nums">{e.retroalimentaciones}</dd>
-          </div>
-          <div className="px-3 py-2.5">
-            <dt className="rotulo text-[10px]">Nivel</dt>
-            <dd className="flex items-center gap-1.5">
-              <GlifoChen figura={FIGURA_NIVEL[e.dificultad]} className="h-3.5 w-5" />
-              {ETIQUETA_DIFICULTAD[e.dificultad]}
-            </dd>
-          </div>
-        </dl>
-        {enCurso ? <UltimaRevision ultima={ultima} puedePedir={puedePedir} /> : null}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {e?.estado === "en-curso" ? <UltimaRevision ultima={ultimas.get(e.id) ?? null} puedePedir={puedePedir} /> : null}
+        <div>
           <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} h-11 px-5`}>
-            {enCurso ? "Continuar" : "Empezar"}
-          </Link>
-          <Link to={`/estudiante/grupos/${e.grupo.id}`} className="enlace text-[14px]">
-            Ver la ruta de {e.grupo.nombre}
+            Continuar
           </Link>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** Mientras no trabaje en ningún diagrama, el lugar de la lámina queda en blanco y dice qué aparecerá ahí. */
+function SinDiagramas() {
+  return (
+    <section aria-labelledby="titulo-sin-diagramas" className="border-[1.5px] border-tinta bg-superficie">
+      <div className="cuadriculado grid h-[240px] place-items-center border-b-[1.5px] border-tinta">
+        {/* Una entidad y una relación por dibujar, en punteado. */}
+        <svg aria-hidden="true" viewBox="0 0 260 80" className="w-[220px]">
+          <g fill="none" stroke="var(--color-tinta-3)" strokeWidth="1.5" strokeDasharray="5 4">
+            <rect x="2" y="18" width="110" height="44" rx="2" />
+            <path d="M112 40 L152 40" />
+            <path d="M206 6 L258 40 L206 74 L154 40 Z" strokeLinejoin="round" />
+          </g>
+        </svg>
+      </div>
+      <div className="flex flex-col gap-2 px-6 py-7 sm:px-8">
+        <h2 id="titulo-sin-diagramas" className="titular text-[24px] text-tinta">
+          Aún no trabajas en ningún diagrama
+        </h2>
+        <p className="max-w-[56ch] text-[14.5px] leading-relaxed text-tinta-2">Cuando empieces uno, de un ejercicio o de práctica libre, aparecerá aquí para que lo retomes.</p>
       </div>
     </section>
   );
@@ -235,13 +267,36 @@ function Encabezado({ id, titulo, cuenta, children }: { id: string; titulo: stri
   );
 }
 
-/** HU-16. Los demás ejercicios disponibles que no ha terminado, como filas con regla. */
-function TambienPendiente({ ejercicios, ultimas }: { ejercicios: EjercicioDeRuta[]; ultimas: Map<number, UltimaRetroalimentacion> }) {
+/**
+ * HU-16. Los ejercicios disponibles que no ha terminado, como filas con regla.
+ * Sin pendientes, dice por qué: no integra ningún grupo, terminó la ruta o el
+ * docente aún no publica más.
+ */
+function Pendientes({
+  ejercicios,
+  sinGrupos,
+  completoTodo,
+  ultimas,
+}: {
+  ejercicios: EjercicioDeRuta[];
+  sinGrupos: boolean;
+  completoTodo: boolean;
+  ultimas: Map<number, UltimaRetroalimentacion>;
+}) {
   const abrirConTransicion = useNavegarConTransicion();
   const visibles = ejercicios.slice(0, PENDIENTES_VISIBLES);
   return (
     <section aria-labelledby="titulo-pendientes" className="flex flex-col">
-      <Encabezado id="titulo-pendientes" titulo="También pendiente" cuenta={ejercicios.length} />
+      <Encabezado id="titulo-pendientes" titulo="Pendientes" cuenta={ejercicios.length || undefined} />
+      {!ejercicios.length ? (
+        <p className="max-w-[60ch] pt-3 text-[14px] leading-relaxed text-tinta-2">
+          {sinGrupos
+            ? "Aún no integras ningún grupo. Tu docente te agrega al de tu sección; desde ahí tendrás la ruta de ejercicios."
+            : completoTodo
+              ? "Terminaste todos tus ejercicios. Si el docente agrega más a tu ruta, aparecerán aquí."
+              : "Estás al día: no tienes ejercicios disponibles por hacer. Cuando el docente publique más, aparecerán aquí."}
+        </p>
+      ) : null}
       <ul>
         {visibles.map((e) => {
           const destino = `/estudiante/ejercicios/${e.id}`;
@@ -362,44 +417,3 @@ function Practica({ practicas }: { practicas: DiagramaResumen[] | null }) {
   );
 }
 
-function Bloque({ titulo, children, accion }: { titulo: string; children: ReactNode; accion: ReactNode }) {
-  return (
-    <section className="flex flex-col items-start gap-3 border-[1.5px] border-tinta bg-superficie px-6 py-7 sm:px-8">
-      <h2 className="titular text-[24px] text-tinta">{titulo}</h2>
-      <p className="max-w-[56ch] text-[14.5px] leading-relaxed text-tinta-2">{children}</p>
-      <div className="mt-2">{accion}</div>
-    </section>
-  );
-}
-
-function SinGrupos() {
-  return (
-    <Bloque
-      titulo="Aún no integras ningún grupo"
-      accion={
-        <Link to="/estudiante/practica" state={{ crear: true }} className={clasesBoton("primario")}>
-          Crear un diagrama libre
-        </Link>
-      }
-    >
-      Tu docente te agrega al grupo de tu sección; desde ahí tendrás la ruta de ejercicios. Mientras tanto, puedes practicar con tus propios diagramas.
-    </Bloque>
-  );
-}
-
-function TodoAlDia({ completoTodo }: { completoTodo: boolean }) {
-  return (
-    <Bloque
-      titulo={completoTodo ? "Terminaste todos tus ejercicios" : "Estás al día"}
-      accion={
-        <Link to="/estudiante/practica" state={{ crear: true }} className={clasesBoton("normal")}>
-          Practicar con un diagrama libre
-        </Link>
-      }
-    >
-      {completoTodo
-        ? "Completaste la ruta de tus grupos. Si el docente agrega ejercicios, aparecerán aquí."
-        : "No tienes ejercicios disponibles por hacer. Cuando el docente publique más, aparecerán aquí."}
-    </Bloque>
-  );
-}

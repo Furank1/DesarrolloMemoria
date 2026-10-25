@@ -52,6 +52,34 @@ export function listarPractica(usuarioId: number): DiagramaResumen[] {
     .all(usuarioId) as DiagramaResumen[];
 }
 
+/**
+ * HU-09. El último diagrama en que trabajó el estudiante, para retomarlo desde
+ * el inicio: una práctica libre o la solución de un ejercicio. Una solución
+ * cuenta desde que tiene algo dibujado (abrir el ejercicio ya crea la fila
+ * vacía) y solo si su ejercicio sigue disponible, porque si no, no se puede
+ * abrir. Null si no ha trabajado en ninguno.
+ */
+export function ultimoTrabajado(usuarioId: number): DiagramaGuardado | null {
+  const candidatos = db()
+    .prepare(
+      `SELECT d.id, COALESCE(d.titulo, e.titulo, '') AS titulo, d.enunciado, d.ejercicio_id, d.contenido_json, d.actualizado_en
+       FROM diagrama d LEFT JOIN ejercicio e ON e.id = d.ejercicio_id
+       WHERE d.usuario_id = ? AND (d.ejercicio_id IS NULL OR json_array_length(d.contenido_json, '$.nodos') > 0)
+       ORDER BY d.actualizado_en DESC, d.id DESC`,
+    )
+    .all(usuarioId) as FilaDiagrama[];
+  for (const fila of candidatos) {
+    if (fila.ejercicio_id === null) return aGuardado(fila);
+    try {
+      puedeResolver(usuarioId, fila.ejercicio_id);
+      return aGuardado(fila);
+    } catch (error) {
+      if (!(error instanceof ErrorHttp && error.estado === 404)) throw error;
+    }
+  }
+  return null;
+}
+
 /** HU-10. Nuevo diagrama de práctica libre, vacío. */
 export function crearPractica(usuarioId: number, datos: CrearDiagramaEntrada): DiagramaGuardado {
   const id = Number(

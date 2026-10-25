@@ -33,6 +33,17 @@ const RUTA = {
 
 let grupos: unknown[];
 let ultimas: unknown[];
+let ultimoDiagrama: unknown;
+
+/** Un diagrama guardado con una entidad, como lo devuelve /diagramas/ultimo. */
+const guardado = (id: number, titulo: string, ejercicioId: number | null) => ({
+  id,
+  titulo,
+  enunciado: "",
+  ejercicioId,
+  contenido: { version: 1, nodos: [{ id: "e1", tipo: "entidad", nombre: "Huésped", x: 0, y: 0, debil: false }], aristas: [] },
+  actualizadoEn: "2026-10-08 12:00:00",
+});
 
 /** La última retroalimentación de Hotel (ejercicio 2), con las observaciones indicadas. */
 const ultimaDeHotel = (tipos: string[], vigente = true) => ({
@@ -55,6 +66,7 @@ beforeEach(() => {
   useAccesoIA.setState({ acceso: null, error: null, cargando: false });
   grupos = [RUTA];
   ultimas = [];
+  ultimoDiagrama = guardado(20, "Hotel", 2);
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada) => {
     const url = String(entrada);
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: estudiante });
@@ -62,6 +74,7 @@ beforeEach(() => {
     if (url.endsWith("/progresion")) return respuesta(200, { grupos });
     if (url.endsWith("/progresion/4")) return respuesta(200, { ruta: RUTA });
     if (url.endsWith("/diagramas")) return respuesta(200, { diagramas: [] });
+    if (url.endsWith("/diagramas/ultimo")) return respuesta(200, { diagrama: ultimoDiagrama });
     if (url.endsWith("/retroalimentacion/ultimas")) return respuesta(200, { ultimas });
     return respuesta(404, { error: "No integras un grupo con ese identificador." });
   });
@@ -117,17 +130,50 @@ describe("HU-16 mis grupos (cliente)", () => {
   });
 });
 
-describe("HU-16 y HU-21 inicio del estudiante", () => {
-  it("propone retomar lo que está en curso con lo que dijo su última retroalimentación", async () => {
+describe("HU-09, HU-16 y HU-21 inicio del estudiante", () => {
+  it("propone retomar el último diagrama de un ejercicio, con su grupo, su nivel y su última retroalimentación", async () => {
     ultimas = [ultimaDeHotel(["falta", "revisar", "acierto"])];
     montar("/estudiante");
-    expect(await screen.findByRole("heading", { name: "Hotel" })).toBeInTheDocument();
-    expect(await screen.findByText("Vas bien: revisa cómo se identifica cada huésped.")).toBeInTheDocument();
-    const observaciones = screen.getByRole("list", { name: "Observaciones" });
+    const tarjeta = (await screen.findByRole("heading", { name: "Hotel", level: 2 })).closest("section")!;
+    expect(within(tarjeta).getByText("Lo último que editaste")).toBeInTheDocument();
+    expect(within(tarjeta).getByRole("img", { name: "Diagrama con 1 elemento" })).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Sección 1")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Básico")).toBeInTheDocument();
+    // Ni el minimundo ni los datos de guardado: el dibujo dice dónde quedó.
+    expect(within(tarjeta).queryByText("Minimundo de Hotel.")).toBeNull();
+    expect(within(tarjeta).queryByText("Revisiones")).toBeNull();
+    expect(await within(tarjeta).findByText("Vas bien: revisa cómo se identifica cada huésped.")).toBeInTheDocument();
+    const observaciones = within(tarjeta).getByRole("list", { name: "Observaciones" });
     expect(observaciones).toHaveTextContent("1 algo que falta");
     expect(observaciones).toHaveTextContent("1 para revisar");
-    expect(screen.getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/ejercicios/2");
-    expect(screen.getByRole("link", { name: "Ver la ruta de Sección 1" })).toHaveAttribute("href", "/estudiante/grupos/4");
+    expect(within(tarjeta).getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/ejercicios/2");
+    expect(within(tarjeta).queryByRole("link", { name: /Ver la ruta/ })).toBeNull();
+  });
+
+  it("si lo último fue una práctica libre, la retoma sin nivel ni revisión", async () => {
+    ultimoDiagrama = guardado(31, "Ensayo de clínica", null);
+    montar("/estudiante");
+    const tarjeta = (await screen.findByRole("heading", { name: "Ensayo de clínica", level: 2 })).closest("section")!;
+    expect(within(tarjeta).getByText("Práctica libre")).toBeInTheDocument();
+    expect(within(tarjeta).queryByText("Básico")).toBeNull();
+    expect(within(tarjeta).queryByRole("list", { name: "Observaciones" })).toBeNull();
+    expect(within(tarjeta).getByRole("link", { name: "Continuar" })).toHaveAttribute("href", "/estudiante/practica/31");
+    // Hotel sigue en curso, así que pasa a los pendientes.
+    expect(within(screen.getByRole("region", { name: /Pendientes/ })).getByText("Hotel")).toBeInTheDocument();
+  });
+
+  it("sin diagramas trabajados, dice que el último aparecerá ahí", async () => {
+    ultimoDiagrama = null;
+    montar("/estudiante");
+    expect(await screen.findByRole("heading", { name: "Aún no trabajas en ningún diagrama" })).toBeInTheDocument();
+    expect(screen.getByText(/aparecerá aquí para que lo retomes/)).toBeInTheDocument();
+  });
+
+  it("sin grupos lo dice en los pendientes", async () => {
+    grupos = [];
+    ultimoDiagrama = guardado(31, "Ensayo de clínica", null);
+    montar("/estudiante");
+    expect(await screen.findByText(/Aún no integras ningún grupo/)).toBeInTheDocument();
   });
 
   it("no lista lo bloqueado: dice qué falta para desbloquearlo", async () => {
