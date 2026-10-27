@@ -1,7 +1,7 @@
 import { PROVEEDORES, SIN_ACCESO, type AccesoIA } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
-import { Activity, CircleCheck, KeyRound, Loader2, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Activity, CircleCheck, Loader2, Trash2, TriangleAlert } from "lucide-react";
+import { useState } from "react";
 import { api, ErrorDeApi } from "../api/cliente";
 import { avisar } from "../componentes/Avisos";
 import { Dialogo } from "../componentes/Dialogo";
@@ -10,11 +10,11 @@ import { Boton } from "../componentes/Formulario";
 import { ENTRADA, transicion } from "../movimiento";
 import { formatearFecha } from "../utilidades/fechas";
 import { useAccesoIA } from "./estado";
-import { Monograma } from "./Monograma";
+import { PasoHecho } from "./Asistente";
 
 type Prueba = { ok: true; latenciaMs: number } | { ok: false; mensaje: string } | null;
 
-/** HU-18. El acceso configurado: proveedor, modelo y clave enmascarada, con sus acciones. */
+/** HU-18. El acceso configurado, como los tres pasos ya resueltos (proveedor, clave y modelo), con sus acciones. */
 export function EstadoDelAcceso({
   acceso,
   onCambiarModelo,
@@ -61,26 +61,27 @@ export function EstadoDelAcceso({
   }
 
   return (
-    <section aria-label="Tu acceso a IA" className="border-[1.5px] border-tinta bg-superficie">
-      <div className="flex items-center gap-4 border-b border-linea px-6 py-5">
-        <Monograma proveedor={proveedor} tamano="grande" />
-        <div className="min-w-0 flex-1">
-          <h2 className="titular text-[20px] leading-tight text-tinta">{PROVEEDORES[proveedor].nombre}</h2>
-          <p className="mt-0.5 truncate font-mono text-[12.5px] text-tinta-2">{acceso.modelo}</p>
-        </div>
-        {ilegible ? <Etiqueta tono="aviso">Vuelve a registrar tu clave</Etiqueta> : <Etiqueta tono="ok">Conectado</Etiqueta>}
-      </div>
-
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-4 px-6 py-5 text-[13.5px] sm:grid-cols-3">
-        <Dato titulo="Clave">
-          <span className="font-mono tracking-[0.08em] text-tinta">•••• {acceso.sufijo}</span>
-        </Dato>
-        <Dato titulo="Última verificación">{acceso.verificadoEn ? formatearFecha(acceso.verificadoEn) : "Sin verificar"}</Dato>
-        <Dato titulo="Configurado">{acceso.actualizadoEn ? formatearFecha(acceso.actualizadoEn) : "—"}</Dato>
-      </dl>
+    <section aria-label="Tu acceso a IA">
+      <ol aria-label="Pasos" className="grid">
+        <PasoHecho titulo="Proveedor" valor={PROVEEDORES[proveedor].nombre} accion={{ texto: "Cambiar", etiqueta: "Cambiar proveedor", alPulsar: onReemplazar, deshabilitado: probando }} />
+        <PasoHecho
+          titulo="Clave de la API"
+          valor={
+            ilegible ? (
+              <span className="text-aviso">Ya no se puede leer: regístrala de nuevo.</span>
+            ) : (
+              <>
+                Comprobada con {PROVEEDORES[proveedor].nombre}. Termina en <span className="tabular-nums">{acceso.sufijo}</span>
+              </>
+            )
+          }
+          accion={{ texto: ilegible ? "Registrar de nuevo" : "Reemplazar", etiqueta: ilegible ? "Registrar la clave de nuevo" : "Reemplazar clave", alPulsar: onReemplazar, deshabilitado: probando }}
+        />
+        <PasoHecho titulo="Modelo" valor={acceso.modelo} accion={ilegible ? undefined : { texto: "Cambiar", etiqueta: "Cambiar modelo", alPulsar: onCambiarModelo, deshabilitado: probando }} />
+      </ol>
 
       {ilegible ? (
-        <p className="mx-6 mb-5 flex items-start gap-2.5 rounded-md bg-aviso-suave px-3.5 py-3 text-[13.5px] leading-snug text-aviso">
+        <p className="mt-5 flex items-start gap-2.5 rounded-md border border-aviso-linea bg-aviso-suave px-3.5 py-3 text-[14px] leading-snug text-aviso">
           <TriangleAlert aria-hidden="true" className="mt-[1px] h-4 w-4 shrink-0" strokeWidth={1.75} />
           Tu clave guardada ya no se puede leer, por ejemplo porque cambió la configuración del servidor. Regístrala de nuevo para seguir usando la IA.
         </p>
@@ -88,10 +89,10 @@ export function EstadoDelAcceso({
 
       <AnimatePresence initial={false}>
         {prueba ? (
-          <m.div {...ENTRADA} transition={transicion("normal")} className="px-6 pb-4">
+          <m.div {...ENTRADA} transition={transicion("normal")} className="mt-5">
             <p
               role="status"
-              className={`flex items-start gap-2.5 rounded-md px-3.5 py-3 text-[13.5px] leading-snug ${prueba.ok ? "bg-ok-suave text-ok" : "bg-error-suave text-error"}`}
+              className={`flex items-start gap-2.5 rounded-md px-3.5 py-3 text-[14px] leading-snug ${prueba.ok ? "bg-ok-suave text-ok" : "bg-error-suave text-error"}`}
             >
               {prueba.ok ? (
                 <CircleCheck aria-hidden="true" className="mt-[1px] h-4 w-4 shrink-0" strokeWidth={1.75} />
@@ -104,29 +105,16 @@ export function EstadoDelAcceso({
         ) : null}
       </AnimatePresence>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-linea px-6 py-4">
-        {ilegible ? (
-          <Boton onClick={onReemplazar}>
-            <KeyRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-            Registrar la clave de nuevo
-          </Boton>
-        ) : (
-          <>
-            <Boton variante="normal" onClick={() => void probar()} disabled={probando}>
-              {probando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Activity aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
-              {probando ? "Probando…" : "Probar conexión"}
-            </Boton>
-            <Boton variante="silencioso" onClick={onCambiarModelo} disabled={probando}>
-              <RefreshCw aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              Cambiar modelo
-            </Boton>
-            <Boton variante="silencioso" onClick={onReemplazar} disabled={probando}>
-              <KeyRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              Reemplazar clave
-            </Boton>
-          </>
-        )}
+      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        {ilegible ? <Etiqueta tono="aviso">Vuelve a registrar tu clave</Etiqueta> : <Etiqueta tono="acento">Conectado</Etiqueta>}
+        <span className="text-[13px] text-tinta-3">{acceso.verificadoEn ? `Verificado el ${formatearFecha(acceso.verificadoEn)}` : "Sin verificar"}</span>
         <span className="flex-1" />
+        {ilegible ? null : (
+          <Boton variante="normal" onClick={() => void probar()} disabled={probando}>
+            {probando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Activity aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
+            {probando ? "Probando…" : "Probar conexión"}
+          </Boton>
+        )}
         <Boton variante="peligroSilencioso" onClick={() => setConfirmarEliminar(true)} disabled={probando}>
           <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
           Eliminar
@@ -153,14 +141,5 @@ export function EstadoDelAcceso({
         </Dialogo>
       ) : null}
     </section>
-  );
-}
-
-function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="mb-1 text-[12px] font-medium text-tinta-3">{titulo}</dt>
-      <dd className="text-tinta-2">{children}</dd>
-    </div>
   );
 }

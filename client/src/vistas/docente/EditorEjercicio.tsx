@@ -5,7 +5,7 @@ import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { avisar } from "../../componentes/Avisos";
 import { EyeOff, ImageUp } from "lucide-react";
-import { CLASE_LIENZO, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, TituloEditable, VentanaFija } from "../../componentes/Editor";
+import { MarcoEditor, ROTULO_VENTANA, SeparadorEstado, TituloEditable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { Aviso, Boton, clasesBoton, Seleccion } from "../../componentes/Formulario";
@@ -126,22 +126,22 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
 
   return (
     <MarcoEditor>
-      <div className={CLASE_LIENZO}>
+      <div className="absolute inset-0">
         <Diagramador inicial={ejercicio.referencia} onCambio={alCambiarReferencia} guardado={{ estado: guardado.estado, onGuardar: guardado.guardarAhora }} />
+      </div>
 
-        {/* El aviso de un error ocupa el lugar de la nota sobre quién ve el diagrama. */}
-        <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
-          {aviso ? (
-            <div className="pointer-events-auto w-full max-w-[520px] bg-superficie [&>*]:mb-0">
-              <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
-            </div>
-          ) : (
-            <p className="inline-flex items-center gap-1.5 border border-tinta bg-superficie px-3 py-1 font-mono text-[12px] text-tinta-2">
-              <EyeOff aria-hidden="true" className="h-3.5 w-3.5 text-tinta-3" strokeWidth={1.9} />
-              Diagrama de referencia: no visible para los estudiantes
-            </p>
-          )}
-        </div>
+      {/* El aviso de un error ocupa el lugar de la nota sobre quién ve el diagrama. */}
+      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
+        {aviso ? (
+          <div className="pointer-events-auto w-full max-w-[520px] [&>*]:mb-0">
+            <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
+          </div>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-linea bg-superficie/90 px-3 py-1 text-[12.5px] text-tinta-2 shadow-hoja backdrop-blur">
+            <EyeOff aria-hidden="true" className="h-3.5 w-3.5 text-tinta-3" strokeWidth={1.9} />
+            Diagrama de referencia: no visible para los estudiantes
+          </p>
+        )}
       </div>
 
       <VentanaFija
@@ -150,7 +150,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
         volver={{ a: "/docente/ejercicios", texto: "Volver a los ejercicios" }}
         migas={
           <>
-            <Link to="/docente/ejercicios" className="hover:underline">
+            <Link to="/docente/ejercicios" className="hover:text-tinta hover:underline">
               Ejercicios
             </Link>
             <span className="mx-1.5">/</span>
@@ -184,7 +184,7 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
               <span className="font-medium text-tinta">Para publicar</span>
               {requisitos.map((r) => (
                 <span key={r.campo} className={`inline-flex items-center gap-2 ${r.cumple ? "text-ok" : "text-tinta-3"}`}>
-                  <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm border ${r.cumple ? "border-ok" : "border-linea-2"}`} aria-hidden="true">
+                  <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${r.cumple ? "border-ok" : "border-linea-2"}`} aria-hidden="true">
                     {r.cumple ? <Icono nombre="check" className="h-3 w-3" /> : null}
                   </span>
                   {r.texto}

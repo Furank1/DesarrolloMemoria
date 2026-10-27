@@ -86,33 +86,33 @@ describe("Panel del docente (cliente)", () => {
   it("lista lo que requiere atención, cada cosa con el enlace donde se resuelve", async () => {
     montar();
     const atencion = await screen.findByRole("region", { name: "Requiere atención" });
-    expect(within(atencion).getByText("4 estudiantes sin grupo")).toBeInTheDocument();
+    expect(within(atencion).getByText("Estudiantes sin grupo")).toBeInTheDocument();
     expect(within(atencion).getByText(/Ana, Beto, Caro y 1 más/)).toBeInTheDocument();
-    expect(within(atencion).getByRole("link", { name: /Armar la ruta/ })).toHaveAttribute("href", "/docente/grupos/3?vista=ruta");
-    expect(within(atencion).getByText("2 integrantes de Sección 1 sin actividad hace más de 7 días")).toBeInTheDocument();
+    expect(within(atencion).getByRole("link", { name: /Armar ruta/ })).toHaveAttribute("href", "/docente/grupos/3?vista=ruta");
+    expect(within(atencion).getByText("Integrantes de Sección 1 sin actividad hace más de 7 días")).toBeInTheDocument();
     expect(within(atencion).getByText(/Eli y Fran\. 1 no ha empezado la ruta\./)).toBeInTheDocument();
-    expect(within(atencion).getByRole("link", { name: /Ver el avance/ })).toHaveAttribute("href", "/docente/grupos/4?vista=avance");
+    expect(within(atencion).getByRole("link", { name: /Ver quiénes/ })).toHaveAttribute("href", "/docente/grupos/4?vista=avance&filtro=inactivos");
     expect(within(atencion).getByRole("link", { name: /Revisar/ })).toHaveAttribute("href", "/docente/ejercicios?estado=borrador");
   });
 
-  it("sin pendientes no muestra el bloque de atención", async () => {
+  it("sin pendientes lo dice en el saludo y en el bloque de atención", async () => {
     panel = { ...PANEL, atencion: { sinGrupo: [], rutasVacias: [], sinActividad: [], borradores: [] } };
     montar();
-    await screen.findByRole("region", { name: "Grupos" });
-    expect(screen.queryByRole("region", { name: "Requiere atención" })).toBeNull();
+    const atencion = await screen.findByRole("region", { name: "Requiere atención" });
+    expect(within(atencion).queryByRole("link")).toBeNull();
+    expect(screen.getByText("Nada espera tu revisión.")).toBeInTheDocument();
   });
 
   it("resume cada grupo, los ejercicios trabados y la semana", async () => {
     montar();
     const grupo = within(await screen.findByRole("region", { name: "Grupos" })).getByRole("link", { name: /Sección 1/ });
     expect(grupo).toHaveAttribute("href", "/docente/grupos/4?vista=avance");
-    // Cada grupo es una fila de la tabla: el enlace lleva el resumen para quien no ve las columnas.
-    expect(grupo).toHaveTextContent("48 % de avance. 3 integrantes trabajaron en la ruta esta semana.");
-    const fila = grupo.closest("tr")!;
-    expect(within(fila).getByText("48 %")).toBeInTheDocument();
-    expect(within(fila).getByRole("img", { name: "Nivel alcanzado: 6 en Básico, 4 en Intermedio." })).toBeInTheDocument();
+    // La fila entera es el enlace: integrantes, actividad, nivel alcanzado y avance.
+    expect(grupo).toHaveTextContent("10 integrantes, 3 trabajaron esta semana");
+    expect(within(grupo).getByText("48 %")).toBeInTheDocument();
+    expect(within(grupo).getByRole("img", { name: "Nivel alcanzado: 6 en Básico, 4 en Intermedio." })).toBeInTheDocument();
 
-    expect(within(seccion("Dónde se traban")).getByRole("img", { name: "5 de 8 sin terminar" })).toBeInTheDocument();
+    expect(within(seccion("Dónde se traban")).getByText(/de 8 sin terminar/).parentElement).toHaveTextContent("5 de 8 sin terminar");
 
     const semana = seccion("Esta semana");
     expect(within(semana).getByText("2 menos que la semana anterior")).toBeInTheDocument();

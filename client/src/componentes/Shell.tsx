@@ -1,16 +1,17 @@
-import { LogOut, Sparkles, UserRound } from "lucide-react";
+import { PROVEEDORES } from "@der/shared";
 import { DropdownMenu } from "radix-ui";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { m } from "motion/react";
 import { Link, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
-import { ENTRADA, RESORTE, transicion } from "../movimiento";
+import { useAccesoIA } from "../ia/estado";
+import { ENTRADA, transicion } from "../movimiento";
 import { inicioDe } from "../utilidades/rutas";
 import { hayTransicionEnCurso } from "../utilidades/transiciones";
 import { precargar } from "../vistasDiferidas";
 import { EsqueletoPagina } from "./Esqueletos";
 import { Marca } from "./Marca";
-import { SelectorTema } from "./SelectorTema";
+import { BotonTema } from "./SelectorTema";
 
 interface Item {
   a: string;
@@ -40,10 +41,7 @@ const menuDocente: Item[] = [
  */
 const VISTAS_EDITOR = [/^\/estudiante\/ejercicios\/[^/]+$/, /^\/estudiante\/practica\/[^/]+$/, /^\/docente\/ejercicios\/[^/]+$/, /^\/docente\/grupos\/[^/]+\/soluciones\//];
 
-/**
- * Ítem de navegación. El activo va en negrita y con una regla gruesa de tinta
- * al pie, que se desliza de un ítem a otro al navegar (layoutId compartido).
- */
+/** Ítem de navegación. El activo lleva bajo su nombre un rombo pequeño en el acento: la figura de la relación. */
 function Enlace({ item }: { item: Item }) {
   const { pathname } = useLocation();
   const coincide = useMatch({ path: item.a, end: item.exacto ?? false }) !== null;
@@ -54,16 +52,15 @@ function Enlace({ item }: { item: Item }) {
       aria-current={activo ? "page" : undefined}
       onMouseEnter={() => precargar(item.a)}
       onFocus={() => precargar(item.a)}
-      className={`relative inline-flex shrink-0 items-center whitespace-nowrap text-[14px] transition-colors ${activo ? "font-semibold text-tinta" : "text-tinta-2 hover:text-tinta"}`}
+      className={`relative shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-[14px] font-[550] transition-colors ${activo ? "nav-actual text-tinta" : "text-tinta-2 hover:text-tinta"}`}
     >
       {item.texto}
-      {activo ? <m.span layoutId="regla-activa" transition={RESORTE.suave} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-tinta" /> : null}
     </Link>
   );
 }
 
-/** Iniciales en un cuadro: con trazo para el estudiante, relleno para el docente. */
-function Iniciales({ nombre, relleno, className = "" }: { nombre: string; relleno: boolean; className?: string }) {
+/** Iniciales en un círculo de tinta: el avatar de la cuenta. */
+function Iniciales({ nombre, className = "" }: { nombre: string; className?: string }) {
   const letras = nombre
     .split(/\s+/)
     .filter(Boolean)
@@ -71,27 +68,38 @@ function Iniciales({ nombre, relleno, className = "" }: { nombre: string; rellen
     .map((p) => p[0]!.toUpperCase())
     .join("");
   return (
-    <span
-      aria-hidden="true"
-      className={`grid shrink-0 place-items-center font-mono text-[11px] font-medium ${relleno ? "bg-pizarra text-marfil" : "border-[1.5px] border-tinta text-tinta"} ${className}`}
-    >
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full bg-tinta text-[13px] font-bold tracking-[0.02em] text-fondo ${className}`}>
       {letras}
     </span>
   );
 }
 
-const claseItemMenu =
-  "flex h-9 cursor-pointer select-none items-center gap-2.5 rounded-sm px-2.5 text-[13.5px] text-tinta-2 outline-none transition-colors data-[highlighted]:bg-superficie-2 data-[highlighted]:text-tinta";
+export const claseItemMenu =
+  "block cursor-pointer select-none rounded-[9px] px-3 py-[9px] text-[14px] font-[550] text-tinta outline-none transition-colors data-[highlighted]:bg-superficie-2";
 
-/** Menú de la cuenta, a la derecha de la barra: quién está conectado, acceso a IA, perfil, tema y salir. */
+/** Estado del acceso a IA bajo su ítem del menú: si se puede pedir retroalimentación, sin abrir la vista. */
+function EstadoIAMenu() {
+  const acceso = useAccesoIA((s) => s.acceso);
+  const cargar = useAccesoIA((s) => s.cargar);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  if (!acceso) return null;
+  const proveedor = acceso.estado === "listo" ? acceso.proveedor : null;
+  return (
+    <small className="mt-0.5 flex items-center gap-1.5 text-[13px] font-normal text-tinta-3">
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${proveedor ? "bg-acento" : "bg-aviso"}`} />
+      {proveedor ? `${PROVEEDORES[proveedor].nombre} conectado` : "Sin configurar"}
+    </small>
+  );
+}
+
+/** Menú de la cuenta, en el avatar: quién está conectado, acceso a IA, perfil y salir. */
 function MenuCuenta() {
   const usuario = useSesion((s) => s.usuario)!;
   const salir = useSesion((s) => s.salir);
   const navegar = useNavigate();
   const rotulo = usuario.rol === "docente" ? "Docente" : "Estudiante";
-  // En la barra va el nombre y el primer apellido, con la inicial del segundo.
-  const partes = usuario.nombre.split(/\s+/).filter(Boolean);
-  const corto = partes.length > 2 ? `${partes.slice(0, 2).join(" ")} ${partes[2]![0]}.` : usuario.nombre;
 
   async function cerrarSesion() {
     await salir();
@@ -101,43 +109,28 @@ function MenuCuenta() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          aria-label={`Menú de la cuenta: ${usuario.nombre} · ${rotulo}`}
-          className="flex shrink-0 items-center gap-2.5 py-2.5 text-[14px] text-tinta outline-none focus-visible:outline-2 focus-visible:outline-tinta"
-        >
-          <Iniciales nombre={usuario.nombre} relleno={usuario.rol === "docente"} className="h-7 w-7" />
-          <span aria-hidden="true" className="max-w-[220px] truncate max-sm:hidden">
-            {corto}
-          </span>
+        <button type="button" aria-label={`Menú de la cuenta: ${usuario.nombre} · ${rotulo}`} className="shrink-0 rounded-full">
+          <Iniciales nombre={usuario.nombre} className="h-[34px] w-[34px]" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={12} className="flotante z-40 w-[264px] rounded-sm border-[1.5px] bg-superficie p-1.5">
-          <div className="px-2.5 pb-2 pt-1.5 leading-tight">
-            <p className="truncate text-[13.5px] font-semibold text-tinta">{usuario.nombre}</p>
-            <p className="rotulo mt-1">{rotulo}</p>
+        <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={12} className="flotante z-40 w-[280px] rounded-lg border border-linea bg-superficie p-2 shadow-suave">
+          <div className="mb-1.5 border-b border-linea px-3 pb-3 pt-2.5">
+            <p className="truncate font-[650] text-tinta">{usuario.nombre}</p>
+            <p className="truncate text-[13px] text-tinta-3">{usuario.correo}</p>
           </div>
-          <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linea" />
           <DropdownMenu.Item asChild className={claseItemMenu}>
             <Link to="/acceso-ia" onMouseEnter={() => precargar("/acceso-ia")}>
-              <Sparkles aria-hidden="true" className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />
               Acceso a IA
+              <EstadoIAMenu />
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={claseItemMenu}>
             <Link to="/perfil" onMouseEnter={() => precargar("/perfil")}>
-              <UserRound aria-hidden="true" className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />
               Perfil
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linea" />
-          <div className="px-1.5 py-1.5">
-            <SelectorTema conTexto />
-          </div>
-          <DropdownMenu.Separator className="mx-1 my-1 h-px bg-linea" />
           <DropdownMenu.Item className={claseItemMenu} onSelect={() => void cerrarSesion()}>
-            <LogOut aria-hidden="true" className="h-4 w-4 text-tinta-3" strokeWidth={1.75} />
             Cerrar sesión
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -146,23 +139,26 @@ function MenuCuenta() {
   );
 }
 
-/** Barra superior: la marca, la navegación del rol y la cuenta, sobre una regla de tinta. */
+/** Barra superior: la marca, la navegación del rol, el tema y la cuenta, sobre el papel translúcido. */
 function BarraSuperior() {
   const usuario = useSesion((s) => s.usuario)!;
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
   return (
-    <header className="sticky top-0 z-30 flex items-stretch justify-between gap-6 border-b-[1.5px] border-tinta bg-fondo px-4 sm:px-8">
-      <div className="flex min-w-0 items-stretch gap-7">
-        <Link to={inicioDe(usuario.rol)} aria-label="Plataforma DER, ir al inicio" className="flex shrink-0 items-center py-3.5">
+    <header className="sticky top-0 z-30 bg-fondo/85 backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[1264px] items-center gap-4 px-4 sm:gap-10 sm:px-8">
+        <Link to={inicioDe(usuario.rol)} aria-label="ERudito, ir al inicio" className="shrink-0 rounded-md">
           <Marca nombreEnEscritorio />
         </Link>
-        <nav aria-label="Principal" className="flex min-w-0 items-stretch gap-7 overflow-x-auto">
+        <nav aria-label="Principal" className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1">
           {menu.map((item) => (
             <Enlace key={item.a} item={item} />
           ))}
         </nav>
+        <div className="flex shrink-0 items-center gap-3">
+          <BotonTema />
+          <MenuCuenta />
+        </div>
       </div>
-      <MenuCuenta />
     </header>
   );
 }
@@ -195,8 +191,8 @@ export function Shell() {
 }
 
 /**
- * Cabecera de página: un rótulo opcional (dónde se está), el título y las
- * acciones a la derecha. El contenido va centrado en una columna de 1200 px.
+ * Cabecera de página: las migas opcionales (dónde se está), el título en Times
+ * y las acciones a la derecha. El contenido va centrado en una columna de 1200 px.
  */
 export function Pagina({
   titulo,
@@ -214,12 +210,12 @@ export function Pagina({
   ancho?: "normal" | "completo";
 }) {
   return (
-    <div className={`px-4 pb-16 pt-10 sm:px-8 ${ancho === "normal" ? "mx-auto max-w-[1264px]" : ""}`}>
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          {rotulo ? <span className="rotulo">{rotulo}</span> : null}
-          <h1 className="titular text-[32px] leading-[1.1] text-tinta">{titulo}</h1>
-          {bajada ? <p className="mt-1 max-w-[68ch] text-[14.5px] leading-relaxed text-tinta-2">{bajada}</p> : null}
+    <div className={`px-4 pb-24 pt-10 sm:px-8 ${ancho === "normal" ? "mx-auto max-w-[1264px]" : ""}`}>
+      <header className="mb-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          {rotulo ? <div className="mb-3.5 flex flex-wrap gap-2 text-[14px] text-tinta-3">{rotulo}</div> : null}
+          <h1 className="titular text-[37px] font-normal leading-[1.05] text-tinta sm:text-[49.6px]">{titulo}</h1>
+          {bajada ? <p className="mt-3 max-w-[60ch] text-[17px] leading-[1.45] text-tinta-2 sm:text-[19px]">{bajada}</p> : null}
         </div>
         {acciones ? <div className="flex shrink-0 items-center gap-3">{acciones}</div> : null}
       </header>

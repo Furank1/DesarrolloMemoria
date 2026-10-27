@@ -73,7 +73,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     test("inicio de sesión", async ({ page }) => {
       await prepararSesion(page, tema);
       await page.goto("/login");
-      await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
       await expect(page).toHaveScreenshot(`acceso-${tema}.png`);
     });
 
@@ -186,7 +186,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.getByRole("tab", { name: /Integrantes/ }).click();
       await expect(page).toHaveScreenshot(`grupo-${tema}.png`, { mask: fechas(page) });
       // Las otras pestañas: la ruta (HU-15) y el avance (HU-17).
-      await page.getByRole("tab", { name: /Ruta de ejercicios/ }).click();
+      await page.getByRole("tab", { name: "Ruta" }).click();
       await expect(page.getByRole("listitem", { name: "Nivel Básico" })).toBeVisible();
       await expect(page).toHaveScreenshot(`grupo-ruta-${tema}.png`);
       await page.getByRole("tab", { name: "Avance" }).click();

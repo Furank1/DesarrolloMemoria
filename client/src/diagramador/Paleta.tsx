@@ -16,9 +16,6 @@ interface Grupo {
   variantes: { variante: Variante; texto: string }[];
 }
 
-/** Nombre visible de cada grupo en la barra. */
-const NOMBRE_GRUPO: Partial<Record<Variante, string>> = { entidad: "Entidad", relacion: "Relación", atributo: "Atributo" };
-
 export const GRUPOS_PALETA: Grupo[] = [
   {
     titulo: "entidades",
@@ -63,7 +60,7 @@ export function DetalleElemento({ variante, indicacion = "Clic para agregar, o a
           <IconoVariante variante={variante} className="h-6 w-10" />
         </span>
         <div className="min-w-0">
-          <p className="titular text-[15px] leading-tight text-tinta">{def.etiqueta}</p>
+          <p className="text-[15px] font-semibold leading-tight text-tinta">{def.etiqueta}</p>
           {atajoDe(variante) ? (
             <p className="mt-0.5 text-[11.5px] text-tinta-3">
               Atajo <kbd className="rounded border border-linea bg-superficie-2 px-1 font-mono text-[10.5px] leading-4 text-tinta-2">{atajoDe(variante)}</kbd>
@@ -93,7 +90,7 @@ function GrupoPaleta({ grupo, onAgregar }: { grupo: Grupo; onAgregar: (variante:
   const [abierto, setAbierto] = useState(false);
   return (
     <Popover.Root open={abierto} onOpenChange={setAbierto}>
-      <div className={`flex items-center rounded-sm transition-colors ${abierto ? "bg-superficie-3" : "hover:bg-superficie-2"}`}>
+      <div className={`flex items-center rounded-md transition-colors ${abierto ? "bg-acento-suave" : "hover:bg-superficie-2"}`}>
         <Pista lado="top" contenido={<DetalleElemento variante={grupo.principal} />}>
           <button
             type="button"
@@ -101,22 +98,13 @@ function GrupoPaleta({ grupo, onAgregar }: { grupo: Grupo; onAgregar: (variante:
             onDragStart={alArrastrar(grupo.principal)}
             onClick={() => onAgregar(grupo.principal)}
             aria-label={VARIANTES[grupo.principal].etiqueta}
-            className="flex h-10 cursor-grab items-center gap-2 rounded-l-sm px-2.5 text-[13px] text-tinta active:cursor-grabbing"
+            className="grid h-10 w-10 cursor-grab place-items-center rounded-l-md active:cursor-grabbing"
           >
-            <IconoVariante variante={grupo.principal} className="h-[14px] w-[22px]" />
-            {/* El nombre de la figura y su atajo, como en una lámina: se lee sin pasar el cursor. */}
-            <span aria-hidden="true" className="@max-3xl:hidden">
-              {NOMBRE_GRUPO[grupo.principal]}
-            </span>
-            {atajoDe(grupo.principal) ? (
-              <kbd aria-hidden="true" className="font-mono text-[11px] text-tinta-3 @max-3xl:hidden">
-                {atajoDe(grupo.principal)}
-              </kbd>
-            ) : null}
+            <IconoVariante variante={grupo.principal} className="h-[15px] w-[25px]" />
           </button>
         </Pista>
         <Popover.Trigger asChild>
-          <button type="button" aria-label={`Más ${grupo.titulo}`} className="grid h-10 w-5 place-items-center rounded-r-sm text-tinta-3 hover:text-tinta">
+          <button type="button" aria-label={`Más ${grupo.titulo}`} className="grid h-10 w-5 place-items-center rounded-r-md text-tinta-3 hover:text-tinta">
             <ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform duration-200 ${abierto ? "rotate-180" : ""}`} strokeWidth={2.25} />
           </button>
         </Popover.Trigger>
@@ -128,7 +116,7 @@ function GrupoPaleta({ grupo, onAgregar }: { grupo: Grupo; onAgregar: (variante:
           sideOffset={12}
           collisionPadding={12}
           aria-label={`Variantes de ${grupo.titulo}`}
-          className="flotante z-40 w-[232px] rounded-sm border-[1.5px] bg-superficie p-1.5 focus:outline-none"
+          className="flotante z-40 w-[232px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave focus:outline-none"
         >
           <ul className="flex flex-col">
             {grupo.variantes.map((v) => {

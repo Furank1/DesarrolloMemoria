@@ -31,7 +31,7 @@ function resolver(preferencia: PreferenciaTema): Tema {
 
 function aplicar(tema: Tema) {
   document.documentElement.dataset.tema = tema;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tema === "oscuro" ? "#1a1918" : "#f5f4ee");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tema === "oscuro" ? "#14161c" : "#f3f0e8");
 }
 
 /**

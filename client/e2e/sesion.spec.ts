@@ -23,7 +23,7 @@ test("HU-02 cerrar sesión desde el menú de la cuenta vuelve al acceso y descar
   await page.getByRole("button", { name: /Menú de la cuenta/ }).click();
   await page.getByRole("menuitem", { name: "Cerrar sesión" }).click();
 
-  await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem("der.token"))).toBeNull();
 });

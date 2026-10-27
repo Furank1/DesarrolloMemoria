@@ -54,6 +54,8 @@ const TEXTO: [string, string][] = [
   ["error", "error-suave"],
   ["ok", "superficie"],
   ["error", "superficie"],
+  ["sobre-panel", "panel"],
+  ["sobre-panel-2", "panel"],
 ];
 
 /** Trazos con significado: el contorno de cada figura sobre su relleno y sobre el lienzo. */

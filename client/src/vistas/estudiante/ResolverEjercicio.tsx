@@ -1,11 +1,12 @@
 import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Dificultad, type Observacion, type Resolucion, type RutaEstudiante } from "@der/shared";
+import { AnimatePresence, m } from "motion/react";
 import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { avisar } from "../../componentes/Avisos";
-import { CLASE_LIENZO, CLASES_TITULO_VENTANA, BotonDesplegable, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaDesplegable, VentanaFija } from "../../componentes/Editor";
+import { CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaDesplegable, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
@@ -16,14 +17,19 @@ import { Diagramador, type ControlDiagramador } from "../../diagramador/Diagrama
 import { useGuardado } from "../../diagramador/useGuardado";
 import { useSesion } from "../../estado/sesion";
 import { useAccesoIA } from "../../ia/estado";
+import { RESORTE } from "../../movimiento";
 import { PanelRetroalimentacion } from "../../retroalimentacion/PanelRetroalimentacion";
 import { useRetroalimentacion } from "../../retroalimentacion/useRetroalimentacion";
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo } from "../../utilidades/transiciones";
 import { ejerciciosDeRutas, pendientesDe, type EjercicioDeRuta } from "./avance";
 
-/** Ancho del panel de retroalimentación, acoplado a la derecha del lienzo. */
-const ANCHO_RETRO = 380;
+/** Ancho de la ventana de retroalimentación; el panel de propiedades se corre a su izquierda para no quedar tapado. */
+const ANCHO_RETRO = 400;
+
+/** Con la ventana cerrada, el panel de propiedades baja para dejar a la vista el botón flotante (16 + 44 + 12). */
+const PROPIEDADES_CON_BOTON = { derecha: 16, arriba: 72 };
+const PROPIEDADES_CON_VENTANA = { derecha: ANCHO_RETRO + 32, arriba: 16 };
 
 const PASO_IA: PasoRecorrido[] = [
   {
@@ -215,7 +221,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
 
   return (
     <MarcoEditor>
-      <div className={CLASE_LIENZO}>
+      <div className="absolute inset-0">
         <Diagramador
           ref={control}
           inicial={diagrama.contenido}
@@ -224,6 +230,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
           guardado={{ estado, onGuardar: guardarAhora }}
           recorrido={`der.recorrido.resolver.${usuario?.id ?? "anonimo"}`}
           pasosExtra={PASO_IA}
+          posicionPropiedades={verRetro ? PROPIEDADES_CON_VENTANA : PROPIEDADES_CON_BOTON}
         />
       </div>
       <VentanaEjercicio
@@ -236,21 +243,24 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
         marcando={marcando}
         onMarcar={(v) => void marcar(v)}
         cierre={terminado && siguiente !== undefined ? <CierreEjercicio desbloqueados={desbloqueados} siguiente={siguiente} /> : null}
-        botonRetro={
-          verRetro ? null : (
-            <BotonDesplegable
-              onAbrir={mostrarRetroalimentacion}
-              idVentana="ventana-retroalimentacion"
-              recorrido="ia"
-              texto="Retroalimentación"
-              etiqueta={total ? `Retroalimentación: ${plural(total, "recibida", "recibidas")}` : "Retroalimentación"}
-              insignia={total}
-              icono={generando ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" strokeWidth={2} /> : <Sparkles aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
-            />
+      />
+      <VentanaDesplegable
+        abierta={verRetro}
+        onAbrir={mostrarRetroalimentacion}
+        ancho={ANCHO_RETRO}
+        idVentana="ventana-retroalimentacion"
+        recorrido="ia"
+        texto="Retroalimentación"
+        etiquetaBoton={total ? `Retroalimentación: ${plural(total, "recibida", "recibidas")}` : "Retroalimentación"}
+        insignia={total}
+        icono={
+          generando ? (
+            <Loader2 aria-hidden="true" className="h-[18px] w-[18px] animate-spin" strokeWidth={2} />
+          ) : (
+            <Sparkles aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
           )
         }
-      />
-      <VentanaDesplegable abierta={verRetro} ancho={ANCHO_RETRO} idVentana="ventana-retroalimentacion" recorrido="ia">
+      >
         <PanelRetroalimentacion
           id="ventana-retroalimentacion"
           onCerrar={() => setVerRetro(false)}
@@ -265,8 +275,6 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
           diagramaVacio={resumen.vacio}
           notacion={notacion}
           control={control}
-          terminado={terminado}
-          onMarcarTerminado={() => void marcar(true)}
         />
       </VentanaDesplegable>
     </MarcoEditor>
@@ -287,7 +295,6 @@ function VentanaEjercicio({
   marcando,
   onMarcar,
   cierre,
-  botonRetro,
 }: {
   titulo: string;
   nombreTransicion: string;
@@ -299,8 +306,6 @@ function VentanaEjercicio({
   onMarcar: (terminado: boolean) => void;
   /** Al pie, con el ejercicio terminado: lo que se desbloqueó y el siguiente. */
   cierre: React.ReactNode;
-  /** El botón que abre la retroalimentación, al final de la cabecera; nada mientras está abierta. */
-  botonRetro: React.ReactNode;
 }) {
   const volver = useVolver();
   return (
@@ -309,7 +314,7 @@ function VentanaEjercicio({
       volver={{ a: volver.a, texto: volver.texto }}
       migas={
         <>
-          <Link to={volver.a} className="hover:underline">
+          <Link to={volver.a} className="hover:text-tinta hover:underline">
             {volver.miga}
           </Link>
           <span className="mx-1.5">/</span>
@@ -327,13 +332,12 @@ function VentanaEjercicio({
           <EstadoDelGuardado {...guardado} />
           <SeparadorEstado />
           <InterruptorTerminado terminado={terminado} ocupado={marcando} onCambiar={onMarcar} />
-          {botonRetro}
         </>
       }
     >
       <div className="px-4 pb-4 pt-3">
-        <h2 className={ROTULO_VENTANA}>Enunciado</h2>
-        <p className="mt-3 whitespace-pre-wrap font-serif text-[16px] leading-[1.6] text-tinta">{minimundo}</p>
+        <h2 className={ROTULO_VENTANA}>Minimundo</h2>
+        <p className="mt-1.5 whitespace-pre-wrap font-serif text-[14.5px] leading-relaxed text-tinta">{minimundo}</p>
       </div>
     </VentanaFija>
   );
@@ -353,10 +357,32 @@ function InterruptorTerminado({ terminado, ocupado, onCambiar }: { terminado: bo
         aria-checked={terminado}
         aria-busy={ocupado || undefined}
         onClick={() => onCambiar(!terminado)}
-        className="inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-tinta outline-none focus-visible:outline-2 focus-visible:outline-tinta"
+        className={`inline-flex h-7 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border pl-[5px] pr-2.5 text-[12.5px] font-medium transition-colors duration-200 ${
+          terminado ? "border-ok/30 bg-ok-suave text-ok" : "border-linea text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
+        }`}
       >
-        <span aria-hidden="true" className={`grid h-4 w-4 shrink-0 place-items-center border-[1.5px] border-tinta transition-colors duration-150 ${terminado ? "bg-tinta" : "bg-superficie"}`}>
-          {terminado ? <Check className="h-3 w-3 text-fondo" strokeWidth={3} /> : null}
+        <span aria-hidden="true" className={`relative h-4 w-[26px] shrink-0 rounded-full transition-colors duration-200 ${terminado ? "bg-ok" : "bg-linea-2"}`}>
+          <m.span
+            initial={false}
+            animate={{ x: terminado ? 10 : 0 }}
+            transition={RESORTE.firme}
+            className="absolute left-0.5 top-0.5 grid h-3 w-3 place-items-center rounded-full bg-superficie shadow-hoja"
+          >
+            <AnimatePresence initial={false}>
+              {terminado ? (
+                <m.span
+                  key="check"
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.4, opacity: 0 }}
+                  transition={RESORTE.firme}
+                  className="grid place-items-center"
+                >
+                  <Check className="h-2.5 w-2.5 text-ok" strokeWidth={3.5} />
+                </m.span>
+              ) : null}
+            </AnimatePresence>
+          </m.span>
         </span>
         Terminado
       </button>
@@ -364,23 +390,19 @@ function InterruptorTerminado({ terminado, ocupado, onCambiar }: { terminado: bo
   );
 }
 
-/**
- * HU-13 y HU-16. Al terminar un ejercicio: si con eso se abrió un nivel, se
- * dice cuál, y se ofrece el siguiente pendiente para no tener que volver a la
- * ruta a buscarlo.
- */
+/** HU-13 y HU-16. Al terminar: si se abrió un nivel y cuál es el siguiente ejercicio pendiente. */
 function CierreEjercicio({ desbloqueados, siguiente }: { desbloqueados: Dificultad[]; siguiente: EjercicioDeRuta | null }) {
   const niveles = desbloqueados.map((n) => ETIQUETA_DIFICULTAD[n]).join(" y ");
   return (
     <div role="status" className="px-4 py-3.5">
       <p className="text-[13.5px] font-medium text-tinta">
-        {desbloqueados.length ? <span className="destacado">Desbloqueaste {desbloqueados.length === 1 ? `el nivel ${niveles}` : `los niveles ${niveles}`}.</span> : "Terminaste este ejercicio."}
+        {desbloqueados.length ? `Desbloqueaste ${desbloqueados.length === 1 ? `el nivel ${niveles}` : `los niveles ${niveles}`}.` : "Terminaste este ejercicio."}
       </p>
       {siguiente ? (
         <Link
           to={`/estudiante/ejercicios/${siguiente.id}`}
           state={{ titulo: siguiente.titulo, grupo: siguiente.grupo }}
-          className="group mt-1.5 flex items-center gap-1.5 text-[13.5px] enlace"
+          className="group mt-1.5 flex items-center gap-1.5 text-[13.5px] font-medium text-acento hover:underline"
         >
           <span className="min-w-0 truncate">
             {siguiente.estado === "en-curso" ? "Retomar" : "Siguiente"}: {siguiente.titulo}

@@ -24,7 +24,7 @@ export function Avisos() {
       toastOptions={{
         unstyled: true,
         classNames: {
-          toast: "flex w-[360px] items-center gap-3 border-[1.5px] border-tinta bg-superficie px-4 py-3 text-[13.5px] text-tinta",
+          toast: "flex w-[360px] items-center gap-3 rounded-xl border border-linea bg-superficie px-4 py-3 text-[13.5px] text-tinta shadow-suave",
           title: "font-medium leading-snug",
           description: "mt-0.5 text-[12.5px] leading-snug text-tinta-2",
           icon: "shrink-0 self-start mt-px",

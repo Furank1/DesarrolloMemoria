@@ -24,11 +24,11 @@ export const TONO_OBSERVACION: Record<TipoObservacionIA, TonoMarca> = {
   revisar: "acento",
 };
 
-const ESTILO: Record<TipoObservacionIA, { Icono: LucideIcon; texto: string }> = {
-  acierto: { Icono: CircleCheck, texto: "text-ok" },
-  falta: { Icono: CirclePlus, texto: "text-aviso" },
-  sobra: { Icono: CircleMinus, texto: "text-acento" },
-  revisar: { Icono: ScanSearch, texto: "text-acento" },
+const ESTILO: Record<TipoObservacionIA, { Icono: LucideIcon; texto: string; barra: string }> = {
+  acierto: { Icono: CircleCheck, texto: "text-ok", barra: "bg-ok" },
+  falta: { Icono: CirclePlus, texto: "text-aviso", barra: "bg-aviso" },
+  sobra: { Icono: CircleMinus, texto: "text-acento", barra: "bg-acento" },
+  revisar: { Icono: ScanSearch, texto: "text-acento", barra: "bg-acento" },
 };
 
 /** Figura mínima del elemento citado, con los colores de la notación. */
@@ -64,7 +64,7 @@ export function TarjetaObservacion({
   idsActuales: ReadonlySet<string>;
   control: RefObject<ControlDiagramador | null>;
 }) {
-  const { Icono, texto } = ESTILO[observacion.tipo];
+  const { Icono, texto, barra } = ESTILO[observacion.tipo];
   const tono = TONO_OBSERVACION[observacion.tipo];
   const vigentes = observacion.elementos.filter((e) => idsActuales.has(e.id)).map((e) => e.id);
 
@@ -73,16 +73,17 @@ export function TarjetaObservacion({
       {...filaAnimada(indice)}
       onMouseEnter={() => vigentes.length && control.current?.marcar(vigentes, tono)}
       onMouseLeave={() => control.current?.marcar(null)}
-      className="flex flex-col gap-2 border-b border-linea py-3.5"
+      className="relative overflow-hidden rounded-md border border-linea bg-superficie py-3 pl-4 pr-3.5 transition-[border-color,box-shadow] duration-150 hover:border-linea-2 hover:shadow-hoja"
     >
-      <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em]">
-        <Icono aria-hidden="true" className={`h-3.5 w-3.5 ${texto}`} strokeWidth={2} />
-        <span className={texto}>{ETIQUETA_TIPO_OBSERVACION[observacion.tipo]}</span>
-        <span className="text-tinta-3">· {ASPECTO[observacion.aspecto]}</span>
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-[3px] ${barra}`} />
+      <p className={`mb-1.5 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.05em] ${texto}`}>
+        <Icono aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
+        {ETIQUETA_TIPO_OBSERVACION[observacion.tipo]}
+        <span className="font-medium normal-case tracking-normal text-tinta-3">· {ASPECTO[observacion.aspecto]}</span>
       </p>
-      <p className="text-[14px] leading-relaxed text-tinta">{observacion.pista}</p>
+      <p className="text-[13.5px] leading-relaxed text-tinta">{observacion.pista}</p>
       {observacion.elementos.length ? (
-        <ul aria-label="Elementos mencionados" className="flex flex-wrap gap-x-4 gap-y-1">
+        <ul aria-label="Elementos mencionados" className="mt-2.5 flex flex-wrap gap-1.5">
           {observacion.elementos.map((e) => {
             const existe = idsActuales.has(e.id);
             const chip = (
@@ -95,8 +96,10 @@ export function TarjetaObservacion({
                 onBlur={() => control.current?.marcar(null)}
                 onMouseEnter={() => existe && control.current?.marcar([e.id], tono)}
                 aria-label={existe ? `Ir a ${e.nombre} en el diagrama` : `${e.nombre}, ya no está en tu diagrama`}
-                className={`inline-flex max-w-full items-center gap-2 py-0.5 text-[13px] ${
-                  existe ? "text-tinta underline decoration-1 underline-offset-[3px] hover:decoration-2" : "cursor-default text-tinta-3 line-through"
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-[3px] text-[12px] transition-colors ${
+                  existe
+                    ? "border-linea-2 bg-superficie-2/60 text-tinta-2 hover:border-acento-linea hover:bg-acento-suave/60 hover:text-tinta"
+                    : "cursor-default border-dashed border-linea text-tinta-3 line-through"
                 }`}
               >
                 <Figura tipo={e.tipo} />

@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 
 /**
- * Etiqueta breve de estado: publicado, borrador, activa… Como en toda la
- * plataforma, el estado se lee por la forma de la marca antes que por el
- * color: relleno (logrado), a medias (en curso o pendiente) y vacío (neutro).
- * "destacado" es lo que está en curso y conviene retomar: además va en negrita.
+ * Etiqueta breve de estado: publicado, borrador, activa… Un chip redondo con
+ * su punto. "acento" marca lo que está en curso y conviene retomar.
  */
-export function Etiqueta({ tono = "neutro", children }: { tono?: "ok" | "aviso" | "neutro" | "destacado"; children: ReactNode }) {
-  const marca = { ok: "marca-terminado", aviso: "marca-en-curso", neutro: "", destacado: "marca-en-curso" }[tono];
+export function Etiqueta({ tono = "neutro", children }: { tono?: "ok" | "aviso" | "neutro" | "acento"; children: ReactNode }) {
+  const estilos = {
+    ok: "border-transparent bg-ok-suave text-ok",
+    aviso: "border-transparent bg-aviso-suave text-aviso",
+    neutro: "border-linea bg-superficie-2 text-tinta-2",
+    acento: "border-transparent bg-acento-suave text-acento-tinta",
+  }[tono];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-tinta ${tono === "destacado" ? "font-semibold" : ""}`}>
-      <span className={`marca ${marca}`} style={{ "--lado": "10px" } as React.CSSProperties} aria-hidden="true" />
+    <span className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[13px] font-medium ${estilos}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
       {children}
     </span>
   );

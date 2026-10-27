@@ -67,6 +67,7 @@ export function Restablecer() {
           onChange={(e) => setValores({ ...valores, contrasena: e.target.value })}
           error={errores.contrasena}
           ayuda="Al menos una mayúscula y un número."
+          className="h-[46px]"
         />
         <Campo
           etiqueta="Repetir contraseña"
@@ -76,8 +77,9 @@ export function Restablecer() {
           value={valores.repetir}
           onChange={(e) => setValores({ ...valores, repetir: e.target.value })}
           error={errores.repetir}
+          className="h-[46px]"
         />
-        <Boton type="submit" className="w-full" disabled={enviando}>
+        <Boton type="submit" className="mt-0.5 h-12 w-full text-[16px]" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar contraseña"}
         </Boton>
       </form>

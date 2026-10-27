@@ -58,7 +58,7 @@ function Panel({ posicion, nodosSel, aristasSel }: { posicion: PosicionPanel; no
       exit={VENTANA.exit}
       // Deja libre la barra inferior, sea cual sea su altura de partida.
       style={{ ...VENTANA.style, right: posicion.derecha, top: posicion.arriba, maxHeight: `calc(100% - ${posicion.arriba + 88}px)` }}
-      className="nodrag nopan nowheel absolute z-10 flex w-[276px] flex-col overflow-hidden border-[1.5px] border-tinta bg-superficie transition-[right,top] duration-300 ease-[var(--curva)]"
+      className="nodrag nopan nowheel absolute z-10 flex w-[276px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-suave transition-[right,top] duration-300 ease-[var(--curva)]"
     >
       <header className="flex items-center justify-between border-b border-linea px-4 py-2.5">
         <h2 className="text-[12.5px] font-medium text-tinta-2">{titulo}</h2>
@@ -124,7 +124,7 @@ function Segmentado<T extends string>({ etiqueta, valor, opciones, onCambio, com
                 activo ? "text-tinta" : "text-tinta-2 hover:text-tinta"
               }`}
             >
-              {activo ? <m.span layoutId={`segmento-${grupo}`} transition={RESORTE.firme} className="absolute inset-0 rounded-[7px] bg-superficie" /> : null}
+              {activo ? <m.span layoutId={`segmento-${grupo}`} transition={RESORTE.firme} className="absolute inset-0 rounded-[7px] bg-superficie shadow-hoja" /> : null}
               <span className="relative">{o.texto}</span>
             </button>
           );

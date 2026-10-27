@@ -16,7 +16,7 @@ describe("HU-06 diagramador (interfaz)", () => {
   it("con el lienzo vacío invita a empezar", () => {
     montar();
     expect(screen.getByText("Tu diagrama está vacío")).toBeInTheDocument();
-    expect(screen.getByLabelText(/0 entidades · 0 relaciones · 0 atributos/)).toBeInTheDocument();
+    expect(screen.getByText(/0 entidades · 0 relaciones · 0 atributos/)).toBeInTheDocument();
   });
 
   it("la paleta ofrece toda la simbología de Chen", () => {
@@ -55,7 +55,7 @@ describe("HU-06 diagramador (interfaz)", () => {
     const debil = within(inspector).getByRole("button", { name: "Débil" });
     fireEvent.click(debil);
     expect(debil).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText(/1 entidad · 0 relaciones · 0 atributos/)).toBeInTheDocument();
+    expect(screen.getByText(/1 entidad · 0 relaciones · 0 atributos/)).toBeInTheDocument();
   });
 
   it("el nombre de un elemento nuevo recibe el foco aunque el nodo tarde en mostrarse", async () => {
@@ -90,7 +90,7 @@ describe("HU-06 diagramador (interfaz)", () => {
     const campoAtributo = await screen.findByRole("textbox", { name: "Nombre del elemento" });
     fireEvent.keyDown(campoAtributo, { key: "Enter" });
     fireEvent.keyDown(document, { key: "a" });
-    expect(screen.getByLabelText(/1 entidad · 0 relaciones · 2 atributos/)).toBeInTheDocument();
+    expect(screen.getByText(/1 entidad · 0 relaciones · 2 atributos/)).toBeInTheDocument();
     // La entidad sigue seleccionada y sus atributos aparecen en el resumen.
     const inspector = screen.getByRole("complementary", { name: "Propiedades" });
     expect(within(inspector).getByText("atributo y atributo 2")).toBeInTheDocument();
@@ -107,7 +107,7 @@ describe("HU-06 diagramador (interfaz)", () => {
     fireEvent.keyDown(await screen.findByRole("textbox", { name: "Nombre del elemento" }), { key: "Enter" });
 
     fireEvent.click(screen.getByLabelText("Agregar relación hacia la derecha"));
-    expect(screen.getByLabelText(/1 entidad · 1 relación · 0 atributos/)).toBeInTheDocument();
+    expect(screen.getByText(/1 entidad · 1 relación · 0 atributos/)).toBeInTheDocument();
     const doc = onCambio.mock.lastCall![0];
     const entidad = doc.nodos.find((n: { tipo: string }) => n.tipo === "entidad");
     const relacion = doc.nodos.find((n: { tipo: string }) => n.tipo === "relacion");
@@ -123,7 +123,7 @@ describe("HU-06 diagramador (interfaz)", () => {
     const flecha = screen.getByLabelText("Conectar desde arriba");
     fireEvent.pointerEnter(flecha);
     fireEvent.click(flecha);
-    expect(screen.getByLabelText(/0 entidades · 0 relaciones · 1 atributo/)).toBeInTheDocument();
+    expect(screen.getByText(/0 entidades · 0 relaciones · 1 atributo/)).toBeInTheDocument();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

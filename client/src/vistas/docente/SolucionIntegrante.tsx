@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
-import { CLASE_LIENZO, CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaFija } from "../../componentes/Editor";
+import { CLASES_TITULO_VENTANA, MarcoEditor, ROTULO_VENTANA, SeparadorEstado, VentanaFija } from "../../componentes/Editor";
 import { EsqueletoEditor } from "../../componentes/Esqueletos";
 import { Etiqueta } from "../../componentes/Etiqueta";
 import { clasesBoton } from "../../componentes/Formulario";
@@ -64,12 +64,13 @@ export function SolucionIntegrante() {
   const mostrada = vista === "referencia" && referencia ? referencia : contenido;
   return (
     <MarcoEditor>
-      <div className={CLASE_LIENZO}>
+      <div className="absolute inset-0">
         {/* La clave rehace el lienzo al cambiar de diagrama o de integrante. */}
         <Diagramador key={`${integrante.id}-${vista}`} inicial={mostrada} soloLectura />
+      </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
-        <div role="group" aria-label="Diagrama que se muestra" className="pointer-events-auto flex border-[1.5px] border-tinta bg-superficie">
+        <div role="group" aria-label="Diagrama que se muestra" className="pointer-events-auto flex gap-0.5 rounded-full border border-linea bg-superficie p-0.5 shadow-suave">
           {(
             [
               { valor: "solucion", texto: `Solución de ${integrante.nombre.split(" ")[0]}` },
@@ -82,15 +83,14 @@ export function SolucionIntegrante() {
               aria-pressed={vista === o.valor}
               disabled={o.valor === "referencia" && !referencia}
               onClick={() => setVista(o.valor)}
-              className={`h-8 px-3.5 text-[13px] font-medium transition-colors disabled:opacity-40 ${
-                vista === o.valor ? "bg-pizarra text-marfil" : "text-tinta-2 hover:text-tinta"
+              className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors disabled:opacity-40 ${
+                vista === o.valor ? "bg-acento text-sobre-intenso" : "text-tinta-2 hover:text-tinta"
               }`}
             >
               {o.texto}
             </button>
           ))}
         </div>
-      </div>
       </div>
 
       <VentanaFija

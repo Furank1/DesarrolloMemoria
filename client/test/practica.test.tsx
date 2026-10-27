@@ -83,7 +83,7 @@ describe("HU-10 práctica libre (cliente)", () => {
   it("abre un diagrama guardado con su enunciado y guarda los cambios solo", async () => {
     montar("/estudiante/practica/7");
     expect(await screen.findByLabelText("Enunciado propio")).toHaveValue("Socios que piden libros.");
-    expect(screen.getByLabelText(/1 entidad · 0 relaciones/)).toBeInTheDocument();
+    expect(screen.getByText(/1 entidad · 0 relaciones/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Guardado/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /observación/ })).toBeInTheDocument();
 

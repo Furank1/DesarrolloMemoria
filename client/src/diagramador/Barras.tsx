@@ -43,8 +43,8 @@ export const BotonHerramienta = forwardRef<HTMLButtonElement, PropsBoton>(functi
         disabled={deshabilitado}
         onClick={onClick}
         {...resto}
-        className={`inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-sm px-2.5 text-[13px] transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
-          activo ? "bg-superficie-3 text-tinta" : "text-tinta hover:bg-superficie-2"
+        className={`inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent ${
+          activo ? "bg-acento-suave text-acento" : "text-tinta-2 hover:bg-superficie-2 hover:text-tinta"
         } ${className}`}
       >
         {children}
@@ -63,13 +63,14 @@ export interface IndicadorGuardado {
 }
 
 function Separador() {
-  return <span className="mx-2 h-6 w-px shrink-0 bg-linea" aria-hidden="true" />;
+  return <span className="mx-1 h-6 w-px shrink-0 bg-linea" aria-hidden="true" />;
 }
 
 /**
- * Barra acoplada al pie del lienzo: a la izquierda las figuras de la notación,
- * deshacer y rehacer; a la derecha el zoom, el orden automático, el minimapa y
- * la guía de uso. En solo lectura quedan el zoom y el minimapa.
+ * Barra flotante al pie del lienzo: las figuras de la notación, deshacer y
+ * rehacer, zoom, orden automático, minimapa y la guía de uso.
+ * Flota sobre el lienzo para que el diagrama ocupe todo el espacio. En solo
+ * lectura quedan el zoom y el minimapa.
  */
 export function BarraInferior({
   onAgregar,
@@ -94,8 +95,13 @@ export function BarraInferior({
   const alternar = usePreferenciasLienzo((s) => s.alternar);
 
   return (
-    <div className="relative z-10 shrink-0 border-t border-tinta bg-fondo @container">
-      <div role="toolbar" aria-label="Diagramador" data-recorrido="barra" className="nodrag nopan flex max-w-full items-center gap-0.5 overflow-x-auto px-2.5 py-1">
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+      <div
+        role="toolbar"
+        aria-label="Diagramador"
+        data-recorrido="barra"
+        className="nodrag nopan pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-linea bg-superficie px-1.5 py-1 shadow-suave"
+      >
         {soloLectura ? null : (
           <>
             <Paleta onAgregar={onAgregar} />
@@ -106,9 +112,9 @@ export function BarraInferior({
             <BotonHerramienta etiqueta="Rehacer (Ctrl+Y)" pista="Rehacer" atajo="Ctrl+Y" onClick={rehacer} deshabilitado={!puedeRehacer}>
               <Icono nombre="rehacer" />
             </BotonHerramienta>
+            <Separador />
           </>
         )}
-        <span aria-hidden="true" className="min-w-4 flex-1" />
         <BotonHerramienta etiqueta="Alejar" onClick={() => void zoomOut({ duration: 200 })}>
           <Icono nombre="menos" />
         </BotonHerramienta>
@@ -117,7 +123,7 @@ export function BarraInferior({
             type="button"
             aria-label={`Zoom ${Math.round(zoom * 100)} %. Volver al 100 %`}
             onClick={() => void zoomTo(1, { duration: 200 })}
-            className="h-10 w-[52px] shrink-0 rounded-sm font-mono text-[12px] tabular-nums text-tinta transition hover:bg-superficie-2"
+            className="h-9 w-[52px] shrink-0 rounded-md font-mono text-[12px] tabular-nums text-tinta-2 transition hover:bg-superficie-2 hover:text-tinta"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -151,7 +157,7 @@ export function BarraInferior({
                 sideOffset={12}
                 collisionPadding={12}
                 aria-label="Guía de uso del diagramador"
-                className="flotante z-40 max-h-[min(640px,calc(100vh-120px))] w-[400px] overflow-y-auto rounded-sm border-[1.5px] bg-superficie p-5 focus:outline-none"
+                className="flotante z-40 max-h-[min(640px,calc(100vh-120px))] w-[400px] overflow-y-auto rounded-xl border border-linea bg-superficie p-5 shadow-suave focus:outline-none"
               >
                 <Guia
                   onRecorrido={() => {
@@ -185,8 +191,8 @@ function Guia({ onRecorrido }: { onRecorrido: () => void }) {
   return (
     <>
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="titular text-[19px]">Cómo construir tu diagrama</h2>
-        <button type="button" onClick={onRecorrido} className="shrink-0 text-[12.5px] enlace">
+        <h2 className="text-[19px] font-semibold tracking-[-0.01em]">Cómo construir tu diagrama</h2>
+        <button type="button" onClick={onRecorrido} className="shrink-0 text-[12.5px] font-medium enlace">
           Ver el recorrido
         </button>
       </div>
@@ -224,13 +230,10 @@ export function EstadoNotacion({ observaciones, onIrA }: { observaciones: readon
   );
 
   return (
-    <div data-recorrido="estado" className="nodrag nopan absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2.5 text-[12.5px]">
+    <div data-recorrido="estado" className="nodrag nopan absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2.5 text-[12.5px]">
       <Observaciones observaciones={observaciones} onIrA={onIrA} />
-      <span
-        aria-label={`${plural(cuenta.entidades, "entidad", "entidades")} · ${plural(cuenta.relaciones, "relación", "relaciones")} · ${plural(cuenta.atributos, "atributo", "atributos")}`}
-        className="bg-lienzo/85 px-1 font-mono text-[12px] tabular-nums text-tinta-2"
-      >
-        {cuenta.entidades} E · {cuenta.relaciones} R · {cuenta.atributos} A
+      <span className="rounded-md bg-lienzo/85 px-1 tabular-nums text-tinta-2">
+        {plural(cuenta.entidades, "entidad", "entidades")} · {plural(cuenta.relaciones, "relación", "relaciones")} · {plural(cuenta.atributos, "atributo", "atributos")}
       </span>
     </div>
   );
@@ -259,7 +262,7 @@ export function EstadoDelGuardado({ estado, onGuardar }: IndicadorGuardado) {
         onClick={onGuardar}
         disabled={estado === "guardado" || estado === "guardando"}
         aria-live="polite"
-        className={`relative -ml-1.5 inline-flex h-7 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-sm px-1.5 font-mono text-[12px] lowercase transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
+        className={`relative -ml-1.5 inline-flex h-7 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[12.5px] transition-colors disabled:cursor-default disabled:hover:bg-transparent ${color}`}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           <m.span
@@ -295,7 +298,7 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
     if (!hay) setAbierto(false);
   }, [hay]);
 
-  const pastilla = "inline-flex h-8 items-center gap-1.5 rounded-sm border bg-superficie px-3 font-medium";
+  const pastilla = "inline-flex h-8 items-center gap-1.5 rounded-full border bg-superficie px-3 font-medium shadow-hoja";
 
   if (!hay) {
     return (
@@ -322,7 +325,7 @@ function Observaciones({ observaciones, onIrA }: { observaciones: readonly Obser
           collisionPadding={12}
           aria-label="Observaciones de notación"
           onOpenAutoFocus={(e) => e.preventDefault()}
-          className="flotante z-40 flex max-h-[320px] w-[380px] flex-col overflow-hidden border-[1.5px] border-tinta bg-superficie focus:outline-none"
+          className="flotante z-40 flex max-h-[320px] w-[380px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-suave focus:outline-none"
         >
           <header className="border-b border-linea px-4 py-2.5">
             <h2 className="text-[12.5px] font-medium text-tinta-2">Observaciones de notación</h2>

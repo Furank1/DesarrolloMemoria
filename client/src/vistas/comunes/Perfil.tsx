@@ -9,8 +9,8 @@ import { useSesion } from "../../estado/sesion";
 
 function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="mb-6 max-w-[720px] border-[1.5px] border-tinta bg-superficie p-7">
-      <h2 className="mb-5 titular text-[20px] text-tinta">{titulo}</h2>
+    <section className="mb-6 max-w-[720px] rounded-xl border border-linea bg-superficie p-7">
+      <h2 className="titular mb-5 text-[22.4px] font-bold text-tinta">{titulo}</h2>
       {children}
     </section>
   );
@@ -88,7 +88,7 @@ function DatosCuenta({ usuario }: { usuario: UsuarioPublico }) {
         ) : null}
         <div className="mb-4 flex items-center gap-2 text-[13px]">
           <span className="text-[13px] font-medium text-tinta">Rol</span>
-          <span className="rounded-sm bg-acento-suave px-2.5 py-[3px] text-[12px] font-medium text-acento">
+          <span className="rounded-full bg-acento-suave px-2.5 py-[3px] text-[12px] font-medium text-acento">
             {usuario.rol === "docente" ? "Docente" : "Estudiante"}
           </span>
           <span className="text-tinta-3">Se define al crear la cuenta y no se puede cambiar.</span>

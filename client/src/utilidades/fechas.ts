@@ -19,3 +19,14 @@ export function fechaRelativa(texto: string, ahora = Date.now()): string {
   const hora = fecha.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
   return `${formatearFecha(texto)}, ${hora}`;
 }
+
+/** "Hoy", "Ayer", "12 oct." o, si es de otro año, "12 oct. 2025": la fecha de una fila, sin hora. */
+export function fechaCorta(texto: string, ahora = new Date()): string {
+  const fecha = new Date(`${texto.replace(" ", "T")}Z`);
+  if (Number.isNaN(fecha.getTime())) return texto;
+  const dia = (f: Date) => new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
+  const dias = Math.round((dia(ahora) - dia(fecha)) / 86_400_000);
+  if (dias === 0) return "Hoy";
+  if (dias === 1) return "Ayer";
+  return fecha.toLocaleDateString("es-CL", { day: "numeric", month: "short", ...(fecha.getFullYear() === ahora.getFullYear() ? {} : { year: "numeric" }) });
+}

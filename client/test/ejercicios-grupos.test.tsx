@@ -103,11 +103,11 @@ describe("HU-12 ejercicios (cliente)", () => {
     expect(await screen.findByRole("link", { name: "Biblioteca" })).toBeInTheDocument();
     expect(screen.getByText("Sin indicar")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "borrador" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Borradores/ }));
     expect(screen.queryByRole("link", { name: "Biblioteca" })).toBeNull();
     expect(screen.getByRole("link", { name: "Clínica veterinaria" })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "todos" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Todos/ }));
     fireEvent.change(screen.getByLabelText("Filtrar por dificultad"), { target: { value: "basico" } });
     expect(screen.queryByRole("link", { name: "Clínica veterinaria" })).toBeNull();
 
@@ -223,15 +223,25 @@ describe("HU-17 avance del grupo (cliente)", () => {
     // Dos filas de encabezado: los niveles y, debajo, sus ejercicios.
     const filas = await within(seccion).findAllByRole("row");
     expect(within(filas[2]!).getByText("Ana Pérez")).toBeInTheDocument();
-    expect(within(filas[2]!).getByText("Básico · 0 de 2")).toBeInTheDocument();
-    expect(within(seccion).getByRole("columnheader", { name: /Hotel\s*1 de 2/ })).toBeInTheDocument();
-    expect(within(seccion).getByText("Nivel alcanzado: 1 en Básico, 1 en Intermedio.")).toBeInTheDocument();
+    // Nivel alcanzado (el primero de dos) y completados.
+    expect(within(filas[2]!).getByText("1 de 2")).toBeInTheDocument();
+    expect(within(filas[2]!).getByText("0", { selector: "strong" })).toBeInTheDocument();
+    expect(within(seccion).getByRole("columnheader", { name: "Hotel" })).toBeInTheDocument();
+    // Al pie, cuántos completaron cada ejercicio.
+    expect(within(filas.at(-1)!).getByTitle("Hotel: 1 de 2")).toHaveTextContent("1");
+    // Clínica es de un nivel que Ana todavía no abre.
+    expect(within(filas[2]!).getByRole("img", { name: "Ana Pérez en «Clínica»: nivel bloqueado" })).toBeInTheDocument();
     expect(within(seccion).getByRole("link", { name: /Ver la solución de Camila Rojas en «Hotel»/ })).toHaveAttribute("href", "/docente/grupos/3/soluciones/5/7");
     // Sin empezar no hay nada que abrir.
     expect(within(seccion).queryByRole("link", { name: /«Clínica»/ })).toBeNull();
 
-    fireEvent.change(within(seccion).getByRole("combobox"), { target: { value: "mas" } });
+    fireEvent.click(within(seccion).getByRole("radio", { name: "Por avance" }));
     expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Camila Rojas")).toBeInTheDocument();
+
+    // La búsqueda deja solo a quien coincide.
+    fireEvent.change(within(seccion).getByLabelText("Buscar integrante"), { target: { value: "ana" } });
+    expect(within(seccion).queryByText("Camila Rojas")).toBeNull();
+    expect(within(seccion).getByText(/Mostrando 1 de 2 integrantes/)).toBeInTheDocument();
   });
 
   it("sin pestaña indicada, un grupo con integrantes y ruta abre en el avance", async () => {
@@ -244,16 +254,33 @@ describe("HU-17 avance del grupo (cliente)", () => {
     avance = {
       ...avance,
       integrantes: [
-        { ...(avance.integrantes[0] as object), ultimaActividad: "2026-10-01 10:00:00" },
+        { ...(avance.integrantes[0] as object), ultimaActividad: "2026-01-01 10:00:00" },
         { ...(avance.integrantes[1] as object), ultimaActividad: null },
       ],
     };
     montar("/docente/grupos/3?vista=avance");
     const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
     expect(await within(seccion).findByText("Aún no empieza la ruta")).toBeInTheDocument();
-    expect(within(seccion).getByText("Trabajó el 01-10-2026")).toBeInTheDocument();
-    fireEvent.change(within(seccion).getByRole("combobox"), { target: { value: "actividad" } });
+    expect(within(seccion).getByText("Última actividad: 01-01-2026")).toBeInTheDocument();
+    fireEvent.click(within(seccion).getByRole("radio", { name: "Por actividad" }));
     expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Ana Pérez")).toBeInTheDocument();
+  });
+
+  it("desde el inicio, muestra solo a quienes llevan días sin actividad y deja quitar el filtro", async () => {
+    avance = {
+      ...avance,
+      integrantes: [
+        { ...(avance.integrantes[0] as object), ultimaActividad: new Date().toISOString().slice(0, 19).replace("T", " ") },
+        { ...(avance.integrantes[1] as object), ultimaActividad: "2026-01-01 10:00:00" },
+      ],
+    };
+    montar("/docente/grupos/3?vista=avance&filtro=inactivos");
+    const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
+    expect(await within(seccion).findByText("Ana Pérez")).toBeInTheDocument();
+    expect(within(seccion).queryByText("Camila Rojas")).toBeNull();
+    expect(within(seccion).getByText(/1 integrante lleva más de 7 días sin tocar la ruta/)).toBeInTheDocument();
+    fireEvent.click(within(seccion).getByRole("button", { name: "Quitar" }));
+    expect(await within(seccion).findByText("Camila Rojas")).toBeInTheDocument();
   });
 
   it("abre la pestaña que indica la dirección", async () => {

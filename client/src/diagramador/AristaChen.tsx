@@ -81,7 +81,7 @@ export function AristaChen({ id, source, target, data, selected }: EdgeProps<Ari
           {data.letra}
         </button>
         {data.rol ? (
-          <div style={estilo(rol)} className={`pointer-events-none absolute whitespace-nowrap rounded-[4px] bg-lienzo/95 px-1 font-serif text-[12px] italic leading-4 ${selected ? "text-acento" : "text-tinta-3"}`}>
+          <div style={estilo(rol)} className={`pointer-events-none absolute whitespace-nowrap rounded-[4px] bg-lienzo/95 px-1 font-mono text-[12px] leading-4 ${selected ? "text-acento" : "text-tinta-3"}`}>
             {data.rol}
           </div>
         ) : null}

@@ -91,7 +91,7 @@ describe("HU-18 vista Acceso a IA", () => {
 
     expect(await screen.findByRole("button", { name: "Probar conexión" })).toBeInTheDocument();
     expect(peticiones.find((p) => p.metodo === "PUT")?.cuerpo).toEqual({ proveedor: "openrouter", clave: CLAVE, modelo: "meta/llama:free" });
-    expect(screen.getByText("•••• wxyz")).toBeInTheDocument();
+    expect(screen.getByText(/Termina en/)).toHaveTextContent("Termina en wxyz");
     expect(document.body.innerHTML).not.toContain(CLAVE);
   });
 
@@ -145,7 +145,6 @@ describe("HU-18 vista Acceso a IA", () => {
   it("avisa qué datos se envían al proveedor y que el uso se cobra a la cuenta", async () => {
     montar();
     await screen.findByRole("heading", { name: "¿Qué proveedor usarás?" });
-    expect(screen.getByText("El uso se cobra a tu cuenta")).toBeInTheDocument();
-    expect(screen.getByText(/minimundo del ejercicio, su diagrama de referencia y tu solución/)).toBeInTheDocument();
+    expect(screen.getByText(/se descuenta de la cuota o el saldo de tu cuenta/)).toHaveTextContent(/minimundo del ejercicio, su diagrama de referencia y tu solución/);
   });
 });

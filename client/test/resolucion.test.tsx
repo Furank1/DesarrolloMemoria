@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { Diagrama } from "@der/shared";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { guardarToken } from "../src/api/cliente";
+import { ESPERA_GUARDADO_MS } from "../src/diagramador/useGuardado";
 import { useSesion } from "../src/estado/sesion";
 import { useAccesoIA } from "../src/ia/estado";
 
@@ -13,10 +15,30 @@ function respuesta(estado: number, cuerpo?: unknown) {
 const estudiante = { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", rol: "estudiante", estado: "activa" };
 const RESOLUCION = {
   ejercicio: { id: 2, titulo: "Clínica", minimundo: "Una clínica atiende mascotas.", dificultad: "intermedio" },
-  diagrama: { id: 9, titulo: "Clínica", enunciado: "", ejercicioId: 2, contenido: { version: 1, nodos: [], aristas: [] }, actualizadoEn: "2026-10-08 12:00:00" },
+  diagrama: { id: 9, titulo: "Clínica", enunciado: "", ejercicioId: 2, contenido: { version: 1, nodos: [], aristas: [] } as Diagrama, actualizadoEn: "2026-10-08 12:00:00" },
   terminadoEn: null,
 };
 
+/**
+ * Solución guardada antes de que las conexiones se anclaran a una cruz (o
+ * sembrada sin anclas): el diagramador las ancla al abrirla.
+ */
+const SIN_ANCLAS: Diagrama = {
+  version: 1,
+  nodos: [
+    { id: "ent-1", tipo: "entidad", nombre: "Mascota", x: 0, y: 0, debil: false },
+    { id: "rel-1", tipo: "relacion", nombre: "Atiende", x: 260, y: 0, identificadora: false },
+    { id: "ent-2", tipo: "entidad", nombre: "Veterinario", x: 520, y: 0, debil: false },
+    { id: "atr-1", tipo: "atributo", nombre: "Chip", x: 0, y: -140, clave: "clave", multivaluado: false, derivado: false, compuesto: false },
+  ],
+  aristas: [
+    { id: "con-1", tipo: "participacion", relacion: "rel-1", entidad: "ent-1", participacion: "parcial", cardinalidad: "N" },
+    { id: "con-2", tipo: "participacion", relacion: "rel-1", entidad: "ent-2", participacion: "total", cardinalidad: "1" },
+    { id: "con-3", tipo: "pertenencia", duenio: "ent-1", atributo: "atr-1" },
+  ],
+};
+
+let resolucion: typeof RESOLUCION;
 let peticiones: { metodo: string; url: string; cuerpo?: unknown }[];
 let terminado: boolean;
 
@@ -45,6 +67,7 @@ beforeEach(() => {
   guardarToken("t");
   useSesion.setState({ usuario: null, cargando: true });
   useAccesoIA.setState({ acceso: null, error: null, cargando: false });
+  resolucion = RESOLUCION;
   peticiones = [];
   terminado = false;
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
@@ -53,13 +76,13 @@ beforeEach(() => {
     peticiones.push({ metodo, url, cuerpo: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: estudiante });
     if (url.endsWith("/acceso-ia")) return respuesta(200, { acceso: { estado: "sin-configurar", proveedor: null, modelo: null, sufijo: null, verificadoEn: null, actualizadoEn: null } });
-    if (url.endsWith("/resolucion/2") && metodo === "POST") return respuesta(200, RESOLUCION);
+    if (url.endsWith("/resolucion/2") && metodo === "POST") return respuesta(200, resolucion);
     if (url.endsWith("/resolucion/2/terminado")) {
       terminado = true;
       return respuesta(200, { terminadoEn: "2026-10-08 13:00:00" });
     }
     if (url.endsWith("/progresion")) return respuesta(200, { grupos: [ruta()] });
-    if (url.endsWith("/diagramas/9")) return respuesta(200, { diagrama: RESOLUCION.diagrama });
+    if (url.endsWith("/diagramas/9")) return respuesta(200, { diagrama: resolucion.diagrama });
     return respuesta(404, { error: "no" });
   });
 });
@@ -76,10 +99,6 @@ function montar(ruta: string) {
 }
 
 describe("HU-13 ejercicios del estudiante", () => {
-  // Como en retroalimentacion.test.tsx: la vista diferida (con el diagramador) se compila aquí, con su propio
-  // plazo, y no dentro del primer caso, que con toda la suite en paralelo superaba los 5 s.
-  beforeAll(() => import("../src/vistas/estudiante/ResolverEjercicio"), 30_000);
-
   it("abre un ejercicio con su minimundo y lo marca como terminado", async () => {
     montar("/estudiante/ejercicios/2");
     expect(await screen.findByRole("heading", { name: "Clínica" })).toBeInTheDocument();
@@ -115,5 +134,33 @@ describe("HU-13 ejercicios del estudiante", () => {
     // El esqueleto ya muestra el título que viaja con la navegación; el minimundo llega con el ejercicio.
     expect(await screen.findByText("Una clínica atiende mascotas.", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sección 1" })).toHaveAttribute("href", "/estudiante/grupos/4");
+  });
+});
+
+describe("HU-09 guardado automático al resolver", () => {
+  const guardados = () => peticiones.filter((p) => p.metodo === "PUT" && p.url.endsWith("/diagramas/9"));
+
+  it("abrir y cerrar un ejercicio sin editarlo no lo guarda, aunque el diagramador ancle sus conexiones", async () => {
+    resolucion = { ...RESOLUCION, diagrama: { ...RESOLUCION.diagrama, contenido: SIN_ANCLAS } };
+    const { unmount } = montar("/estudiante/ejercicios/2");
+    expect(await screen.findByText("Mascota")).toBeInTheDocument();
+    // Más que la espera del autoguardado: si al montarse algo contara como cambio, ya se habría enviado.
+    await new Promise((r) => setTimeout(r, ESPERA_GUARDADO_MS + 300));
+    expect(screen.queryByText("Cambios sin guardar")).not.toBeInTheDocument();
+    unmount();
+    expect(guardados()).toEqual([]);
+  });
+
+  it("al editarlo guarda el cambio junto con las anclas", async () => {
+    resolucion = { ...RESOLUCION, diagrama: { ...RESOLUCION.diagrama, contenido: SIN_ANCLAS } };
+    montar("/estudiante/ejercicios/2");
+    fireEvent.doubleClick(await screen.findByText("Mascota"));
+    const campo = await screen.findByRole("textbox", { name: "Nombre del elemento" });
+    fireEvent.change(campo, { target: { value: "Paciente" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    await waitFor(() => expect(guardados()).toHaveLength(1), { timeout: ESPERA_GUARDADO_MS + 2000 });
+    const { contenido } = guardados()[0]!.cuerpo as { contenido: Diagrama };
+    expect(contenido.nodos.find((n) => n.id === "ent-1")?.nombre).toBe("Paciente");
+    expect(contenido.aristas.every((a) => "anclaRelacion" in a || "anclaDuenio" in a)).toBe(true);
   });
 });

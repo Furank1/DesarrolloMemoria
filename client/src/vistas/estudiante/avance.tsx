@@ -64,6 +64,28 @@ export function BarraAvance({ ruta, className = "" }: { ruta: RutaEstudiante; cl
   );
 }
 
+/** Los niveles de la ruta que tienen ejercicios y cuántos de ellos ya están abiertos. */
+export function nivelesDe(ruta: RutaEstudiante) {
+  const niveles = ruta.niveles.filter((n) => n.ejercicios.length);
+  return { niveles, alcanzado: niveles.filter((n) => n.desbloqueado).length };
+}
+
+/** Barra de niveles: un tramo por nivel con ejercicios, lleno según lo terminado en él. */
+export function BarraNiveles({ ruta, className = "" }: { ruta: RutaEstudiante; className?: string }) {
+  return (
+    <span aria-hidden="true" className={`grid auto-cols-fr grid-flow-col gap-1 ${className}`}>
+      {nivelesDe(ruta).niveles.map((n) => {
+        const hechos = n.ejercicios.filter((e) => e.estado === "terminado").length;
+        return (
+          <span key={n.nivel} className="h-1.5 overflow-hidden rounded-[3px] bg-linea">
+            <span className="block h-full rounded-[3px] bg-acento" style={{ width: `${(hechos / n.ejercicios.length) * 100}%` }} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Un ejercicio de las rutas del estudiante, con el grupo por el que se abre (HU-16). */
 export interface EjercicioDeRuta extends EjercicioDisponible {
   grupo: { id: number; nombre: string };

@@ -51,9 +51,24 @@ describe("HU-05 cuentas (cliente)", () => {
     expect(screen.getByText("Tomás Muñoz")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Buscar por nombre o correo"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "activa" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Activas/ }));
     expect(screen.getByText("Camila Rojas")).toBeInTheDocument();
     expect(screen.queryByText("Tomás Muñoz")).toBeNull();
+  });
+
+  it("filtra a los estudiantes activos sin grupo y lo dice en la bajada", async () => {
+    cuentas.push({ id: 4, nombre: "Ana Pérez", correo: "ana@u.cl", estado: "activa", creadoEn: "2026-10-01 12:00:00", desactivadoEn: null, grupos: [] });
+    try {
+      montar();
+      expect(await screen.findByText("Un estudiante se registró y todavía no tiene grupo. Agrégalo para que vea una ruta.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("radio", { name: /Sin grupo/ }));
+      expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
+      // Tomás tampoco tiene grupo, pero su cuenta está desactivada.
+      expect(screen.queryByText("Tomás Muñoz")).toBeNull();
+      expect(screen.getByRole("link", { name: "Agregar a un grupo" })).toHaveAttribute("href", "/docente/grupos");
+    } finally {
+      cuentas.pop();
+    }
   });
 
   it("advierte lo que se pierde y exige escribir el correo antes de eliminar", async () => {

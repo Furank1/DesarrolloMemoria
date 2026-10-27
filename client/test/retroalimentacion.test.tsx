@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { huellaSemantica, type Diagrama } from "@der/shared";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -69,7 +68,6 @@ beforeEach(() => {
     if (url.endsWith("/retroalimentacion/7") && metodo === "GET") return respuesta(200, { retroalimentaciones: historial });
     if (url.endsWith("/retroalimentacion/7") && metodo === "POST") return responderPost(init);
     if (url.endsWith("/diagramas/7")) return respuesta(200, { diagrama: {} });
-    if (url.endsWith("/resolucion/3/terminado")) return respuesta(200, { terminadoEn: "2026-10-08 13:00:00" });
     return respuesta(404, { error: "no" });
   });
 });
@@ -152,16 +150,6 @@ describe("HU-19 panel de retroalimentación", () => {
     expect(await within(panel).findByText("Buen comienzo.")).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: "Ir a Alumno en el diagrama" })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: /Pide, ya no está en tu diagrama/ })).toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("si la última revisión no deja nada por atender, ofrece marcar la solución como terminada (HU-13)", async () => {
-    historial = [{ ...RETRO, observaciones: [RETRO.observaciones[0]!], huella: huellaSemantica(COMPLETO as Diagrama) }];
-    montar();
-    const panel = await abrirVentana();
-    fireEvent.click(await within(panel).findByRole("button", { name: "Marcar como terminado" }));
-    await waitFor(() => expect(peticiones.some((p) => p.metodo === "PUT" && p.url.endsWith("/resolucion/3/terminado"))).toBe(true));
-    expect(await screen.findByRole("switch", { name: "Terminado" })).toHaveAttribute("aria-checked", "true");
-    await waitFor(() => expect(within(panel).queryByRole("button", { name: "Marcar como terminado" })).toBeNull());
   });
 
   it("explica un error del proveedor con su acción y permite cancelar la espera", async () => {

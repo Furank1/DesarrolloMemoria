@@ -5,22 +5,27 @@ interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
   etiqueta: string;
   error?: string;
   ayuda?: ReactNode;
+  /** Un enlace en la línea de la etiqueta, a la derecha (por ejemplo, para recuperar la contraseña). */
+  junto?: ReactNode;
 }
 
-/** Clases comunes de los campos de texto: fondo blanco, borde de tinta y contorno de tinta al enfocar. */
+/** Clases comunes de los campos de texto: fondo de papel, borde cálido y anillo azul al enfocar. */
 export function clasesCampo(error?: string) {
-  return `w-full rounded-sm border-[1.5px] bg-superficie px-3 py-[10px] text-[15px] text-tinta outline-none placeholder:text-tinta-3
-    focus:outline-2 focus:outline-offset-1 focus:outline-tinta
-    ${error ? "border-error" : "border-tinta"}`;
+  return `w-full rounded-md border bg-superficie px-3.5 py-[10px] text-[15px] text-tinta outline-none transition placeholder:text-tinta-3
+    hover:border-tinta-4 focus:border-acento focus:ring-[3px] focus:ring-acento-suave
+    ${error ? "border-error" : "border-linea-2"}`;
 }
 
-export function Campo({ etiqueta, error, ayuda, id, className = "", ...resto }: CampoProps) {
+export function Campo({ etiqueta, error, ayuda, junto, id, className = "", ...resto }: CampoProps) {
   const idCampo = id ?? resto.name;
   return (
     <div className="mb-4 flex flex-col gap-1.5">
-      <label htmlFor={idCampo} className="text-[13px] font-medium text-tinta">
-        {etiqueta}
-      </label>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={idCampo} className="text-[14px] font-semibold text-tinta">
+          {etiqueta}
+        </label>
+        {junto ? <span className="text-[14px] font-medium text-tinta-2 [&_a:hover]:text-acento">{junto}</span> : null}
+      </div>
       <input
         id={idCampo}
         aria-invalid={error ? true : undefined}
@@ -48,7 +53,7 @@ export function Seleccion({ className = "", children, ...resto }: SelectHTMLAttr
     <span className="relative inline-flex">
       <select
         {...resto}
-        className={`h-9 w-full cursor-pointer appearance-none rounded-sm border-[1.5px] border-tinta bg-superficie pl-3 pr-9 text-[13.5px] text-tinta outline-none focus:outline-2 focus:outline-offset-1 focus:outline-tinta ${className}`}
+        className={`h-9 w-full cursor-pointer appearance-none rounded-md border border-linea-2 bg-superficie pl-3 pr-9 text-[14px] text-tinta outline-none transition hover:border-tinta-4 focus:border-acento focus:ring-[3px] focus:ring-acento-suave ${className}`}
       >
         {children}
       </select>
@@ -62,16 +67,15 @@ export type VarianteBoton = "primario" | "normal" | "silencioso" | "peligro" | "
 /** Clases de un botón; también las usan los enlaces con aspecto de botón. */
 export function clasesBoton(variante: VarianteBoton = "primario") {
   const base =
-    "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-sm px-[18px] text-[14px] font-medium transition-[background-color,border-color,color] duration-150 disabled:cursor-not-allowed disabled:opacity-45";
+    "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[14px] font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-45";
   const estilos = {
-    // Tinta con texto papel: la única acción rellena de cada vista.
-    primario: "border-[1.5px] border-pizarra bg-pizarra text-marfil hover:bg-pizarra-hover hover:border-pizarra-hover",
-    // Contorno de tinta: las demás acciones.
-    normal: "border-[1.5px] border-tinta bg-transparent text-tinta hover:bg-superficie-2",
-    silencioso: "border-[1.5px] border-transparent bg-transparent text-tinta-2 hover:bg-superficie-2 hover:text-tinta",
+    // El azul de Prusia: la acción principal de cada vista.
+    primario: "border border-pizarra bg-pizarra text-marfil hover:bg-pizarra-hover hover:border-pizarra-hover",
+    normal: "border border-linea-2 bg-superficie text-tinta hover:bg-superficie-2",
+    silencioso: "border border-transparent bg-transparent text-tinta-2 hover:bg-superficie-2 hover:text-tinta",
     // Acciones irreversibles, como eliminar una cuenta (HU-05).
-    peligro: "border-[1.5px] border-error bg-error text-sobre-intenso hover:brightness-95",
-    peligroSilencioso: "border-[1.5px] border-transparent bg-transparent text-error hover:bg-error-suave",
+    peligro: "border border-error bg-error text-sobre-intenso hover:brightness-95",
+    peligroSilencioso: "border border-transparent bg-transparent text-error hover:bg-error-suave",
   }[variante];
   return `${base} ${estilos}`;
 }
@@ -91,7 +95,7 @@ export function Aviso({ tipo = "error", children }: { tipo?: "error" | "ok" | "i
   }[tipo];
   const Icono = { error: TriangleAlert, ok: CircleCheck, info: Info }[tipo];
   return (
-    <div role={tipo === "error" ? "alert" : "status"} className={`aparecer mb-4 flex items-start gap-2.5 border-l-[3px] border-current px-3.5 py-3 text-[13.5px] leading-snug ${estilos}`}>
+    <div role={tipo === "error" ? "alert" : "status"} className={`aparecer mb-4 flex items-start gap-2.5 rounded-md px-3.5 py-3 text-[13.5px] leading-snug ${estilos}`}>
       <Icono aria-hidden="true" className="mt-[1px] h-4 w-4 shrink-0" strokeWidth={1.75} />
       <div className="min-w-0">{children}</div>
     </div>
@@ -109,7 +113,7 @@ export function AreaTexto({ etiqueta, error, ayuda, id, className = "", ...resto
   const idCampo = id ?? resto.name;
   return (
     <div className="mb-4 flex flex-col gap-1.5">
-      <label htmlFor={idCampo} className="text-[13px] font-medium text-tinta">
+      <label htmlFor={idCampo} className="text-[14px] font-semibold text-tinta">
         {etiqueta}
       </label>
       <textarea

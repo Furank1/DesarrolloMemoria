@@ -1,5 +1,5 @@
-import { EyeOff, Lock, Send, Wallet } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Lock } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Hueso } from "../../componentes/Esqueletos";
 import { Aviso } from "../../componentes/Formulario";
 import { Pagina } from "../../componentes/Shell";
@@ -30,109 +30,51 @@ export function AccesoIA() {
       : "Habilita la retroalimentación automática sobre tus soluciones a los ejercicios.";
 
   return (
-    <Pagina titulo="Acceso a IA" bajada={`Conecta tu propia cuenta de un proveedor de modelos de lenguaje. ${habilita}`}>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
-          {error ? (
-            <Aviso>
-              {error}{" "}
-              <button type="button" className="font-medium underline underline-offset-2" onClick={() => void cargar(true)}>
-                Reintentar
-              </button>
-            </Aviso>
-          ) : null}
+    <Pagina titulo="Acceso a IA" bajada={`La retroalimentación usa tu propia cuenta de un proveedor. Conéctala una vez y elige el modelo. ${habilita}`}>
+      <div className="max-w-[760px]">
+        {error ? (
+          <Aviso>
+            {error}{" "}
+            <button type="button" className="font-medium underline underline-offset-2" onClick={() => void cargar(true)}>
+              Reintentar
+            </button>
+          </Aviso>
+        ) : null}
 
-          {!acceso && cargando ? (
-            <div role="status" aria-label="Cargando tu acceso a IA" className="border-[1.5px] border-tinta bg-superficie p-6">
-              <div className="mb-5 flex items-center gap-4">
-                <Hueso className="h-11 w-11 rounded-[10px]" />
-                <div className="flex-1 space-y-2">
-                  <Hueso className="h-4 w-40 rounded" />
-                  <Hueso className="h-3 w-56 rounded" />
-                </div>
-              </div>
-              <Hueso className="h-16 rounded-md" />
-            </div>
-          ) : null}
+        {!acceso && cargando ? (
+          <div role="status" aria-label="Cargando tu acceso a IA" className="space-y-3">
+            {[0, 1, 2].map((i) => (
+              <Hueso key={i} className="h-[64px] rounded-md" />
+            ))}
+          </div>
+        ) : null}
 
-          {acceso && configurado && !edicion ? (
-            <EstadoDelAcceso acceso={acceso} onCambiarModelo={() => setEdicion("modelo")} onReemplazar={() => setEdicion("nuevo")} />
-          ) : null}
+        {acceso && configurado && !edicion ? (
+          <EstadoDelAcceso acceso={acceso} onCambiarModelo={() => setEdicion("modelo")} onReemplazar={() => setEdicion("nuevo")} />
+        ) : null}
 
-          {acceso && (!configurado || edicion) ? (
-            <section aria-label="Configurar el acceso a IA" className="border-[1.5px] border-tinta bg-superficie p-6 sm:p-7">
-              {!configurado && !edicion ? <Bienvenida /> : null}
-              <Asistente
-                key={edicion ?? "inicial"}
-                modo={edicion === "modelo" ? "modelo" : "nuevo"}
-                acceso={edicion ? acceso : null}
-                onTerminar={() => setEdicion(null)}
-                onCancelar={edicion ? () => setEdicion(null) : undefined}
-              />
-            </section>
-          ) : null}
-        </div>
+        {acceso && (!configurado || edicion) ? (
+          <section aria-label="Configurar el acceso a IA">
+            <Asistente
+              key={edicion ?? "inicial"}
+              modo={edicion === "modelo" ? "modelo" : "nuevo"}
+              acceso={edicion ? acceso : null}
+              onTerminar={() => setEdicion(null)}
+              onCancelar={edicion ? () => setEdicion(null) : undefined}
+            />
+          </section>
+        ) : null}
 
-        <aside aria-label="Cómo se usa tu clave" className="border-[1.5px] border-tinta bg-superficie-2/50 p-5">
-          <h2 className="mb-4 titular text-[17px] text-tinta">{configurado ? "Cómo se usa tu clave" : "Antes de conectar"}</h2>
-          <ul className="space-y-4">
-            <Nota icono={<Lock className="h-4 w-4" strokeWidth={1.75} />} titulo="Tu clave queda cifrada">
-              No se vuelve a mostrar completa y es de uso exclusivo de tu cuenta: nadie más en la plataforma puede verla ni usarla.
-            </Nota>
-            <Nota icono={<Wallet className="h-4 w-4" strokeWidth={1.75} />} titulo="El uso se cobra a tu cuenta">
-              Cada consulta se descuenta de la cuota o el saldo de tu cuenta del proveedor. La plataforma no cubre costos ni fija límites de gasto: revisa los de tu plan.
-            </Nota>
-            <Nota icono={<Send className="h-4 w-4" strokeWidth={1.75} />} titulo="Qué se envía al proveedor">
-              {rol === "docente"
-                ? "La imagen que importes y las instrucciones para convertirla."
-                : "El minimundo del ejercicio, su diagrama de referencia y tu solución."}{" "}
-              Aplican las condiciones de uso del proveedor; en los niveles gratuitos, puede usar esos datos para mejorar sus modelos.
-            </Nota>
-            <Nota icono={<EyeOff className="h-4 w-4" strokeWidth={1.75} />} titulo="Puedes quitarla cuando quieras">
-              Al eliminar el acceso se borra la clave guardada. Para invalidarla del todo, revócala también en la consola del proveedor.
-            </Nota>
-          </ul>
-        </aside>
+        <p className="mt-8 flex gap-3.5 text-[14px] leading-relaxed text-tinta-2">
+          <Lock aria-hidden="true" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-tinta-3" strokeWidth={1.5} />
+          <span>
+            La clave se guarda cifrada, es de uso exclusivo de tu cuenta y nunca vuelve a mostrarse. El navegador no se comunica con el proveedor: cada consulta pasa por el
+            servidor de ERudito, con {rol === "docente" ? "la imagen que importes" : "el minimundo del ejercicio, su diagrama de referencia y tu solución"}, y se
+            descuenta de la cuota o el saldo de tu cuenta. Los niveles gratuitos de algunos proveedores pueden usar lo que envías para entrenar sus modelos. Al
+            eliminar el acceso se borra la clave; para invalidarla del todo, revócala también en la consola del proveedor.
+          </span>
+        </p>
       </div>
     </Pagina>
-  );
-}
-
-function Bienvenida() {
-  return (
-    <div className="mb-6 flex items-start gap-4 rounded-md bg-acento-suave/50 px-4 py-3.5">
-      <svg viewBox="0 0 64 40" className="h-10 w-16 shrink-0" fill="none" aria-hidden="true">
-        <rect x="2" y="12" width="26" height="16" rx="1.5" strokeWidth={1.5} fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" pathLength={1} className="trazar" />
-        <path d="M28 20h10" stroke="var(--color-linea-2)" strokeWidth={1.5} strokeLinecap="round" pathLength={1} className="trazar" style={{ animationDelay: "0.3s" }} />
-        <path
-          d="M51 8l11 12-11 12-11-12z"
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-          fill="var(--color-acento-suave)"
-          stroke="var(--color-acento)"
-          pathLength={1}
-          className="trazar"
-          style={{ animationDelay: "0.15s" }}
-        />
-        <path d="M51 15v10M46 20h10" stroke="var(--color-acento)" strokeWidth={1.5} strokeLinecap="round" pathLength={1} className="trazar" style={{ animationDelay: "0.6s" }} />
-      </svg>
-      <p className="text-[13.5px] leading-relaxed text-tinta-2">
-        Aún no conectas un proveedor. Toma un par de minutos: eliges el servicio, pegas la clave que te entrega y escoges el modelo.
-      </p>
-    </div>
-  );
-}
-
-function Nota({ icono, titulo, children }: { icono: ReactNode; titulo: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span aria-hidden="true" className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-superficie text-tinta-2">
-        {icono}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-tinta">{titulo}</p>
-        <p className="mt-0.5 text-[12.5px] leading-relaxed text-tinta-2">{children}</p>
-      </div>
-    </li>
   );
 }
