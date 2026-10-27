@@ -5,7 +5,7 @@ import { useTema, type PreferenciaTema } from "../estado/tema";
 import { RESORTE } from "../movimiento";
 import { Pista } from "./Pista";
 
-const OPCIONES: { valor: PreferenciaTema; texto: string; Icono: typeof Sun }[] = [
+export const OPCIONES_TEMA: { valor: PreferenciaTema; texto: string; Icono: typeof Sun }[] = [
   { valor: "sistema", texto: "Sistema", Icono: Monitor },
   { valor: "claro", texto: "Claro", Icono: Sun },
   { valor: "oscuro", texto: "Oscuro", Icono: Moon },
@@ -21,7 +21,7 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
   const grupo = useId();
   return (
     <div role="group" aria-label="Tema de la interfaz" className={`flex rounded-md bg-superficie-2 p-[3px] ${className}`}>
-      {OPCIONES.map(({ valor, texto, Icono }) => {
+      {OPCIONES_TEMA.map(({ valor, texto, Icono }) => {
         const activo = preferencia === valor;
         return (
           <button
@@ -45,7 +45,7 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
   );
 }
 
-/** Botón redondo junto al avatar: pasa de claro a oscuro y vuelta. La preferencia "sistema" se elige en el perfil. */
+/** Botón redondo de las vistas de acceso: pasa de claro a oscuro y vuelta. Con sesión, el tema se elige en el menú de la cuenta. */
 export function BotonTema({ className = "" }: { className?: string }) {
   const tema = useTema((s) => s.tema);
   const fijar = useTema((s) => s.fijar);

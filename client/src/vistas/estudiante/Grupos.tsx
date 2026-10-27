@@ -24,7 +24,7 @@ export function GruposEstudiante() {
   }, []);
 
   return (
-    <Pagina titulo="Mis grupos" bajada="Cada grupo tiene su propia ruta de ejercicios. Elige uno para seguir avanzando.">
+    <Pagina titulo="Mis grupos">
       {error ? (
         <EstadoIlustrado ilustracion={<IlustracionError />} titulo="No se pudieron cargar tus grupos">
           {error}

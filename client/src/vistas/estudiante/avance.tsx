@@ -124,6 +124,37 @@ export function pendientesDe(todos: EjercicioDeRuta[]): EjercicioDeRuta[] {
   return [...enCurso, ...sinEmpezar];
 }
 
+/** Lo que le queda al estudiante en el nivel en que está del grupo en que trabajó por última vez. */
+export interface PendientesDelGrupo {
+  ruta: RutaEstudiante;
+  nivel: Dificultad;
+  faltan: number;
+  /** Falso si aún no guarda ningún ejercicio: entonces se toma el primer grupo con ruta. */
+  trabajado: boolean;
+}
+
+/**
+ * El grupo en que guardó una solución más recientemente y, en él, cuántos
+ * ejercicios le faltan del nivel más alto que tiene desbloqueado. Si un
+ * ejercicio está en varios grupos, cuenta el primero que lo tiene abierto.
+ * Null si ningún grupo tiene ejercicios.
+ */
+export function pendientesDelUltimoGrupo(grupos: RutaEstudiante[]): PendientesDelGrupo | null {
+  let reciente: { ruta: RutaEstudiante; fecha: string } | null = null;
+  for (const ruta of grupos) {
+    for (const nivel of ruta.niveles) {
+      if (!nivel.desbloqueado) continue;
+      for (const e of nivel.ejercicios) {
+        if (e.actualizadoEn && (!reciente || e.actualizadoEn > reciente.fecha)) reciente = { ruta, fecha: e.actualizadoEn };
+      }
+    }
+  }
+  const ruta = reciente?.ruta ?? grupos.find((r) => r.total > 0);
+  const actual = ruta?.niveles.filter((n) => n.desbloqueado).at(-1);
+  if (!ruta || !actual) return null;
+  return { ruta, nivel: actual.nivel, faltan: actual.faltan, trabajado: reciente !== null };
+}
+
 /** Cuántas observaciones de la revisión piden trabajo (lo que falta, sobra o hay que revisar). */
 export const pendientesDeLaRevision = (u: UltimaRetroalimentacion) => observacionesPorAtender(u.retroalimentacion);
 

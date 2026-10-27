@@ -5,7 +5,7 @@ import { BotonTema } from "./SelectorTema";
 /**
  * Contenedor común de las vistas de acceso: registro, inicio de sesión y
  * recuperación. A la izquierda (40 %) un DER sobre el lienzo punteado del
- * diagramador, «Estudiante ejercita en ERudito», con el lema debajo; a la
+ * diagramador, «Estudiante modela minimundo», con el lema debajo; a la
  * derecha (60 %) el formulario en una columna centrada, con la marca en la
  * esquina. En el HTML el formulario va primero, para que en pantallas
  * angostas quede arriba.
@@ -35,12 +35,12 @@ export function TarjetaAcceso({ titulo, bajada, children, pie }: { titulo: strin
   );
 }
 
-/** Estudiante –Ejercita– ERudito: el rombo en el acento, trazado figura a figura una sola vez al cargar. */
+/** Estudiante –Modela– Minimundo: el rombo en el acento, trazado figura a figura una sola vez al cargar. */
 function DiagramaAcceso() {
   const trazo = (orden: number) => ({ pathLength: 1, className: "trazar", style: { animationDelay: `${orden * 110 + 200}ms`, animationDuration: "900ms" } });
   const rotulo = (orden: number) => ({ className: "entrar", style: { animationDelay: `${orden * 110 + 650}ms` } });
   return (
-    <svg role="img" aria-label="Diagrama: Estudiante ejercita en ERudito" viewBox="0 0 720 120" className="w-full max-w-[760px]">
+    <svg role="img" aria-label="Diagrama: Estudiante modela minimundo" viewBox="0 0 720 120" className="w-full max-w-[760px]">
       <g fill="var(--color-superficie)" stroke="var(--color-tinta)" strokeWidth="1.6" vectorEffect="non-scaling-stroke">
         <path d="M190 60H275M445 60H530" fill="none" stroke="var(--color-tinta-2)" strokeWidth="1.4" {...trazo(3)} />
         <rect x="30" y="31" width="160" height="58" rx="2" {...trazo(0)} />
@@ -52,10 +52,10 @@ function DiagramaAcceso() {
           Estudiante
         </text>
         <text x="360" y="60" {...rotulo(3)}>
-          Ejercita
+          Modela
         </text>
         <text x="610" y="60" {...rotulo(2)}>
-          ERudito
+          Minimundo
         </text>
       </g>
     </svg>

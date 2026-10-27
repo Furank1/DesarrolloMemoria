@@ -1,10 +1,12 @@
 import { type DiagramaGuardado, type DiagramaResumen, type EstadoAccesoIA, type RutaEstudiante } from "@der/shared";
-import { ArrowRight } from "lucide-react";
+import { ETIQUETA_DIFICULTAD } from "@der/shared";
+import { ArrowRight, CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { Hueso } from "../../componentes/Esqueletos";
 import { MarcasDificultad } from "../../componentes/MarcasDificultad";
+import { Pista } from "../../componentes/Pista";
 import { Pagina } from "../../componentes/Shell";
 import { MiniaturaDiagrama } from "../../diagramador/Miniatura";
 import { useSesion } from "../../estado/sesion";
@@ -12,7 +14,7 @@ import { useAccesoIA } from "../../ia/estado";
 import { fechaRelativa } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
-import { BarraNiveles, ejerciciosDeRutas, nivelesDe, pendientesDe, type EjercicioDeRuta } from "./avance";
+import { BarraNiveles, ejerciciosDeRutas, nivelesDe, pendientesDelUltimoGrupo, type EjercicioDeRuta, type PendientesDelGrupo } from "./avance";
 
 /*
  * Inicio del estudiante. Responde, en este orden, lo que un estudiante del
@@ -51,6 +53,7 @@ export function InicioEstudiante() {
 
   const ejercicios = grupos ? ejerciciosDeRutas(grupos) : null;
   const ejercicioUltimo = ejercicios?.find((e) => e.id === ultimo?.ejercicioId) ?? null;
+  const pendientes = grupos ? pendientesDelUltimoGrupo(grupos) : undefined;
 
   return (
     <Pagina titulo={`Hola, ${nombre}`}>
@@ -74,7 +77,12 @@ export function InicioEstudiante() {
         )}
 
         <div className="grid gap-3 max-lg:grid-cols-2 lg:grid-rows-[1fr_1fr_auto]">
-          <BloqueCifra a="/estudiante/grupos" nombre={["Ejercicios", "pendientes"]} valor={ejercicios ? pendientesDe(ejercicios).length : undefined} />
+          <BloqueCifra
+            a={pendientes ? `/estudiante/grupos/${pendientes.ruta.grupo.id}` : "/estudiante/grupos"}
+            nombre={["Ejercicios", "pendientes"]}
+            valor={pendientes === undefined ? undefined : (pendientes?.faltan ?? 0)}
+            explicacion={pendientes === undefined ? undefined : explicacionPendientes(pendientes)}
+          />
           <BloqueCifra a="/estudiante/practica" nombre={["Ejercicios en", "práctica libre"]} valor={practicas?.length} />
           <EstadoIA estado={acceso?.estado ?? null} />
         </div>
@@ -166,17 +174,43 @@ function SinDiagramas() {
   );
 }
 
-/** Una cifra que lleva a su lista: el nombre a la izquierda en dos líneas y el número a la derecha. */
-function BloqueCifra({ a, nombre, valor }: { a: string; nombre: [string, string]; valor: number | undefined }) {
+/** Qué cuenta la cifra de pendientes: el nivel y el grupo de donde sale, o por qué es cero. */
+function explicacionPendientes(p: PendientesDelGrupo | null): string {
+  if (!p) return "Cuando tu docente te asigne ejercicios en un grupo, aquí verás cuántos te faltan.";
+  const donde = `en el nivel ${ETIQUETA_DIFICULTAD[p.nivel]} de ${p.ruta.grupo.nombre}`;
+  return p.trabajado ? `Ejercicios que te faltan ${donde}, el último grupo en que trabajaste.` : `Ejercicios que te faltan ${donde}. Al trabajar en otro grupo, contará ese.`;
+}
+
+/**
+ * Una cifra que lleva a su lista: el nombre a la izquierda en dos líneas y el
+ * número a la derecha. El enlace cubre la tarjeta desde un pseudoelemento,
+ * para que el ícono de la explicación no quede dentro del enlace.
+ */
+function BloqueCifra({ a, nombre, valor, explicacion }: { a: string; nombre: [string, string]; valor: number | undefined; explicacion?: string }) {
   return (
-    <Link to={a} className="flex items-center justify-between gap-4 rounded-xl border border-linea bg-superficie px-[22px] py-5 transition-colors duration-[var(--dur-rapida)] hover:border-linea-2">
+    <div className="relative flex items-center justify-between gap-4 rounded-xl border border-linea bg-superficie px-[22px] py-5 transition-colors duration-[var(--dur-rapida)] has-[a:hover]:border-linea-2">
       <span className="text-[16px] leading-[1.35] text-tinta-2">
         {nombre[0]}
         <br />
-        {nombre[1]}
+        <span className="inline-flex items-center gap-1.5">
+          <Link
+            to={a}
+            aria-label={valor === undefined ? nombre.join(" ") : `${nombre.join(" ")}: ${valor}`}
+            className="after:absolute after:inset-0 after:rounded-xl after:content-['']"
+          >
+            {nombre[1]}
+          </Link>
+          {explicacion ? (
+            <Pista texto={<span className="block max-w-[240px] py-0.5 leading-snug">{explicacion}</span>}>
+              <button type="button" aria-label={explicacion} className="relative z-[1] grid h-5 w-5 place-items-center rounded-full text-tinta-3 transition-colors hover:text-tinta">
+                <CircleAlert aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </Pista>
+          ) : null}
+        </span>
       </span>
       {valor === undefined ? <Hueso className="h-12 w-12 rounded" /> : <span className="titular text-[51.2px] font-normal leading-none tabular-nums text-tinta">{valor}</span>}
-    </Link>
+    </div>
   );
 }
 

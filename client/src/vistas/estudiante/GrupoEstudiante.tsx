@@ -59,17 +59,6 @@ export function GrupoEstudiante() {
     <Pagina
       titulo={ruta.grupo.nombre}
       bajada={ruta.grupo.descripcion || "Cada nivel se abre al completar todos los ejercicios del anterior."}
-      rotulo={
-        <nav aria-label="Migas" className="flex flex-wrap gap-2">
-          <Link to="/estudiante/grupos" className="text-tinta-2 hover:text-acento">
-            Mis grupos
-          </Link>
-          <span aria-hidden="true" className="text-linea-2">
-            /
-          </span>
-          <span>{ruta.grupo.nombre}</span>
-        </nav>
-      }
     >
       {ruta.total === 0 ? (
         <EstadoIlustrado ilustracion={<IlustracionVacio />} titulo="Aún no hay ejercicios en este grupo">

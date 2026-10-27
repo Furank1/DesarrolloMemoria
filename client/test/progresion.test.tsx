@@ -161,15 +161,34 @@ describe("HU-09, HU-16 y HU-21 inicio del estudiante", () => {
 
   it("resume los ejercicios pendientes, los diagramas de práctica y el estado del acceso a IA", async () => {
     montar("/estudiante");
-    // Pendiente solo Hotel: Biblioteca está terminado y Clínica, en un nivel bloqueado.
-    const pendientes = await screen.findByRole("link", { name: /Ejercicios\s*pendientes/ });
-    expect(pendientes).toHaveAttribute("href", "/estudiante/grupos");
-    expect(await within(pendientes).findByText("1")).toBeInTheDocument();
-    const practica = screen.getByRole("link", { name: /Ejercicios en\s*práctica libre/ });
-    expect(await within(practica).findByText("0")).toBeInTheDocument();
+    // En Básico de Sección 1 falta solo Hotel: Biblioteca está terminado y Clínica es de Intermedio, bloqueado.
+    const pendientes = await screen.findByRole("link", { name: "Ejercicios pendientes: 1" });
+    expect(pendientes).toHaveAttribute("href", "/estudiante/grupos/4");
+    expect(screen.getByRole("button", { name: "Ejercicios que te faltan en el nivel Básico de Sección 1, el último grupo en que trabajaste." })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Ejercicios en práctica libre: 0" })).toBeInTheDocument();
     const ia = await screen.findByRole("link", { name: /Acceso a IA/ });
     expect(ia).toHaveAttribute("href", "/acceso-ia");
     expect(ia).toHaveTextContent("Sin configurar");
+  });
+
+  it("los pendientes salen del nivel en que está del último grupo en que guardó una solución", async () => {
+    const reciente = (id: number, titulo: string, estado: string) => ({ ...ejercicio(id, titulo, "intermedio", estado), actualizadoEn: "2026-10-20 09:00:00", extracto: null });
+    grupos = [
+      RUTA,
+      {
+        grupo: { id: 5, nombre: "Sección 2", descripcion: "" },
+        niveles: [
+          { nivel: "basico", desbloqueado: true, faltan: 0, ejercicios: [ejercicio(4, "Taller", "basico", "terminado")] },
+          { nivel: "intermedio", desbloqueado: true, faltan: 2, ejercicios: [reciente(5, "Aeropuerto", "en-curso"), ejercicio(6, "Museo", "intermedio", "sin-empezar")] },
+        ],
+        completados: 1,
+        total: 3,
+      },
+    ];
+    montar("/estudiante");
+    const pendientes = await screen.findByRole("link", { name: "Ejercicios pendientes: 2" });
+    expect(pendientes).toHaveAttribute("href", "/estudiante/grupos/5");
+    expect(screen.getByRole("button", { name: /nivel Intermedio de Sección 2, el último grupo en que trabajaste/ })).toBeInTheDocument();
   });
 
   it("muestra cada grupo con su nivel y cuántos ejercicios lleva", async () => {

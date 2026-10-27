@@ -47,7 +47,7 @@ export function Login() {
       {ubicacion.state?.mensaje ? <Aviso tipo="ok">{ubicacion.state.mensaje}</Aviso> : null}
       {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
       <form onSubmit={(e) => void enviar(e)} noValidate>
-        <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" placeholder="nombre@alumnos.utalca.cl" className="h-[46px]" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
+        <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" className="h-[46px]" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
         <Campo
           etiqueta="Contraseña"
           name="contrasena"

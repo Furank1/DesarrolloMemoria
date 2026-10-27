@@ -58,7 +58,6 @@ export function PracticaLibre() {
   return (
     <Pagina
       titulo="Práctica libre"
-      bajada="Diagramas tuyos, fuera de los grupos, con tu propio enunciado. Se revisa la notación, pero no reciben retroalimentación."
       acciones={
         <Boton onClick={() => setCreando(true)}>
           <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />

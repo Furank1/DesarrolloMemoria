@@ -36,7 +36,6 @@ export function Registro() {
   return (
     <TarjetaAcceso
       titulo="Crea tu cuenta"
-      bajada="Tu docente te agregará a un grupo para que veas su ruta de ejercicios."
       pie={
         <>
           ¿Ya tienes cuenta? <Link to="/login" className="enlace">Inicia sesión</Link>

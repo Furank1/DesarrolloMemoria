@@ -1,9 +1,11 @@
 import { PROVEEDORES } from "@der/shared";
+import { KeyRound, LogOut, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Suspense, useEffect } from "react";
 import { m } from "motion/react";
 import { Link, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useSesion } from "../estado/sesion";
+import { useTema, type PreferenciaTema } from "../estado/tema";
 import { useAccesoIA } from "../ia/estado";
 import { ENTRADA, transicion } from "../movimiento";
 import { inicioDe } from "../utilidades/rutas";
@@ -11,7 +13,7 @@ import { hayTransicionEnCurso } from "../utilidades/transiciones";
 import { precargar } from "../vistasDiferidas";
 import { EsqueletoPagina } from "./Esqueletos";
 import { Marca } from "./Marca";
-import { BotonTema } from "./SelectorTema";
+import { OPCIONES_TEMA } from "./SelectorTema";
 
 interface Item {
   a: string;
@@ -77,6 +79,12 @@ function Iniciales({ nombre, className = "" }: { nombre: string; className?: str
 export const claseItemMenu =
   "block cursor-pointer select-none rounded-[9px] px-3 py-[9px] text-[14px] font-[550] text-tinta outline-none transition-colors data-[highlighted]:bg-superficie-2";
 
+/** Ítem del menú de la cuenta: ícono gris a la izquierda y el texto, que puede llevar una segunda línea. */
+const claseItemCuenta =
+  "flex cursor-pointer select-none items-center gap-3 rounded-[9px] px-3 py-2 text-[14px] font-[550] text-tinta outline-none transition-colors data-[highlighted]:bg-superficie-2";
+const claseIconoCuenta = "h-[17px] w-[17px] shrink-0 text-tinta-3";
+const claseSeparador = "-mx-1.5 my-1.5 h-px bg-linea";
+
 /** Estado del acceso a IA bajo su ítem del menú: si se puede pedir retroalimentación, sin abrir la vista. */
 function EstadoIAMenu() {
   const acceso = useAccesoIA((s) => s.acceso);
@@ -87,14 +95,42 @@ function EstadoIAMenu() {
   if (!acceso) return null;
   const proveedor = acceso.estado === "listo" ? acceso.proveedor : null;
   return (
-    <small className="mt-0.5 flex items-center gap-1.5 text-[13px] font-normal text-tinta-3">
+    <small className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-normal text-tinta-3">
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${proveedor ? "bg-acento" : "bg-aviso"}`} />
       {proveedor ? `${PROVEEDORES[proveedor].nombre} conectado` : "Sin configurar"}
     </small>
   );
 }
 
-/** Menú de la cuenta, en el avatar: quién está conectado, acceso a IA, perfil y salir. */
+/**
+ * Tema dentro del menú de la cuenta: las tres opciones en un control de
+ * segmentos. Son ítems de radio del menú, para recorrerlos con las flechas, y
+ * elegir uno no cierra el menú: así se ve el cambio antes de seguir.
+ */
+function TemaMenu() {
+  const preferencia = useTema((s) => s.preferencia);
+  const fijar = useTema((s) => s.fijar);
+  return (
+    <DropdownMenu.Group className="px-3 pb-2 pt-1">
+      <DropdownMenu.Label className="mb-2 text-[12.5px] text-tinta-3">Tema</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup value={preferencia} onValueChange={(v) => fijar(v as PreferenciaTema)} className="grid grid-cols-3 gap-[3px] rounded-md bg-superficie-2 p-[3px]">
+        {OPCIONES_TEMA.map(({ valor, texto, Icono }) => (
+          <DropdownMenu.RadioItem
+            key={valor}
+            value={valor}
+            onSelect={(e) => e.preventDefault()}
+            className="flex cursor-pointer select-none items-center justify-center gap-1.5 rounded-[7px] py-[5px] text-[12.5px] font-medium text-tinta-3 outline-none transition-colors data-[highlighted]:text-tinta data-[state=checked]:bg-superficie data-[state=checked]:text-tinta data-[state=checked]:shadow-hoja data-[highlighted]:ring-2 data-[highlighted]:ring-acento-suave"
+          >
+            <Icono aria-hidden="true" className="h-[14px] w-[14px]" strokeWidth={1.75} />
+            {texto}
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </DropdownMenu.Group>
+  );
+}
+
+/** Menú de la cuenta, en el avatar: quién está conectado, acceso a IA, perfil, tema y salir. */
 function MenuCuenta() {
   const usuario = useSesion((s) => s.usuario)!;
   const salir = useSesion((s) => s.salir);
@@ -114,23 +150,35 @@ function MenuCuenta() {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={12} className="flotante z-40 w-[280px] rounded-lg border border-linea bg-superficie p-2 shadow-suave">
-          <div className="mb-1.5 border-b border-linea px-3 pb-3 pt-2.5">
-            <p className="truncate font-[650] text-tinta">{usuario.nombre}</p>
-            <p className="truncate text-[13px] text-tinta-3">{usuario.correo}</p>
+        <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={12} className="flotante z-40 w-[296px] rounded-xl border border-linea bg-superficie p-1.5 shadow-suave">
+          <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
+            <Iniciales nombre={usuario.nombre} className="h-10 w-10" />
+            <div className="min-w-0">
+              <p className="truncate font-[650] leading-tight text-tinta">{usuario.nombre}</p>
+              <p className="mt-0.5 truncate text-[13px] text-tinta-3">{usuario.correo}</p>
+            </div>
           </div>
-          <DropdownMenu.Item asChild className={claseItemMenu}>
+          <DropdownMenu.Separator className={claseSeparador} />
+          <DropdownMenu.Item asChild className={claseItemCuenta}>
             <Link to="/acceso-ia" onMouseEnter={() => precargar("/acceso-ia")}>
-              Acceso a IA
-              <EstadoIAMenu />
+              <KeyRound aria-hidden="true" className={claseIconoCuenta} strokeWidth={1.6} />
+              <span className="min-w-0">
+                Acceso a IA
+                <EstadoIAMenu />
+              </span>
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Item asChild className={claseItemMenu}>
+          <DropdownMenu.Item asChild className={claseItemCuenta}>
             <Link to="/perfil" onMouseEnter={() => precargar("/perfil")}>
+              <UserRound aria-hidden="true" className={claseIconoCuenta} strokeWidth={1.6} />
               Perfil
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={claseItemMenu} onSelect={() => void cerrarSesion()}>
+          <DropdownMenu.Separator className={claseSeparador} />
+          <TemaMenu />
+          <DropdownMenu.Separator className={claseSeparador} />
+          <DropdownMenu.Item className={claseItemCuenta} onSelect={() => void cerrarSesion()}>
+            <LogOut aria-hidden="true" className={claseIconoCuenta} strokeWidth={1.6} />
             Cerrar sesión
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -139,7 +187,7 @@ function MenuCuenta() {
   );
 }
 
-/** Barra superior: la marca, la navegación del rol, el tema y la cuenta, sobre el papel translúcido. */
+/** Barra superior: la marca, la navegación del rol y la cuenta, sobre el papel translúcido. */
 function BarraSuperior() {
   const usuario = useSesion((s) => s.usuario)!;
   const menu = usuario.rol === "docente" ? menuDocente : menuEstudiante;
@@ -149,15 +197,12 @@ function BarraSuperior() {
         <Link to={inicioDe(usuario.rol)} aria-label="ERudito, ir al inicio" className="shrink-0 rounded-md">
           <Marca nombreEnEscritorio />
         </Link>
-        <nav aria-label="Principal" className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1">
+        <nav aria-label="Principal" className="flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden py-1">
           {menu.map((item) => (
             <Enlace key={item.a} item={item} />
           ))}
         </nav>
-        <div className="flex shrink-0 items-center gap-3">
-          <BotonTema />
-          <MenuCuenta />
-        </div>
+        <MenuCuenta />
       </div>
     </header>
   );

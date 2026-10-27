@@ -4,8 +4,8 @@ import { desplazar, direccion, extremos, normal, SEPARACION_PARALELAS, type Caja
 /*
  * Dibujo estático de un diagrama guardado, para mostrarlo fuera del
  * diagramador (el inicio del estudiante) sin cargar React Flow. Usa la misma
- * geometría de conexiones que el lienzo, en tinta sobre papel, sin los colores
- * de la notación: aquí el diagrama se reconoce por su forma. Como no hay DOM
+ * geometría de conexiones y los mismos colores por tipo de figura que el
+ * lienzo, para que se reconozca igual que al editarlo. Como no hay DOM
  * que medir, el tamaño de cada figura se estima por su nombre,
  * igual que crecen en el lienzo.
  */
@@ -17,6 +17,8 @@ const FIGURA = {
   atributo: { ancho: 92, alto: 40, caracter: 6.9, relleno: 48 },
 } as const;
 
+/** El mismo grosor de borde que las figuras del lienzo (nodos/Formas.tsx). */
+const TRAZO = 1.6;
 const MARGEN = 28;
 const SEPARACION_DOBLE = 4.5;
 const LETRAS_MUCHOS = ["M", "N", "P", "Q", "R", "S"];
@@ -90,7 +92,7 @@ export function MiniaturaDiagrama({ diagrama, className = "" }: { diagrama: Diag
             ) : (
               <path d={ruta} fill="none" stroke="var(--color-tinta-2)" strokeWidth={1.5} />
             )}
-            <text x={p.x} y={p.y} dy="0.35em" textAnchor="middle" className="fill-acento font-sans text-[14px] font-bold">
+            <text x={p.x} y={p.y} dy="0.35em" textAnchor="middle" className="fill-tinta-2 font-mono text-[12px] font-medium">
               {letra.get(a.id)}
             </text>
           </g>
@@ -110,9 +112,9 @@ function Figura({ nodo, caja: c }: { nodo: Nodo; caja: Caja }) {
   if (nodo.tipo === "entidad") {
     forma = (
       <>
-        <rect x={izq} y={arr} width={c.ancho} height={c.alto} rx={2} fill="var(--color-superficie)" stroke="var(--color-tinta)" strokeWidth={1.6} />
+        <rect x={izq} y={arr} width={c.ancho} height={c.alto} rx={2} fill="var(--color-entidad-fondo)" stroke="var(--color-entidad)" strokeWidth={TRAZO} />
         {nodo.debil ? (
-          <rect x={izq + SEPARACION_DOBLE} y={arr + SEPARACION_DOBLE} width={c.ancho - 2 * SEPARACION_DOBLE} height={c.alto - 2 * SEPARACION_DOBLE} rx={1} fill="none" stroke="var(--color-tinta)" strokeWidth={1.4} />
+          <rect x={izq + SEPARACION_DOBLE} y={arr + SEPARACION_DOBLE} width={c.ancho - 2 * SEPARACION_DOBLE} height={c.alto - 2 * SEPARACION_DOBLE} rx={1} fill="none" stroke="var(--color-entidad)" strokeWidth={1.4} />
         ) : null}
       </>
     );
@@ -124,8 +126,8 @@ function Figura({ nodo, caja: c }: { nodo: Nodo; caja: Caja }) {
     const k = 1 - (SEPARACION_DOBLE * Math.hypot(a, b)) / (a * b);
     forma = (
       <>
-        <polygon points={rombo(a, b)} fill="var(--color-superficie)" stroke="var(--color-tinta)" strokeWidth={1.6} strokeLinejoin="round" />
-        {nodo.identificadora ? <polygon points={rombo(a * k, b * k)} fill="none" stroke="var(--color-tinta)" strokeWidth={1.4} strokeLinejoin="round" /> : null}
+        <polygon points={rombo(a, b)} fill="var(--color-relacion-fondo)" stroke="var(--color-relacion)" strokeWidth={TRAZO} strokeLinejoin="round" />
+        {nodo.identificadora ? <polygon points={rombo(a * k, b * k)} fill="none" stroke="var(--color-relacion)" strokeWidth={1.4} strokeLinejoin="round" /> : null}
       </>
     );
   } else {
@@ -134,9 +136,9 @@ function Figura({ nodo, caja: c }: { nodo: Nodo; caja: Caja }) {
     const guiones = nodo.derivado ? "5 3.5" : undefined;
     forma = (
       <>
-        <ellipse cx={c.x} cy={c.y} rx={rx} ry={ry} fill="var(--color-superficie)" stroke="var(--color-tinta)" strokeWidth={1.6} strokeDasharray={guiones} />
+        <ellipse cx={c.x} cy={c.y} rx={rx} ry={ry} fill="var(--color-atributo-fondo)" stroke="var(--color-atributo)" strokeWidth={TRAZO} strokeDasharray={guiones} />
         {nodo.multivaluado ? (
-          <ellipse cx={c.x} cy={c.y} rx={Math.max(rx - SEPARACION_DOBLE, 0)} ry={Math.max(ry - SEPARACION_DOBLE, 0)} fill="none" stroke="var(--color-tinta)" strokeWidth={1.3} strokeDasharray={guiones} />
+          <ellipse cx={c.x} cy={c.y} rx={Math.max(rx - SEPARACION_DOBLE, 0)} ry={Math.max(ry - SEPARACION_DOBLE, 0)} fill="none" stroke="var(--color-atributo)" strokeWidth={1.3} strokeDasharray={guiones} />
         ) : null}
       </>
     );
@@ -150,7 +152,7 @@ function Figura({ nodo, caja: c }: { nodo: Nodo; caja: Caja }) {
         y={c.y}
         dy="0.35em"
         textAnchor="middle"
-        className={`fill-tinta font-sans ${nodo.tipo === "atributo" ? "text-[12.5px]" : nodo.tipo === "relacion" ? "text-[13px] font-semibold" : "text-[13.5px] font-bold"}`}
+        className={`fill-tinta font-sans ${nodo.tipo === "atributo" ? "text-[12.5px]" : nodo.tipo === "relacion" ? "text-[13px] font-semibold" : "text-[13.5px] font-semibold"}`}
         style={clave ? { textDecoration: "underline", textDecorationStyle: clave === "parcial" ? "dashed" : "solid" } : undefined}
       >
         {nodo.nombre}
