@@ -26,7 +26,7 @@ function ultimaVez(texto: string, ahora = new Date()): string {
   return dias < 30 ? `Hace ${dias} días` : formatearFecha(texto);
 }
 
-/** Si la última actividad quedó atrás del plazo con que el inicio avisa de la inactividad. */
+/** Si la última actividad quedó más atrás que el plazo de inactividad. */
 function inactivo(ultima: string | null, ahora = Date.now()): boolean {
   if (!ultima) return true;
   return ahora - fechaDe(ultima).getTime() > DIAS_SIN_ACTIVIDAD * DIA;
@@ -56,7 +56,7 @@ const COLUMNA_NOMBRE = "sticky left-0 z-[1] min-w-[220px] bg-superficie px-5 tex
  * ruta del grupo. Desde el inicio se puede abrir mostrando solo a quienes
  * llevan días sin actividad.
  */
-export function AvanceGrupo({ grupo, soloInactivos = false, onQuitarFiltro }: { grupo: Grupo; soloInactivos?: boolean; onQuitarFiltro?: () => void }) {
+export function AvanceGrupo({ grupo }: { grupo: Grupo }) {
   const [avance, setAvance] = useState<Avance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [orden, setOrden] = useState<Orden>("nombre");
@@ -77,13 +77,13 @@ export function AvanceGrupo({ grupo, soloInactivos = false, onQuitarFiltro }: { 
 
   const integrantes = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
-    const lista = (avance?.integrantes ?? []).filter((i) => (!soloInactivos || (i.completados < total && inactivo(i.ultimaActividad))) && (!texto || i.nombre.toLowerCase().includes(texto)));
+    const lista = (avance?.integrantes ?? []).filter((i) => !texto || i.nombre.toLowerCase().includes(texto));
     if (orden === "nombre") lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     // Quien nunca empezó va primero; después, de la actividad más antigua a la más reciente.
     else if (orden === "actividad") lista.sort((a, b) => (a.ultimaActividad ?? "").localeCompare(b.ultimaActividad ?? "") || a.nombre.localeCompare(b.nombre, "es"));
     else lista.sort((a, b) => b.completados - a.completados || a.nombre.localeCompare(b.nombre, "es"));
     return lista;
-  }, [avance, orden, busqueda, soloInactivos, total]);
+  }, [avance, orden, busqueda]);
 
   // Cuántas columnas ocupa cada nivel, y qué ejercicio abre cada uno (lleva el borde que los separa).
   const niveles = Dificultad.options
@@ -99,15 +99,6 @@ export function AvanceGrupo({ grupo, soloInactivos = false, onQuitarFiltro }: { 
       <h2 id="titulo-avance" className="sr-only">
         Avance del grupo
       </h2>
-
-      {soloInactivos ? (
-        <p className="mb-3.5 inline-flex h-6 items-center gap-1.5 rounded-full bg-acento-suave px-2.5 text-[13px] text-acento-tinta">
-          Sin actividad hace más de {DIAS_SIN_ACTIVIDAD} días
-          <button type="button" onClick={onQuitarFiltro} className="font-bold hover:underline">
-            Quitar
-          </button>
-        </p>
-      ) : null}
 
       <div className="mb-4 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <p className="flex flex-wrap gap-x-[18px] gap-y-2 text-[13px] text-tinta-2">
@@ -253,9 +244,7 @@ export function AvanceGrupo({ grupo, soloInactivos = false, onQuitarFiltro }: { 
             </table>
           </div>
           <p className="mt-3.5 text-[14px] text-tinta-3">
-            {soloInactivos
-              ? `${integrantes.length === 1 ? "1 integrante lleva" : `${integrantes.length} integrantes llevan`} más de ${DIAS_SIN_ACTIVIDAD} días sin tocar la ruta. Escríbeles o revisa en qué ejercicio quedaron.`
-              : `Mostrando ${integrantes.length} de ${plural(avance.integrantes.length, "integrante", "integrantes")}. Un ejercicio empezado abre la solución del integrante en modo de solo lectura.`}
+            Mostrando {integrantes.length} de {plural(avance.integrantes.length, "integrante", "integrantes")}. Un ejercicio empezado abre la solución del integrante en modo de solo lectura.
           </p>
         </>
       )}

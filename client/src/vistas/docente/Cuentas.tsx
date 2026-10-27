@@ -2,7 +2,7 @@ import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacio
 import { Search, Trash2 } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
@@ -30,9 +30,7 @@ export function CuentasDocente() {
   const [cuentas, setCuentas] = useState<CuentaEstudiante[] | null>(null);
   const [eliminadas, setEliminadas] = useState<CuentaEliminada[]>([]);
   const [busqueda, setBusqueda] = useState("");
-  // El inicio llega con ?filtro=sin-grupo para mostrar a quienes no ven ninguna ruta.
-  const [parametros] = useSearchParams();
-  const [filtro, setFiltro] = useState<Filtro>(() => (parametros.get("filtro") === "sin-grupo" ? "sin-grupo" : "todas"));
+  const [filtro, setFiltro] = useState<Filtro>("todas");
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [aDesactivar, setADesactivar] = useState<CuentaEstudiante | null>(null);
   const [aEliminar, setAEliminar] = useState<CuentaEstudiante | null>(null);

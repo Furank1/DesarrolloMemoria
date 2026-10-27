@@ -157,8 +157,8 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, DOCENTE);
       await page.goto("/docente");
       await expect(page.getByRole("region", { name: "Esta semana" })).toBeVisible();
-      // El rango de la semana cambia cada día.
-      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true, mask: [page.getByRole("heading", { name: /^Semana del/ })] });
+      // El saludo cambia con la hora y el rango de la semana, cada día.
+      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true, mask: [page.getByRole("heading", { level: 1 }), page.getByText(/^Del \d+ /)] });
     });
 
     test("ejercicios del docente", async ({ page }) => {

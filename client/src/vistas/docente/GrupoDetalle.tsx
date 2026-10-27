@@ -43,7 +43,6 @@ export function GrupoDetalle() {
   const porDefecto: Vista = grupo && grupo.integrantes.length && grupo.ejercicios ? "avance" : "integrantes";
   const vista: Vista = pedida && VISTAS.includes(pedida) ? pedida : porDefecto;
   // El inicio puede abrir el avance mostrando solo a quienes llevan días sin actividad.
-  const soloInactivos = vista === "avance" && parametros.get("filtro") === "inactivos";
   const cambiarVista = useCallback((v: Vista) => setParametros({ vista: v }, { replace: true }), [setParametros]);
 
   const cargar = useCallback(async () => {
@@ -244,7 +243,7 @@ export function GrupoDetalle() {
         </PanelPestana>
 
         <PanelPestana valor="avance">
-          <AvanceGrupo grupo={grupo} soloInactivos={soloInactivos} onQuitarFiltro={() => cambiarVista("avance")} />
+          <AvanceGrupo grupo={grupo} />
         </PanelPestana>
 
       {editando ? (

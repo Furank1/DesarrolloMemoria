@@ -13,25 +13,6 @@ function respuesta(estado: number, cuerpo?: unknown) {
 const docente = { id: 1, nombre: "Renata Docente", correo: "r@u.cl", rol: "docente", estado: "activa" };
 
 const PANEL: PanelDocente = {
-  atencion: {
-    sinGrupo: [
-      { id: 5, nombre: "Ana" },
-      { id: 6, nombre: "Beto" },
-      { id: 7, nombre: "Caro" },
-      { id: 8, nombre: "Dani" },
-    ],
-    rutasVacias: [{ id: 3, nombre: "Taller", integrantes: 6 }],
-    sinActividad: [
-      {
-        grupo: { id: 4, nombre: "Sección 1" },
-        estudiantes: [
-          { id: 9, nombre: "Eli", ultimaActividad: "2026-10-01 10:00:00" },
-          { id: 10, nombre: "Fran", ultimaActividad: null },
-        ],
-      },
-    ],
-    borradores: [{ id: 2, titulo: "Agencia de viajes" }],
-  },
   grupos: [
     {
       id: 4,
@@ -45,12 +26,11 @@ const PANEL: PanelDocente = {
       ],
       activos: 3,
     },
+    { id: 3, nombre: "Taller", integrantes: 6, ejercicios: 0, avance: null, porNivel: [], activos: 0 },
   ],
-  trabados: [{ id: 1, titulo: "Biblioteca", dificultad: "basico", empezados: 8, terminados: 3 }],
   semana: {
-    completados: { actual: 8, anterior: 10 },
-    niveles: { actual: 2, anterior: 1 },
     estudiantesActivos: { actual: 5, anterior: 5 },
+    completados: { actual: 8, anterior: 10 },
     retroalimentaciones: { actual: 4, anterior: 1 },
   },
 };
@@ -83,40 +63,43 @@ function montar() {
 const seccion = (nombre: string) => screen.getByRole("region", { name: nombre });
 
 describe("Panel del docente (cliente)", () => {
-  it("lista lo que requiere atención, cada cosa con el enlace donde se resuelve", async () => {
+  it("muestra primero los grupos y después la semana, sin otros bloques", async () => {
     montar();
-    const atencion = await screen.findByRole("region", { name: "Requiere atención" });
-    expect(within(atencion).getByText("Estudiantes sin grupo")).toBeInTheDocument();
-    expect(within(atencion).getByText(/Ana, Beto, Caro y 1 más/)).toBeInTheDocument();
-    expect(within(atencion).getByRole("link", { name: /Armar ruta/ })).toHaveAttribute("href", "/docente/grupos/3?vista=ruta");
-    expect(within(atencion).getByText("Integrantes de Sección 1 sin actividad hace más de 7 días")).toBeInTheDocument();
-    expect(within(atencion).getByText(/Eli y Fran\. 1 no ha empezado la ruta\./)).toBeInTheDocument();
-    expect(within(atencion).getByRole("link", { name: /Ver quiénes/ })).toHaveAttribute("href", "/docente/grupos/4?vista=avance&filtro=inactivos");
-    expect(within(atencion).getByRole("link", { name: /Revisar/ })).toHaveAttribute("href", "/docente/ejercicios?estado=borrador");
+    const grupos = await screen.findByRole("region", { name: "Grupos" });
+    const semana = seccion("Esta semana");
+    expect(grupos.compareDocumentPosition(semana) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Requiere atención" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Dónde se traban" })).toBeNull();
   });
 
-  it("sin pendientes lo dice en el saludo y en el bloque de atención", async () => {
-    panel = { ...PANEL, atencion: { sinGrupo: [], rutasVacias: [], sinActividad: [], borradores: [] } };
+  it("resume cada grupo y lleva a su avance o a armar su ruta", async () => {
     montar();
-    const atencion = await screen.findByRole("region", { name: "Requiere atención" });
-    expect(within(atencion).queryByRole("link")).toBeNull();
-    expect(screen.getByText("Nada espera tu revisión.")).toBeInTheDocument();
-  });
-
-  it("resume cada grupo, los ejercicios trabados y la semana", async () => {
-    montar();
-    const grupo = within(await screen.findByRole("region", { name: "Grupos" })).getByRole("link", { name: /Sección 1/ });
+    const grupos = await screen.findByRole("region", { name: "Grupos" });
+    const grupo = within(grupos).getByRole("link", { name: /Sección 1/ });
     expect(grupo).toHaveAttribute("href", "/docente/grupos/4?vista=avance");
     // La fila entera es el enlace: integrantes, ejercicios, actividad, nivel alcanzado y avance.
     expect(grupo).toHaveTextContent("10 integrantes · 4 ejercicios, 3 trabajaron esta semana");
     expect(within(grupo).getByText("48 %")).toBeInTheDocument();
     expect(within(grupo).getByRole("img", { name: "Nivel alcanzado: 6 en Básico, 4 en Intermedio." })).toBeInTheDocument();
+    // Un grupo con integrantes y sin ruta lo dice en su fila.
+    const taller = within(grupos).getByRole("link", { name: /Taller/ });
+    expect(taller).toHaveAttribute("href", "/docente/grupos/3?vista=ruta");
+    expect(taller).toHaveTextContent("Armar ruta");
+  });
 
-    expect(within(seccion("Dónde se traban")).getByText(/de 8 sin terminar/).parentElement).toHaveTextContent("5 de 8 sin terminar");
-
+  it("compara cada cifra de la semana con la anterior", async () => {
+    montar();
+    await screen.findByRole("region", { name: "Grupos" });
     const semana = seccion("Esta semana");
-    expect(within(semana).getByText("2 menos que la semana anterior")).toBeInTheDocument();
     expect(within(semana).getByText("Igual que la semana anterior")).toBeInTheDocument();
+    expect(within(semana).getByText("2 menos que la semana anterior")).toBeInTheDocument();
     expect(within(semana).getByText("3 más que la semana anterior")).toBeInTheDocument();
+    expect(within(semana).queryByText(/niveles desbloqueados/)).toBeNull();
+  });
+
+  it("sin grupos invita a crear el primero", async () => {
+    panel = { ...PANEL, grupos: [] };
+    montar();
+    expect(await screen.findByRole("link", { name: "Crea el primero" })).toHaveAttribute("href", "/docente/grupos");
   });
 });

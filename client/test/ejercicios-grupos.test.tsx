@@ -266,23 +266,6 @@ describe("HU-17 avance del grupo (cliente)", () => {
     expect(within(within(seccion).getAllByRole("row")[2]!).getByText("Ana Pérez")).toBeInTheDocument();
   });
 
-  it("desde el inicio, muestra solo a quienes llevan días sin actividad y deja quitar el filtro", async () => {
-    avance = {
-      ...avance,
-      integrantes: [
-        { ...(avance.integrantes[0] as object), ultimaActividad: new Date().toISOString().slice(0, 19).replace("T", " ") },
-        { ...(avance.integrantes[1] as object), ultimaActividad: "2026-01-01 10:00:00" },
-      ],
-    };
-    montar("/docente/grupos/3?vista=avance&filtro=inactivos");
-    const seccion = await screen.findByRole("region", { name: "Avance del grupo" });
-    expect(await within(seccion).findByText("Ana Pérez")).toBeInTheDocument();
-    expect(within(seccion).queryByText("Camila Rojas")).toBeNull();
-    expect(within(seccion).getByText(/1 integrante lleva más de 7 días sin tocar la ruta/)).toBeInTheDocument();
-    fireEvent.click(within(seccion).getByRole("button", { name: "Quitar" }));
-    expect(await within(seccion).findByText("Camila Rojas")).toBeInTheDocument();
-  });
-
   it("abre la pestaña que indica la dirección", async () => {
     montar("/docente/grupos/3?vista=avance");
     expect(await screen.findByRole("tab", { name: "Avance" })).toHaveAttribute("aria-selected", "true");
