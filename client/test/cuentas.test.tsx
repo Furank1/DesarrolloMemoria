@@ -11,7 +11,7 @@ function respuesta(estado: number, cuerpo: unknown) {
 
 const docente = { id: 1, nombre: "Renzo Angles", correo: "r@u.cl", rol: "docente", estado: "activa" };
 const cuentas = [
-  { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [{ id: 1, nombre: "Sección 1" }] },
+  { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [{ id: 1, nombre: "Sección 1" }, { id: 5, nombre: "Sección 2" }] },
   { id: 3, nombre: "Tomás Muñoz", correo: "tomas@u.cl", estado: "desactivada", creadoEn: "2026-09-11 12:00:00", desactivadoEn: "2026-09-20 12:00:00", grupos: [] },
 ];
 
@@ -43,7 +43,9 @@ describe("HU-05 cuentas (cliente)", () => {
   it("muestra las cuentas con sus grupos y permite buscar y filtrar", async () => {
     montar();
     expect(await screen.findByText("Camila Rojas")).toBeInTheDocument();
-    expect(screen.getByText("Sección 1")).toBeInTheDocument();
+    // Con más de un grupo se nombran todos, no solo cuántos son.
+    const grupos = within(screen.getByText("Camila Rojas").closest("tr")!).getAllByRole("listitem");
+    expect(grupos.map((g) => g.textContent)).toEqual(["Sección 1", "Sección 2"]);
     expect(screen.getByText("Tomás Muñoz")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Buscar por nombre o correo"), { target: { value: "TOMAS@" } });

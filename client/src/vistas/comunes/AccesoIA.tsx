@@ -30,7 +30,7 @@ export function AccesoIA() {
       : "Habilita la retroalimentación automática sobre tus soluciones a los ejercicios.";
 
   return (
-    <Pagina titulo="Acceso a IA" bajada={`La retroalimentación usa tu propia cuenta de un proveedor. Conéctala una vez y elige el modelo. ${habilita}`}>
+    <Pagina titulo="Acceso a IA" bajada={`Las funciones con IA usan tu propia cuenta de un proveedor. Conéctala una vez y elige el modelo. ${habilita}`}>
       <div className="max-w-[760px]">
         {error ? (
           <Aviso>

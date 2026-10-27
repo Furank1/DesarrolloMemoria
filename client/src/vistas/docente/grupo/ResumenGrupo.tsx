@@ -59,6 +59,7 @@ export function ResumenGrupo({
           <span className={`titular block text-[18.4px] font-bold text-tinta ${enPanel ? "" : "transition-colors group-hover:text-acento"}`}>{g.nombre}</span>
           <span className="block text-[14px] text-tinta-3">
             {plural(g.integrantes, "integrante", "integrantes")}
+            {!sinRuta && ` · ${plural(g.ejercicios, "ejercicio", "ejercicios")}`}
             {actividad}
           </span>
         </span>

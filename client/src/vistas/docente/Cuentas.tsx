@@ -150,14 +150,18 @@ export function CuentasDocente() {
                   <td className="px-5 py-4">
                     <strong className="block text-[16px] font-semibold text-tinta">{c.nombre}</strong>
                     <span className="text-tinta-3">{c.correo}</span>
+                    {/* En pantallas angostas la columna de grupos se oculta: los grupos van bajo el correo. */}
+                    <span className="mt-1 block text-[13px] text-tinta-3 md:hidden">{c.grupos.length ? c.grupos.map((g) => g.nombre).join(", ") : "Sin grupo"}</span>
                   </td>
                   <td className="hidden px-5 py-4 md:table-cell">
                     {c.grupos.length === 0 ? (
                       "Sin grupo"
-                    ) : c.grupos.length === 1 ? (
-                      c.grupos[0]!.nombre
                     ) : (
-                      <span title={c.grupos.map((g) => g.nombre).join(", ")}>{plural(c.grupos.length, "grupo", "grupos")}</span>
+                      <ul>
+                        {c.grupos.map((g) => (
+                          <li key={g.id}>{g.nombre}</li>
+                        ))}
+                      </ul>
                     )}
                   </td>
                   <td className="px-5 py-4">
