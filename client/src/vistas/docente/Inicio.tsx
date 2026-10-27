@@ -12,9 +12,10 @@ import { LeyendaNiveles, ResumenGrupo } from "./grupo/ResumenGrupo";
  * Inicio del docente (mejora sin historia propia). Primero, cómo avanza cada
  * grupo, que es desde donde se actúa; debajo, la actividad de la semana. Lo
  * que antes se listaba como pendiente ya lo dice otra vista: un grupo sin
- * ruta lo señala su fila, los estudiantes sin grupo la bajada de Cuentas y
- * los borradores el filtro de Ejercicios. De las retroalimentaciones solo se
- * muestra el total: el historial de cada estudiante es privado.
+ * ruta lo señala su fila, los estudiantes sin grupo el filtro "Sin grupo"
+ * de Cuentas y los borradores el filtro de Ejercicios. De las
+ * retroalimentaciones solo se muestra el total: el historial de cada
+ * estudiante es privado.
  */
 
 /** "Del 14 al 20 de octubre": los últimos siete días, contando hoy. */

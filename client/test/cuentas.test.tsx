@@ -58,11 +58,11 @@ describe("HU-05 cuentas (cliente)", () => {
     expect(screen.queryByText("Tomás Muñoz")).toBeNull();
   });
 
-  it("filtra a los estudiantes activos sin grupo y lo dice en la bajada", async () => {
+  it("filtra a los estudiantes activos sin grupo y dice cuántos son", async () => {
     cuentas.push({ id: 4, nombre: "Ana Pérez", correo: "ana@u.cl", estado: "activa", creadoEn: "2026-10-01 12:00:00", desactivadoEn: null, grupos: [] });
     try {
       montar();
-      expect(await screen.findByText("Un estudiante se registró y todavía no tiene grupo. Agrégalo para que vea una ruta.")).toBeInTheDocument();
+      expect(await screen.findByRole("radio", { name: "Sin grupo 1" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("radio", { name: /Sin grupo/ }));
       expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
       // Tomás tampoco tiene grupo, pero su cuenta está desactivada.

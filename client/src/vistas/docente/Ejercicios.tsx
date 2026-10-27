@@ -93,7 +93,6 @@ export function EjerciciosDocente() {
   return (
     <Pagina
       titulo="Ejercicios"
-      bajada="Para publicar un ejercicio necesitas su minimundo, su dificultad y un diagrama de referencia, que los estudiantes nunca ven."
       acciones={
         <Boton onClick={() => setCreando(true)}>
           <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />

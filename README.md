@@ -109,7 +109,7 @@ Iteración 5 (26 de octubre al 6 de noviembre de 2026), en curso. Progresión po
   - **Grupos:** por grupo, sus integrantes y ejercicios, cuántos trabajaron esta semana, cuántos integrantes hay en cada nivel alcanzado (con la misma regla de la HU-16) y el avance promedio. La fila lleva al avance del grupo, o a armar su ruta si tiene integrantes y no tiene ejercicios.
   - **Esta semana:** estudiantes con actividad, ejercicios completados y retroalimentaciones pedidas, cada cifra comparada con la semana anterior.
 
-  En el rediseño se quitaron los bloques "Requiere atención" y "Dónde se traban", y la cifra de niveles desbloqueados, para dejar el inicio en lo esencial. Lo que señalaban sigue a la vista en otra parte: un grupo sin ruta lo dice su fila, los estudiantes sin grupo la bajada de Cuentas, los borradores el filtro de Ejercicios, y el avance de cada grupo marca la última actividad de quien lleva más de `DIAS_SIN_ACTIVIDAD` (7) días sin tocar la ruta y cuántos completaron cada ejercicio.
+  En el rediseño se quitaron los bloques "Requiere atención" y "Dónde se traban", y la cifra de niveles desbloqueados, para dejar el inicio en lo esencial. Lo que señalaban sigue a la vista en otra parte: un grupo sin ruta lo dice su fila, los estudiantes sin grupo el filtro "Sin grupo" de Cuentas, los borradores el filtro de Ejercicios, y el avance de cada grupo marca la última actividad de quien lleva más de `DIAS_SIN_ACTIVIDAD` (7) días sin tocar la ruta y cuántos completaron cada ejercicio.
 
   De las retroalimentaciones solo se muestra el total, porque el historial de cada estudiante es privado. Los datos salen de las tablas existentes, sin migración. Vive en `server/src/panel/servicio.ts` (`GET /api/panel`) y `client/src/vistas/docente/Inicio.tsx`.
 

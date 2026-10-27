@@ -132,7 +132,6 @@ export function GrupoDetalle() {
     <Pestanas valor={vista} onCambio={cambiarVista}>
     <Pagina
       titulo={grupo.nombre}
-      bajada={`${plural(grupo.integrantes.length, "integrante", "integrantes")} y una ruta de ${plural(grupo.ejercicios, "ejercicio", "ejercicios")}.${grupo.descripcion ? ` ${grupo.descripcion}` : ""}`}
       rotulo={
         <nav aria-label="Migas" className="flex flex-wrap gap-2">
           <Link to="/docente/grupos" className="text-tinta-2 hover:text-acento">

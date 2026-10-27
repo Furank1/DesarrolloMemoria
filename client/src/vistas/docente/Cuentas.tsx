@@ -23,8 +23,6 @@ type Filtro = "todas" | EstadoCuenta | "sin-grupo";
 /** Sin grupo cuenta solo a los activos: a un desactivado no hay a qué grupo agregarlo. */
 const coincide = (c: CuentaEstudiante, f: Filtro) => f === "todas" || (f === "sin-grupo" ? c.estado === "activa" && !c.grupos.length : c.estado === f);
 
-const PALABRAS = ["Ningún", "Un", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"];
-
 /** HU-05 */
 export function CuentasDocente() {
   const [cuentas, setCuentas] = useState<CuentaEstudiante[] | null>(null);
@@ -81,17 +79,9 @@ export function CuentasDocente() {
   const cerrarEliminar = useCallback(() => setAEliminar(null), []);
 
   const cuenta = (f: Filtro) => (cuentas ?? []).filter((c) => coincide(c, f)).length;
-  const sinGrupo = cuenta("sin-grupo");
 
   return (
-    <Pagina
-      titulo="Cuentas de estudiante"
-      bajada={
-        sinGrupo
-          ? `${sinGrupo === 1 ? "Un estudiante se registró y todavía no tiene" : `${PALABRAS[sinGrupo] ?? sinGrupo} estudiantes se registraron y todavía no tienen`} grupo. ${sinGrupo === 1 ? "Agrégalo" : "Agrégalos"} para que vea${sinGrupo === 1 ? "" : "n"} una ruta.`
-          : "Desactiva, reactiva o elimina las cuentas con acceso a la plataforma."
-      }
-    >
+    <Pagina titulo="Cuentas de estudiante">
       {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
 
       <div className="mb-5 flex flex-wrap items-center gap-3">

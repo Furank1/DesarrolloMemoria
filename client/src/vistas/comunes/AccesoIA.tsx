@@ -24,13 +24,13 @@ export function AccesoIA() {
   }, [cargar]);
 
   const configurado = acceso && acceso.estado !== "sin-configurar";
-  const habilita =
-    rol === "docente"
-      ? "Habilita la importación de diagramas desde imágenes en el editor de ejercicios."
-      : "Habilita la retroalimentación automática sobre tus soluciones a los ejercicios.";
-
   return (
-    <Pagina titulo="Acceso a IA" bajada={`Las funciones con IA usan tu propia cuenta de un proveedor. Conéctala una vez y elige el modelo. ${habilita}`}>
+    <Pagina titulo="Acceso a IA" bajada={
+        // Las vistas del docente van sin bajada.
+        rol === "docente"
+          ? undefined
+          : "Las funciones con IA usan tu propia cuenta de un proveedor. Conéctala una vez y elige el modelo. Habilita la retroalimentación automática sobre tus soluciones a los ejercicios."
+      }>
       <div className="max-w-[760px]">
         {error ? (
           <Aviso>

@@ -37,17 +37,10 @@ export function GruposDocente() {
   }, []);
 
   const cerrarCrear = useCallback(() => setCreando(false), []);
-  const sinRuta = grupos?.filter((g) => g.integrantes > 0 && g.ejercicios === 0) ?? [];
 
   return (
     <Pagina
       titulo="Grupos"
-      bajada={
-        <>
-          Cada grupo tiene sus integrantes y una ruta de ejercicios por nivel.
-          {sinRuta.length ? ` ${enumerar(sinRuta.map((g) => g.nombre))} todavía no ${sinRuta.length === 1 ? "tiene" : "tienen"} ruta.` : null}
-        </>
-      }
       acciones={
         <Boton onClick={() => setCreando(true)}>
           <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
@@ -80,11 +73,6 @@ export function GruposDocente() {
       {creando ? <DialogoGrupo onCerrar={cerrarCrear} /> : null}
     </Pagina>
   );
-}
-
-/** "Ana, Beto y Caro". */
-function enumerar(nombres: string[]): string {
-  return nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : (nombres[0] ?? "");
 }
 
 /**
