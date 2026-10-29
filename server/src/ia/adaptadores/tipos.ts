@@ -1,4 +1,4 @@
-import type { ModeloIA } from "@der/shared";
+import type { FormatoImagen, ModeloIA } from "@der/shared";
 
 /** Lo que la plataforma le pide a un modelo. No sabe nada del proveedor que hay detrás. */
 export interface SolicitudIA {
@@ -6,6 +6,8 @@ export interface SolicitudIA {
   mensaje: string;
   /** JSON Schema de la respuesta esperada. Sin él, se pide texto libre. */
   esquema?: { nombre: string; schema: Record<string, unknown> };
+  /** Imagen que acompaña al mensaje, en base64 (HU-23). */
+  imagen?: { tipo: FormatoImagen; datos: string };
   maxTokens: number;
 }
 

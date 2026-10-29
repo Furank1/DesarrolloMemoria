@@ -125,7 +125,15 @@ export function crearAdaptadorCompatible(variante: Variante, opciones: OpcionesA
         model: modelo,
         messages: [
           { role: "system", content: solicitud.sistema },
-          { role: "user", content: solicitud.mensaje },
+          {
+            role: "user",
+            content: solicitud.imagen
+              ? [
+                  { type: "text", text: solicitud.mensaje },
+                  { type: "image_url", image_url: { url: `data:${solicitud.imagen.tipo};base64,${solicitud.imagen.datos}` } },
+                ]
+              : solicitud.mensaje,
+          },
         ],
         // OpenAI usa max_completion_tokens (sus modelos de razonamiento rechazan max_tokens); los demás, max_tokens.
         ...(variante === "openai" ? { max_completion_tokens: solicitud.maxTokens, store: false } : { max_tokens: solicitud.maxTokens }),

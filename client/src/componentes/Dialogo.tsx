@@ -15,6 +15,7 @@ export function Dialogo({
 }: {
   titulo: string;
   children: ReactNode;
+  /** Sin acciones (por ejemplo, mientras algo está en curso) no se reserva su espacio. */
   acciones: ReactNode;
   onCerrar: () => void;
 }) {
@@ -29,7 +30,7 @@ export function Dialogo({
           >
             <Dialog.Title className="mb-3 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-tinta">{titulo}</Dialog.Title>
             <div className="text-[14px] leading-relaxed text-tinta-2">{children}</div>
-            <div className="mt-6 flex justify-end gap-2.5">{acciones}</div>
+            {acciones ? <div className="mt-6 flex justify-end gap-2.5">{acciones}</div> : null}
           </Dialog.Content>
         </div>
       </Dialog.Portal>

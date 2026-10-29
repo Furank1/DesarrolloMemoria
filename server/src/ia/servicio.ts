@@ -26,6 +26,7 @@ interface FilaAcceso {
   ia_modelo: string | null;
   ia_clave_cifrada: string | null;
   ia_clave_sufijo: string | null;
+  ia_modelo_imagenes: number | null;
   ia_verificado_en: string | null;
   ia_actualizado_en: string | null;
 }
@@ -34,12 +35,14 @@ export interface Credencial {
   proveedor: ProveedorIA;
   modelo: string;
   clave: string;
+  /** Si el modelo admite imágenes según el catálogo del proveedor; null si no lo informa. */
+  imagenes: boolean | null;
 }
 
 function filaDe(usuarioId: number): FilaAcceso | undefined {
   return db()
     .prepare(
-      "SELECT ia_proveedor, ia_modelo, ia_clave_cifrada, ia_clave_sufijo, ia_verificado_en, ia_actualizado_en FROM usuario WHERE id = ?",
+      "SELECT ia_proveedor, ia_modelo, ia_clave_cifrada, ia_clave_sufijo, ia_modelo_imagenes, ia_verificado_en, ia_actualizado_en FROM usuario WHERE id = ?",
     )
     .get(usuarioId) as FilaAcceso | undefined;
 }
@@ -62,6 +65,7 @@ export function estadoAcceso(usuarioId: number): AccesoIA {
     proveedor: proveedor.data,
     modelo: fila.ia_modelo,
     sufijo: fila.ia_clave_sufijo,
+    imagenes: fila.ia_modelo_imagenes === null ? null : fila.ia_modelo_imagenes === 1,
     verificadoEn: fila.ia_verificado_en,
     actualizadoEn: fila.ia_actualizado_en,
   };
@@ -74,7 +78,8 @@ export function credencial(usuarioId: number): Credencial {
   if (!fila?.ia_clave_cifrada || !proveedor.success || !fila.ia_modelo) throw new ErrorIA("sin-acceso");
   try {
     const clave = descifrar(fila.ia_clave_cifrada, contextoClave(usuarioId, proveedor.data));
-    return { proveedor: proveedor.data, modelo: fila.ia_modelo, clave };
+    const imagenes = fila.ia_modelo_imagenes === null ? null : fila.ia_modelo_imagenes === 1;
+    return { proveedor: proveedor.data, modelo: fila.ia_modelo, clave, imagenes };
   } catch (error) {
     if (error instanceof ErrorDescifrado) throw new ErrorIA("acceso-ilegible");
     throw error;
@@ -141,21 +146,24 @@ export async function guardarAcceso(usuarioId: number, { proveedor, clave, model
   const claveUso = claveParaProveedor(usuarioId, proveedor, clave);
   // Listar los modelos comprueba a la vez que la clave sirve y que el modelo existe.
   const modelos = await conProveedor(proveedor, () => adaptadores[proveedor].listarModelos(claveUso));
-  if (!modelos.some((m) => m.id === modelo)) {
+  const elegido = modelos.find((m) => m.id === modelo);
+  if (!elegido) {
     const mensaje = "Ese modelo no está en el catálogo del proveedor.";
     throw new ErrorHttp(400, mensaje, { modelo: mensaje });
   }
+  // Se recuerda si admite imágenes para advertirlo antes de importar una (HU-24), sin volver a consultar el catálogo.
+  const imagenes = elegido.imagenes === null ? null : elegido.imagenes ? 1 : 0;
   if (clave) {
     db()
       .prepare(
-        `UPDATE usuario SET ia_proveedor = ?, ia_modelo = ?, ia_clave_cifrada = ?, ia_clave_sufijo = ?,
+        `UPDATE usuario SET ia_proveedor = ?, ia_modelo = ?, ia_clave_cifrada = ?, ia_clave_sufijo = ?, ia_modelo_imagenes = ?,
            ia_verificado_en = datetime('now'), ia_actualizado_en = datetime('now') WHERE id = ?`,
       )
-      .run(proveedor, modelo, cifrar(clave, contextoClave(usuarioId, proveedor)), sufijoClave(clave), usuarioId);
+      .run(proveedor, modelo, cifrar(clave, contextoClave(usuarioId, proveedor)), sufijoClave(clave), imagenes, usuarioId);
   } else {
     db()
-      .prepare("UPDATE usuario SET ia_modelo = ?, ia_verificado_en = datetime('now'), ia_actualizado_en = datetime('now') WHERE id = ?")
-      .run(modelo, usuarioId);
+      .prepare("UPDATE usuario SET ia_modelo = ?, ia_modelo_imagenes = ?, ia_verificado_en = datetime('now'), ia_actualizado_en = datetime('now') WHERE id = ?")
+      .run(modelo, imagenes, usuarioId);
   }
   return estadoAcceso(usuarioId);
 }
@@ -181,7 +189,7 @@ export async function probarAcceso(usuarioId: number): Promise<{ latenciaMs: num
 export function eliminarAcceso(usuarioId: number): void {
   db()
     .prepare(
-      `UPDATE usuario SET ia_proveedor = NULL, ia_modelo = NULL, ia_clave_cifrada = NULL, ia_clave_sufijo = NULL,
+      `UPDATE usuario SET ia_proveedor = NULL, ia_modelo = NULL, ia_clave_cifrada = NULL, ia_clave_sufijo = NULL, ia_modelo_imagenes = NULL,
          ia_verificado_en = NULL, ia_actualizado_en = NULL WHERE id = ?`,
     )
     .run(usuarioId);

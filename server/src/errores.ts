@@ -31,6 +31,9 @@ export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => 
   } else if (err && typeof err === "object" && "type" in err && (err as { type?: string }).type === "entity.parse.failed") {
     estado = 400;
     cuerpo = { error: "El cuerpo de la petición no es JSON válido." };
+  } else if (err && typeof err === "object" && "type" in err && (err as { type?: string }).type === "entity.too.large") {
+    estado = 413;
+    cuerpo = { error: "Lo que se envió supera el tamaño permitido." };
   } else {
     estado = 500;
     cuerpo = { error: "Ocurrió un error inesperado." };

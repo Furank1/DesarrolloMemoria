@@ -3,7 +3,8 @@ import { DiagramaCoherente, type Arista, type ContenidoDiagrama, type Nodo } fro
 /*
  * Descripción compacta de un diagrama de Chen, para escribir a mano los
  * diagramas de los datos de volumen y de los casos del benchmark sin dibujar
- * posiciones ni ids. Prefijos de los atributos: * clave, ~ clave parcial,
+ * posiciones ni ids. La importación de imágenes (HU-23) también la usa para
+ * dibujar lo que reconoce el modelo. Prefijos de los atributos: * clave, ~ clave parcial,
  * + multivaluado, / derivado. Un objeto con `sub` es un atributo compuesto.
  */
 
@@ -83,7 +84,10 @@ export function construirDiagrama(e: DiagramaCompacto): ContenidoDiagrama {
       return p;
     });
     const recursiva = new Set(r.entre.map(([n]) => n)).size === 1;
-    const p = recursiva
+    // Una relación sin entidades (posible en un diagrama importado) va debajo de la grilla.
+    const p = !extremos.length
+      ? { x: 200 + (i % 3) * 460, y: 200 + Math.ceil(entidades.length / Math.max(columnas, 1)) * 420 }
+      : recursiva
       ? { x: extremos[0]!.x + 230, y: extremos[0]!.y + 150 }
       : { x: Math.round(extremos.reduce((s, q) => s + q.x, 0) / extremos.length), y: Math.round(extremos.reduce((s, q) => s + q.y, 0) / extremos.length) + (i % 2 ? 60 : 0) };
     nodos.push({ id, tipo: "relacion", nombre: r.nombre, ...p, identificadora: !!r.identificadora });

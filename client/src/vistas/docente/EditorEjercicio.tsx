@@ -1,5 +1,5 @@
-import { ETIQUETA_DIFICULTAD, requisitosPublicacion, type Diagrama, type Dificultad, type Ejercicio, type EstadoEjercicio } from "@der/shared";
-import { useCallback, useRef, useState } from "react";
+import { ETIQUETA_DIFICULTAD, requisitosPublicacion, type Diagrama, type Dificultad, type Ejercicio, type EstadoEjercicio, type ResultadoImportacion } from "@der/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
@@ -15,6 +15,7 @@ import { Diagramador } from "../../diagramador/Diagramador";
 import { Icono } from "../../diagramador/Iconos";
 import { useGuardado } from "../../diagramador/useGuardado";
 import { nombreTransicionTitulo } from "../../utilidades/transiciones";
+import { ImportarImagen } from "./ImportarImagen";
 
 /** Lo que se guarda de un ejercicio mientras se edita. */
 interface Borrador {
@@ -66,6 +67,12 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
   const actual = useRef<Borrador>({ titulo: ejercicio.titulo, minimundo: ejercicio.minimundo, dificultad: ejercicio.dificultad, referencia: ejercicio.referencia });
+  // HU-23. Un diagrama importado desde una imagen se edita como borrador: no se guarda hasta
+  // que el docente lo confirma, y descartarlo vuelve a la referencia guardada.
+  const [importado, setImportado] = useState<ResultadoImportacion | null>(null);
+  const diagramaImportado = useRef<Diagrama | null>(null);
+  /** Cambia para volver a montar el diagramador con otro diagrama. */
+  const [montaje, setMontaje] = useState(0);
 
   const guardar = useCallback(
     async (b: Borrador) => {
@@ -96,11 +103,46 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
   );
   const alCambiarReferencia = useCallback(
     (d: Diagrama) => {
+      if (diagramaImportado.current) {
+        diagramaImportado.current = d;
+        return;
+      }
       setConEntidad(d.nodos.some((n) => n.tipo === "entidad"));
       cambiar({ referencia: d });
     },
     [cambiar],
   );
+
+  function abrirImportado(r: ResultadoImportacion) {
+    diagramaImportado.current = r.diagrama;
+    setImportado(r);
+    setAviso(null);
+    setMontaje((n) => n + 1);
+  }
+  function descartarImportado() {
+    diagramaImportado.current = null;
+    setImportado(null);
+    setMontaje((n) => n + 1);
+  }
+  function confirmarImportado() {
+    const d = diagramaImportado.current;
+    if (!d) return;
+    diagramaImportado.current = null;
+    setImportado(null);
+    alCambiarReferencia(d);
+    void guardado.guardarAhora();
+  }
+
+  // El borrador importado no se guarda solo: se advierte antes de cerrar o recargar la pestaña.
+  useEffect(() => {
+    if (!importado) return;
+    function alSalir(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", alSalir);
+    return () => window.removeEventListener("beforeunload", alSalir);
+  }, [importado]);
 
   const requisitos = requisitosPublicacion({ minimundo, dificultad, referencia: actual.current.referencia });
   const listo = requisitos.every((r) => r.cumple);
@@ -127,12 +169,20 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
   return (
     <MarcoEditor>
       <div className="absolute inset-0">
-        <Diagramador inicial={ejercicio.referencia} onCambio={alCambiarReferencia} guardado={{ estado: guardado.estado, onGuardar: guardado.guardarAhora }} />
+        <Diagramador
+          key={montaje}
+          inicial={importado?.diagrama ?? actual.current.referencia}
+          onCambio={alCambiarReferencia}
+          guardado={{ estado: guardado.estado, onGuardar: guardado.guardarAhora }}
+        />
       </div>
 
       {/* El aviso de un error ocupa el lugar de la nota sobre quién ve el diagrama. */}
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">
-        {aviso ? (
+      {/* El aviso del borrador importado es más ancho: se corre para no tapar la ventana del ejercicio. */}
+      <div className={`pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4 ${importado ? "md:pl-[392px]" : ""}`}>
+        {importado ? (
+          <AvisoImportado resultado={importado} onDescartar={descartarImportado} onConfirmar={confirmarImportado} />
+        ) : aviso ? (
           <div className="pointer-events-auto w-full max-w-[520px] [&>*]:mb-0">
             <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
           </div>
@@ -175,7 +225,11 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
           <>
             {estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
             <SeparadorEstado />
-            <EstadoDelGuardado estado={guardado.estado} onGuardar={guardado.guardarAhora} />
+            {importado ? (
+              <span className="text-[12.5px] text-tinta-3">Importado, sin confirmar</span>
+            ) : (
+              <EstadoDelGuardado estado={guardado.estado} onGuardar={guardado.guardarAhora} />
+            )}
           </>
         }
         pie={
@@ -197,25 +251,17 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
                 <Boton
                   className="flex-1"
                   onClick={() => void cambiarEstado("publicado")}
-                  disabled={!listo || cambiandoEstado}
-                  title={listo ? undefined : "Completa lo que indica «Para publicar»"}
+                  disabled={!listo || cambiandoEstado || !!importado}
+                  title={importado ? "Confirma o descarta antes el diagrama importado" : listo ? undefined : "Completa lo que indica «Para publicar»"}
                 >
                   Publicar
                 </Boton>
               ) : (
-                <Boton variante="normal" className="flex-1" onClick={() => void cambiarEstado("borrador")} disabled={cambiandoEstado}>
+                <Boton variante="normal" className="flex-1" onClick={() => void cambiarEstado("borrador")} disabled={cambiandoEstado || !!importado}>
                   Despublicar
                 </Boton>
               )}
-              <button
-                type="button"
-                disabled
-                aria-label="Importar desde imagen"
-                title="La importación desde una imagen se incorpora en una iteración posterior."
-                className="grid h-10 w-10 shrink-0 cursor-not-allowed place-items-center rounded-md border border-linea text-tinta-3"
-              >
-                <ImageUp aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              </button>
+              <ImportarImagen ejercicioId={ejercicio.id} reemplaza={!!importado || actual.current.referencia.nodos.length > 0} onImportado={abrirImportado} />
             </div>
           </div>
         }
@@ -261,5 +307,33 @@ function Editor({ ejercicio }: { ejercicio: Ejercicio }) {
         />
       </VentanaFija>
     </MarcoEditor>
+  );
+}
+
+/** HU-23. Aviso del borrador importado: qué se reconoció, que puede tener errores y qué hacer con él. */
+function AvisoImportado({ resultado, onDescartar, onConfirmar }: { resultado: ResultadoImportacion; onDescartar: () => void; onConfirmar: () => void }) {
+  const { entidades, relaciones, atributos, omitidos } = resultado;
+  const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  return (
+    <section
+      aria-label="Diagrama importado"
+      className="aparecer pointer-events-auto w-full max-w-[560px] rounded-lg border border-linea bg-superficie/95 px-4 py-3 shadow-hoja backdrop-blur"
+    >
+      <p className="flex items-center gap-2 text-[13.5px] font-medium text-tinta">
+        <ImageUp aria-hidden="true" className="h-4 w-4 text-acento" strokeWidth={1.75} />
+        Borrador importado desde una imagen
+      </p>
+      <p className="mt-1 text-[12.5px] leading-snug text-tinta-2">
+        Se reconocieron {plural(entidades, "entidad", "entidades")}, {plural(relaciones, "relación", "relaciones")} y {plural(atributos, "atributo", "atributos")}
+        {omitidos ? `; ${plural(omitidos, "elemento no se pudo incorporar", "elementos no se pudieron incorporar")}` : ""}. La conversión es automática y puede
+        contener errores: revísalo y corrígelo aquí mismo. No se guarda hasta que lo confirmes.
+      </p>
+      <div className="mt-2.5 flex justify-end gap-2">
+        <Boton variante="silencioso" onClick={onDescartar}>
+          Descartar
+        </Boton>
+        <Boton onClick={onConfirmar}>Usar como referencia</Boton>
+      </div>
+    </section>
   );
 }

@@ -13,18 +13,29 @@ const FRASES = [
 /**
  * HU-22. Mientras se genera la retroalimentación: un DER que se dibuja en
  * ciclo, frases de avance, el tiempo transcurrido y la opción de cancelar.
+ * La importación de imágenes (HU-23) lo usa con sus propias frases.
  */
-export function Generando({ desde, onCancelar }: { desde: number; onCancelar: () => void }) {
+export function Generando({
+  desde,
+  onCancelar,
+  frases = FRASES,
+  etiqueta = "Generando la retroalimentación",
+}: {
+  desde: number;
+  onCancelar: () => void;
+  frases?: readonly string[];
+  etiqueta?: string;
+}) {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setAhora(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
   const segundos = Math.max(0, Math.floor((ahora - desde) / 1000));
-  const frase = FRASES[Math.min(FRASES.length - 1, Math.floor(segundos / 4))]!;
+  const frase = frases[Math.min(frases.length - 1, Math.floor(segundos / 4))]!;
 
   return (
-    <div role="status" aria-label="Generando la retroalimentación" className="flex flex-col items-center px-4 py-10 text-center">
+    <div role="status" aria-label={etiqueta} className="flex flex-col items-center px-4 py-10 text-center">
       <svg viewBox="0 0 150 70" className="h-[70px] w-[150px]" fill="none" aria-hidden="true">
         <path d="M50 46h20M98 46h20" stroke="var(--color-linea-2)" strokeWidth={1.5} strokeLinecap="round" pathLength={1} className="trazar-ciclo" style={{ animationDelay: "0.35s" }} />
         <path d="M27 34V23" stroke="var(--color-linea-2)" strokeWidth={1.5} strokeLinecap="round" pathLength={1} className="trazar-ciclo" style={{ animationDelay: "0.5s" }} />

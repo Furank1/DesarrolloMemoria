@@ -123,6 +123,8 @@ export interface AccesoIA {
   proveedor: ProveedorIA | null;
   modelo: string | null;
   sufijo: string | null;
+  /** Si el modelo elegido admite imágenes, según el catálogo del proveedor al guardarlo; null si no lo informa (HU-24). */
+  imagenes: boolean | null;
   verificadoEn: string | null;
   actualizadoEn: string | null;
 }
@@ -133,6 +135,7 @@ export const SIN_ACCESO: AccesoIA = {
   proveedor: null,
   modelo: null,
   sufijo: null,
+  imagenes: null,
   verificadoEn: null,
   actualizadoEn: null,
 };
@@ -155,5 +158,7 @@ export const CodigoErrorIA = z.enum([
   "en-curso",
   "cancelada",
   "servidor-sin-ia",
+  "modelo-sin-imagenes",
+  "imagen-no-reconocible",
 ]);
 export type CodigoErrorIA = z.infer<typeof CodigoErrorIA>;

@@ -22,6 +22,8 @@ const ESTADO: Record<CodigoErrorIA, number> = {
   "en-curso": 409,
   cancelada: 499,
   "servidor-sin-ia": 503,
+  "modelo-sin-imagenes": 422,
+  "imagen-no-reconocible": 422,
 };
 
 const MENSAJE: Record<CodigoErrorIA, string> = {
@@ -41,6 +43,8 @@ const MENSAJE: Record<CodigoErrorIA, string> = {
   "en-curso": "Ya hay una solicitud en curso. Espera a que termine.",
   cancelada: "La solicitud se canceló.",
   "servidor-sin-ia": "El acceso a IA no está habilitado en este servidor. Avisa al docente.",
+  "modelo-sin-imagenes": "El modelo elegido no admite imágenes. Elige en Acceso a IA un modelo que sí las admita.",
+  "imagen-no-reconocible": "No se reconoció un diagrama entidad-relación en la imagen. Prueba con una imagen más nítida o mejor recortada.",
 };
 
 /**

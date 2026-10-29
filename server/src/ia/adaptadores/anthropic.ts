@@ -72,7 +72,17 @@ export function crearAdaptadorAnthropic(opciones: OpcionesAdaptador = {}): Adapt
         model: modelo,
         max_tokens: solicitud.maxTokens,
         system: solicitud.sistema,
-        messages: [{ role: "user", content: solicitud.mensaje }],
+        messages: [
+          {
+            role: "user",
+            content: solicitud.imagen
+              ? [
+                  { type: "image", source: { type: "base64", media_type: solicitud.imagen.tipo, data: solicitud.imagen.datos } },
+                  { type: "text", text: solicitud.mensaje },
+                ]
+              : solicitud.mensaje,
+          },
+        ],
       };
       const conFormato: MessageCreateParamsNonStreaming = solicitud.esquema
         ? { ...base, output_config: { format: { type: "json_schema", schema: solicitud.esquema.schema } } }

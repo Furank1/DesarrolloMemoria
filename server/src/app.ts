@@ -10,6 +10,7 @@ import { rutasEjercicios } from "./ejercicios/rutas.js";
 import { manejadorErrores } from "./errores.js";
 import { rutasGrupos } from "./grupos/rutas.js";
 import { crearRutasAccesoIA } from "./ia/rutas.js";
+import { crearRutasImportacion } from "./importacion/rutas.js";
 import { rutasPanel } from "./panel/rutas.js";
 import { rutasPerfil } from "./perfil/rutas.js";
 import { rutasProgresion } from "./progresion/rutas.js";
@@ -54,6 +55,9 @@ export function crearApp({ clienteDist = config.clienteDist }: OpcionesApp = {})
     }),
   );
   app.use(cors({ origin: config.origenCliente }));
+  // La importación (HU-23) recibe una imagen y tiene su propio lector de JSON,
+  // con un límite mayor: por eso se monta antes del general.
+  app.use("/api/importacion", crearRutasImportacion());
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/api/salud", (_req, res) => {

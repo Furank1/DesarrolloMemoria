@@ -12,4 +12,5 @@ export * from "./progresion.js";
 export * from "./panel.js";
 export * from "./serializacion.js";
 export * from "./retroalimentacion.js";
+export * from "./importacion.js";
 export * from "./errores.js";

@@ -94,6 +94,23 @@ describe("adaptador compatible con OpenAI", () => {
     expect(peticiones[1]!.cuerpo).toMatchObject({ max_tokens: 4000 });
   });
 
+  it("HU-23 envía la imagen junto al mensaje como data URL", async () => {
+    const { fetch, peticiones } = simulado(() => finalizado("{}"));
+    await crearAdaptadorCompatible("gemini", { fetch }).generar("AIzaSyClaveDePrueba0123456789", "gemini-flash", {
+      sistema: "s",
+      mensaje: "m",
+      imagen: { tipo: "image/png", datos: "iVBORw0K" },
+      maxTokens: 10,
+    });
+    expect((peticiones[0]!.cuerpo!.messages as unknown[])[1]).toEqual({
+      role: "user",
+      content: [
+        { type: "text", text: "m" },
+        { type: "image_url", image_url: { url: "data:image/png;base64,iVBORw0K" } },
+      ],
+    });
+  });
+
   it("informa la respuesta cortada y el rechazo por filtro de contenido", async () => {
     const cortada = simulado(() => json(200, { model: "m", choices: [{ index: 0, finish_reason: "length", message: { role: "assistant", content: "{" } }] }));
     expect((await crearAdaptadorCompatible("openai", { fetch: cortada.fetch }).generar(CLAVE_OPENAI, "m", { sistema: "s", mensaje: "m", maxTokens: 5 })).cortada).toBe(true);
@@ -204,6 +221,20 @@ describe("adaptador de Anthropic", () => {
       output_config: { format: { type: "json_schema", schema: { type: "object" } } },
     });
     expect(peticiones[0]!.cuerpo).not.toHaveProperty("fallbacks");
+  });
+
+  it("HU-23 envía la imagen como bloque en base64 antes del texto", async () => {
+    const { fetch, peticiones } = simulado(() => mensaje());
+    await crearAdaptadorAnthropic({ fetch }).generar(CLAVE, "claude-opus-5-5", { sistema: "s", mensaje: "m", imagen: { tipo: "image/webp", datos: "UklGRg" }, maxTokens: 10 });
+    expect(peticiones[0]!.cuerpo!.messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/webp", data: "UklGRg" } },
+          { type: "text", text: "m" },
+        ],
+      },
+    ]);
   });
 
   it("lista los modelos vigentes con su capacidad de leer imágenes", async () => {
