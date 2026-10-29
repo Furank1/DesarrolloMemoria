@@ -2,7 +2,7 @@ import { Router } from "express";
 import { ActualizarDiagramaEntrada, CrearDiagramaEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
 import { idDeRuta } from "../parametros.js";
-import { actualizar, crearPractica, eliminarPractica, listarPractica, obtener } from "./servicio.js";
+import { actualizar, crearPractica, eliminarPractica, listarPractica, obtener, ultimoTrabajado } from "./servicio.js";
 
 export const rutasDiagramas = Router();
 
@@ -19,6 +19,11 @@ rutasDiagramas.get("/", (req, res) => {
 /** HU-10. Nuevo diagrama de práctica libre. */
 rutasDiagramas.post("/", (req, res) => {
   res.status(201).json({ diagrama: crearPractica(req.usuario!.id, CrearDiagramaEntrada.parse(req.body)) });
+});
+
+/** HU-09. El último diagrama en que trabajó, para retomarlo desde el inicio. Va antes de /:id. */
+rutasDiagramas.get("/ultimo", (req, res) => {
+  res.json({ diagrama: ultimoTrabajado(req.usuario!.id) });
 });
 
 /** HU-09. Abrir un diagrama guardado. */

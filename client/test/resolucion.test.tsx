@@ -40,6 +40,28 @@ const SIN_ANCLAS: Diagrama = {
 
 let resolucion: typeof RESOLUCION;
 let peticiones: { metodo: string; url: string; cuerpo?: unknown }[];
+let terminado: boolean;
+
+const ejercicioDeRuta = (id: number, titulo: string, dificultad: string, estado: string) => ({
+  id,
+  titulo,
+  dificultad,
+  estado,
+  actualizadoEn: null,
+  retroalimentaciones: 0,
+  extracto: null,
+});
+
+/** La ruta antes y después de terminar Clínica: al terminarla se abre Avanzado. */
+const ruta = () => ({
+  grupo: { id: 4, nombre: "Sección 1", descripcion: "" },
+  niveles: [
+    { nivel: "intermedio", desbloqueado: true, faltan: terminado ? 0 : 1, ejercicios: [ejercicioDeRuta(2, "Clínica", "intermedio", terminado ? "terminado" : "en-curso")] },
+    { nivel: "avanzado", desbloqueado: terminado, faltan: 1, ejercicios: [ejercicioDeRuta(5, "Aerolínea", "avanzado", "sin-empezar")] },
+  ],
+  completados: terminado ? 1 : 0,
+  total: 2,
+});
 
 beforeEach(() => {
   guardarToken("t");
@@ -47,6 +69,7 @@ beforeEach(() => {
   useAccesoIA.setState({ acceso: null, error: null, cargando: false });
   resolucion = RESOLUCION;
   peticiones = [];
+  terminado = false;
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method ?? "GET";
@@ -54,7 +77,11 @@ beforeEach(() => {
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: estudiante });
     if (url.endsWith("/acceso-ia")) return respuesta(200, { acceso: { estado: "sin-configurar", proveedor: null, modelo: null, sufijo: null, verificadoEn: null, actualizadoEn: null } });
     if (url.endsWith("/resolucion/2") && metodo === "POST") return respuesta(200, resolucion);
-    if (url.endsWith("/resolucion/2/terminado")) return respuesta(200, { terminadoEn: "2026-10-08 13:00:00" });
+    if (url.endsWith("/resolucion/2/terminado")) {
+      terminado = true;
+      return respuesta(200, { terminadoEn: "2026-10-08 13:00:00" });
+    }
+    if (url.endsWith("/progresion")) return respuesta(200, { grupos: [ruta()] });
     if (url.endsWith("/diagramas/9")) return respuesta(200, { diagrama: resolucion.diagrama });
     return respuesta(404, { error: "no" });
   });
@@ -81,6 +108,13 @@ describe("HU-13 ejercicios del estudiante", () => {
     fireEvent.click(interruptor);
     expect(interruptor).toHaveAttribute("aria-checked", "true");
     await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/terminado"))?.cuerpo).toEqual({ terminado: true }));
+  });
+
+  it("al terminarlo avisa el nivel que se desbloqueó y ofrece el siguiente pendiente (HU-16)", async () => {
+    montar("/estudiante/ejercicios/2");
+    fireEvent.click(await screen.findByRole("switch", { name: "Terminado" }));
+    expect(await screen.findByText("Desbloqueaste el nivel Avanzado.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Siguiente: Aerolínea/ })).toHaveAttribute("href", "/estudiante/ejercicios/5");
   });
 
   it("muestra un error claro si el ejercicio no está disponible", async () => {

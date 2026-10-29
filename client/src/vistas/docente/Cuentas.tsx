@@ -1,19 +1,27 @@
 import type { CuentaEliminada, CuentaEstudiante, EstadoCuenta, ImpactoEliminacion } from "@der/shared";
+import { Search, Trash2 } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
-import { Aviso, Boton, Seleccion } from "../../componentes/Formulario";
+import { Etiqueta } from "../../componentes/Etiqueta";
+import { Aviso, Boton, clasesBoton, clasesCampo } from "../../componentes/Formulario";
+import { Pista } from "../../componentes/Pista";
+import { Segmentos } from "../../componentes/Segmentos";
 import { Pagina } from "../../componentes/Shell";
 import { FilaMensaje } from "../../componentes/Tabla";
 import { filaAnimada } from "../../movimiento";
-import { formatearFecha } from "../../utilidades/fechas";
+import { fechaCorta, formatearFecha } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 
-type Filtro = "todas" | EstadoCuenta;
+type Filtro = "todas" | EstadoCuenta | "sin-grupo";
+
+/** Sin grupo cuenta solo a los activos: a un desactivado no hay a qué grupo agregarlo. */
+const coincide = (c: CuentaEstudiante, f: Filtro) => f === "todas" || (f === "sin-grupo" ? c.estado === "activa" && !c.grupos.length : c.estado === f);
 
 /** HU-05 */
 export function CuentasDocente() {
@@ -47,7 +55,7 @@ export function CuentasDocente() {
     const texto = busqueda.trim().toLowerCase();
     return (cuentas ?? []).filter(
       (c) =>
-        (filtro === "todas" || c.estado === filtro) &&
+        coincide(c, filtro) &&
         (!texto || c.nombre.toLowerCase().includes(texto) || c.correo.toLowerCase().includes(texto)),
     );
   }, [cuentas, busqueda, filtro]);
@@ -70,95 +78,112 @@ export function CuentasDocente() {
   const cerrarDesactivar = useCallback(() => setADesactivar(null), []);
   const cerrarEliminar = useCallback(() => setAEliminar(null), []);
 
+  const cuenta = (f: Filtro) => (cuentas ?? []).filter((c) => coincide(c, f)).length;
+
   return (
-    <Pagina titulo="Cuentas de estudiante" bajada="Desactiva, reactiva o elimina las cuentas con acceso a la plataforma.">
+    <Pagina titulo="Cuentas de estudiante">
       {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label="Buscar por nombre o correo"
-          placeholder="Buscar por nombre o correo"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] max-w-[340px] flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.6} />
+          <input
+            type="search"
+            aria-label="Buscar por nombre o correo"
+            placeholder="Buscar por nombre o correo"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className={`${clasesCampo()} !h-[38px] !pl-9 !text-[14px]`}
+          />
+        </div>
+        <Segmentos
+          etiqueta="Filtrar por estado"
+          id="filtro-cuentas"
+          valor={filtro}
+          onCambio={setFiltro}
+          opciones={(
+            [
+              ["todas", "Todas"],
+              ["activa", "Activas"],
+              ["desactivada", "Desactivadas"],
+              ["sin-grupo", "Sin grupo"],
+            ] as const
+          ).map(([valor, texto]) => ({ valor, texto: cuentas ? `${texto} ${cuenta(valor)}` : texto }))}
         />
-        <Seleccion
-          aria-label="Filtrar por estado"
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value as Filtro)}
-        >
-          <option value="todas">Todas</option>
-          <option value="activa">Activas</option>
-          <option value="desactivada">Desactivadas</option>
-        </Seleccion>
-        {cuentas ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "cuenta", "cuentas")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-        <table className="w-full border-collapse text-left text-[13.5px]">
-          <thead className="text-[12px] text-tinta-3">
-            <tr>
-              <th className="px-5 pb-3 pt-4 font-medium">Nombre</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Correo</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Grupos</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Estado</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Registro</th>
-              <th className="px-5 pb-3 pt-4 font-medium">
+      <div className="overflow-x-auto overflow-y-hidden rounded-xl border border-linea bg-superficie">
+        <table className="w-full border-collapse text-left text-[14px]">
+          <thead>
+            <tr className="border-b border-linea">
+              <th className="px-5 py-3.5">Estudiante</th>
+              <th className="hidden px-5 py-3.5 md:table-cell">Grupos</th>
+              <th className="px-5 py-3.5">Estado</th>
+              <th className="hidden px-5 py-3.5 md:table-cell">Registro</th>
+              <th className="px-5 py-3.5">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {cuentas === null ? (
-              <FilasEsqueleto columnas={6} />
+              <FilasEsqueleto columnas={5} />
             ) : cuentas.length === 0 ? (
-              <FilaMensaje columnas={6}>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
+              <FilaMensaje columnas={5}>Todavía no hay cuentas de estudiante registradas.</FilaMensaje>
             ) : visibles.length === 0 ? (
-              <FilaMensaje columnas={6}>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
+              <FilaMensaje columnas={5}>Ninguna cuenta coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((c, i) => (
-                <m.tr key={c.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
-                  <td className="px-5 py-3.5 font-medium">{c.nombre}</td>
-                  <td className="px-5 py-3.5 text-tinta-2">{c.correo}</td>
-                  <td className="px-5 py-3.5">
-                    {c.grupos.length ? (
-                      <div className="flex flex-wrap gap-1">
-                        {c.grupos.map((g) => (
-                          <span key={g.id} className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] text-tinta-2">
-                            {g.nombre}
-                          </span>
-                        ))}
-                      </div>
+                <m.tr key={c.id} layout="position" {...filaAnimada(i)} className="border-t border-linea text-tinta-2 transition-colors first:border-t-0 hover:bg-superficie-2">
+                  <td className="px-5 py-4">
+                    <strong className="block text-[16px] font-semibold text-tinta">{c.nombre}</strong>
+                    <span className="text-tinta-3">{c.correo}</span>
+                    {/* En pantallas angostas la columna de grupos se oculta: los grupos van bajo el correo. */}
+                    <span className="mt-1 block text-[13px] text-tinta-3 md:hidden">{c.grupos.length ? c.grupos.map((g) => g.nombre).join(", ") : "Sin grupo"}</span>
+                  </td>
+                  <td className="hidden px-5 py-4 md:table-cell">
+                    {c.grupos.length === 0 ? (
+                      "Sin grupo"
                     ) : (
-                      <span className="text-tinta-3">Sin grupo</span>
+                      <ul>
+                        {c.grupos.map((g) => (
+                          <li key={g.id}>{g.nombre}</li>
+                        ))}
+                      </ul>
                     )}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-4">
                     {c.estado === "activa" ? (
-                      <span className="rounded-full bg-ok-suave px-2.5 py-[3px] text-[12px] font-medium text-ok">Activa</span>
+                      <Etiqueta tono="acento">Activa</Etiqueta>
                     ) : (
                       <>
-                        <span className="rounded-full bg-superficie-2 px-2.5 py-[3px] text-[12px] font-medium text-tinta-2">Desactivada</span>
-                        {c.desactivadoEn ? <div className="mt-1 text-xs text-tinta-3">desde el {formatearFecha(c.desactivadoEn)}</div> : null}
+                        <Etiqueta tono="neutro">Desactivada</Etiqueta>
+                        {c.desactivadoEn ? <div className="mt-1 text-[13px] text-tinta-3">desde el {formatearFecha(c.desactivadoEn)}</div> : null}
                       </>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(c.creadoEn)}</td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex justify-end gap-1.5">
+                  <td className="hidden whitespace-nowrap px-5 py-4 md:table-cell">{fechaCorta(c.creadoEn)}</td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center justify-end gap-1">
+                      {c.estado === "activa" && !c.grupos.length ? (
+                        <Link to="/docente/grupos" className={`${clasesBoton("normal")} !h-9 !px-3.5`}>
+                          Agregar a un grupo
+                        </Link>
+                      ) : null}
                       {c.estado === "activa" ? (
-                        <Boton variante="normal" onClick={() => setADesactivar(c)} aria-label={`Desactivar a ${c.nombre}`}>
+                        <button type="button" onClick={() => setADesactivar(c)} aria-label={`Desactivar a ${c.nombre}`} className="rounded-md px-2.5 py-1.5 text-[14px] font-semibold text-tinta-2 hover:bg-superficie-3 hover:text-tinta">
                           Desactivar
-                        </Boton>
+                        </button>
                       ) : (
-                        <Boton variante="normal" onClick={() => void cambiarEstado(c, "activa")} aria-label={`Reactivar a ${c.nombre}`}>
+                        <button type="button" onClick={() => void cambiarEstado(c, "activa")} aria-label={`Reactivar a ${c.nombre}`} className="rounded-md px-2.5 py-1.5 text-[14px] font-semibold text-acento hover:bg-acento-suave">
                           Reactivar
-                        </Boton>
+                        </button>
                       )}
-                      <Boton variante="peligroSilencioso" onClick={() => setAEliminar(c)} aria-label={`Eliminar a ${c.nombre}`}>
-                        Eliminar
-                      </Boton>
+                      <Pista texto="Eliminar">
+                        <button type="button" onClick={() => setAEliminar(c)} aria-label={`Eliminar a ${c.nombre}`} className="grid h-8 w-8 place-items-center rounded-md text-tinta-3 hover:bg-error-suave hover:text-error">
+                          <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.7} />
+                        </button>
+                      </Pista>
                     </div>
                   </td>
                 </m.tr>
@@ -171,7 +196,7 @@ export function CuentasDocente() {
       {eliminadas.length ? (
         <details className="mt-6 max-w-[900px]">
           <summary className="cursor-pointer text-[13px] font-medium text-tinta-2 hover:text-tinta">Cuentas eliminadas ({eliminadas.length})</summary>
-          <ul className="mt-2 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-hoja">
+          <ul className="mt-2 rounded-xl border border-linea bg-superficie text-[14px]">
             {eliminadas.map((e) => (
               <li key={e.id} className="flex flex-wrap gap-x-4 border-t border-linea px-4 py-2.5 first:border-t-0">
                 <span className="font-medium">{e.nombre}</span>

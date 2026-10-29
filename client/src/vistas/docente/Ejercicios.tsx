@@ -7,21 +7,25 @@ import {
   type EstadoEjercicio,
   type ImpactoEjercicio,
 } from "@der/shared";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ErrorDeApi, mensajeDe } from "../../api/cliente";
 import { useCarga } from "../../api/useCarga";
 import { FilasEsqueleto } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
 import { Etiqueta } from "../../componentes/Etiqueta";
-import { Aviso, Boton, Campo, Seleccion } from "../../componentes/Formulario";
+import { Aviso, Boton, Campo, clasesCampo, Seleccion } from "../../componentes/Formulario";
+import { MarcasDificultad } from "../../componentes/MarcasDificultad";
+import { Pista } from "../../componentes/Pista";
+import { Segmentos } from "../../componentes/Segmentos";
 import { Pagina } from "../../componentes/Shell";
 import { FilaMensaje } from "../../componentes/Tabla";
 import { useCrearDesdeRuta } from "../../utilidades/rutas";
 import { filaAnimada } from "../../movimiento";
-import { formatearFecha } from "../../utilidades/fechas";
+import { fechaCorta } from "../../utilidades/fechas";
 import { precargar } from "../../vistasDiferidas";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
 import { plural } from "../../utilidades/texto";
@@ -34,9 +38,7 @@ export function EjerciciosDocente() {
   const [ejercicios, setEjercicios] = useState<EjercicioResumen[] | null>(null);
   const [busqueda, setBusqueda] = useState("");
   const [dificultad, setDificultad] = useState<FiltroDificultad>("todas");
-  // El inicio puede llegar con ?estado=borrador para mostrar lo que falta publicar.
-  const [parametros] = useSearchParams();
-  const [estado, setEstado] = useState<FiltroEstado>(() => (parametros.get("estado") === "borrador" ? "borrador" : "todos"));
+  const [estado, setEstado] = useState<FiltroEstado>("todos");
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
   const [creando, setCreando] = useState(false);
   const abrirCreacion = useCallback(() => setCreando(true), []);
@@ -86,25 +88,47 @@ export function EjerciciosDocente() {
   const cerrarCrear = useCallback(() => setCreando(false), []);
   const cerrarEliminar = useCallback(() => setAEliminar(null), []);
 
+  const cuenta = (e: FiltroEstado) => (ejercicios ?? []).filter((x) => e === "todos" || x.estado === e).length;
+
   return (
     <Pagina
       titulo="Ejercicios"
-      bajada="Minimundos con su diagrama de referencia. Solo los publicados quedan disponibles para los estudiantes."
-      acciones={<Boton onClick={() => setCreando(true)}>Nuevo ejercicio</Boton>}
+      acciones={
+        <Boton onClick={() => setCreando(true)}>
+          <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+          Nuevo ejercicio
+        </Boton>
+      }
     >
       {aviso ? <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso> : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          aria-label="Buscar por título"
-          placeholder="Buscar por título"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          className="w-full max-w-[340px] h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] max-w-[340px] flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.6} />
+          <input
+            type="search"
+            aria-label="Buscar por título"
+            placeholder="Buscar por título"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className={`${clasesCampo()} !h-[38px] !pl-9 !text-[14px]`}
+          />
+        </div>
+        <Segmentos
+          etiqueta="Filtrar por estado"
+          id="estado-ejercicios"
+          valor={estado}
+          onCambio={setEstado}
+          opciones={(
+            [
+              ["todos", "Todos"],
+              ["publicado", "Publicados"],
+              ["borrador", "Borradores"],
+            ] as const
+          ).map(([valor, texto]) => ({ valor, texto: ejercicios ? `${texto} ${cuenta(valor)}` : texto }))}
         />
-        <Seleccion aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)}>
-          <option value="todas">Toda dificultad</option>
+        <Seleccion aria-label="Filtrar por dificultad" value={dificultad} onChange={(e) => setDificultad(e.target.value as FiltroDificultad)} className="!h-[38px] !text-[14px]">
+          <option value="todas">Cualquier dificultad</option>
           {(Object.keys(ETIQUETA_DIFICULTAD) as Dificultad[]).map((d) => (
             <option key={d} value={d}>
               {ETIQUETA_DIFICULTAD[d]}
@@ -112,72 +136,67 @@ export function EjerciciosDocente() {
           ))}
           <option value="sin">Sin dificultad</option>
         </Seleccion>
-        <Seleccion aria-label="Filtrar por estado" value={estado} onChange={(e) => setEstado(e.target.value as FiltroEstado)}>
-          <option value="todos">Todos los estados</option>
-          <option value="borrador">Borradores</option>
-          <option value="publicado">Publicados</option>
-        </Seleccion>
-        {ejercicios ? <span className="text-[13px] text-tinta-3">{plural(visibles.length, "ejercicio", "ejercicios")}</span> : null}
       </div>
 
-      <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
-        <table className="w-full border-collapse text-left text-[13.5px]">
-          <thead className="text-[12px] text-tinta-3">
-            <tr>
-              <th className="px-5 pb-3 pt-4 font-medium">Título</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Dificultad</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Estado</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Grupos</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Soluciones</th>
-              <th className="px-5 pb-3 pt-4 font-medium">Última edición</th>
-              <th className="px-5 pb-3 pt-4 font-medium">
+      <div className="overflow-x-auto overflow-y-hidden rounded-xl border border-linea bg-superficie">
+        <table className="w-full border-collapse text-left text-[14px]">
+          <thead>
+            <tr className="border-b border-linea">
+              <th className="px-5 py-3.5">Ejercicio</th>
+              <th className="px-5 py-3.5">Dificultad</th>
+              <th className="px-5 py-3.5">Estado</th>
+              <th className="hidden px-5 py-3.5 md:table-cell">En rutas</th>
+              <th className="hidden px-5 py-3.5 md:table-cell">Actualizado</th>
+              <th className="px-5 py-3.5">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {ejercicios === null ? (
-              <FilasEsqueleto columnas={7} />
+              <FilasEsqueleto columnas={6} />
             ) : ejercicios.length === 0 ? (
-              <FilaMensaje columnas={7}>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
+              <FilaMensaje columnas={6}>Todavía no hay ejercicios. Crea el primero con «Nuevo ejercicio».</FilaMensaje>
             ) : visibles.length === 0 ? (
-              <FilaMensaje columnas={7}>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
+              <FilaMensaje columnas={6}>Ningún ejercicio coincide con la búsqueda.</FilaMensaje>
             ) : (
               visibles.map((e, i) => (
-                <m.tr key={e.id} layout="position" {...filaAnimada(i)} className="border-t border-linea transition-colors hover:bg-superficie-2/45">
-                  <td className="px-5 py-3.5 font-medium">
+                <m.tr key={e.id} layout="position" {...filaAnimada(i)} className="border-t border-linea text-tinta-2 transition-colors first:border-t-0 hover:bg-superficie-2">
+                  <td className="px-5 py-4">
                     <Link
                       to={`/docente/ejercicios/${e.id}`}
                       onClick={(ev) => abrirConTransicion(ev, `/docente/ejercicios/${e.id}`, { state: { titulo: e.titulo } })}
                       onMouseEnter={() => precargar("/docente/ejercicios/1")}
                       onFocus={() => precargar("/docente/ejercicios/1")}
                       style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }}
-                      className="hover:text-tinta hover:underline"
+                      className="block text-[16px] font-semibold text-tinta transition-colors hover:text-acento"
                     >
                       {e.titulo}
                     </Link>
+                    <span className="text-tinta-3">{e.soluciones ? plural(e.soluciones, "solución de estudiantes", "soluciones de estudiantes") : "Sin soluciones todavía"}</span>
                   </td>
-                  <td className="px-5 py-3.5">{e.dificultad ? ETIQUETA_DIFICULTAD[e.dificultad] : <span className="text-tinta-3">Sin indicar</span>}</td>
-                  <td className="px-5 py-3.5">
-                    {e.estado === "publicado" ? <Etiqueta tono="ok">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
+                  <td className="whitespace-nowrap px-5 py-4">{e.dificultad ? <MarcasDificultad nivel={e.dificultad} /> : <span className="text-tinta-3">Sin indicar</span>}</td>
+                  <td className="px-5 py-4">
+                    {e.estado === "publicado" ? <Etiqueta tono="acento">Publicado</Etiqueta> : <Etiqueta tono="aviso">Borrador</Etiqueta>}
                   </td>
-                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.grupos}</td>
-                  <td className="px-5 py-3.5 tabular-nums text-tinta-2">{e.soluciones}</td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-tinta-2">{formatearFecha(e.actualizadoEn)}</td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex justify-end gap-1.5">
+                  <td className="hidden whitespace-nowrap px-5 py-4 md:table-cell">{e.grupos ? plural(e.grupos, "grupo", "grupos") : "Ninguno"}</td>
+                  <td className="hidden whitespace-nowrap px-5 py-4 md:table-cell">{fechaCorta(e.actualizadoEn)}</td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center justify-end gap-1">
                       {e.estado === "borrador" ? (
-                        <Boton variante="normal" onClick={() => void cambiarEstado(e, "publicado")} aria-label={`Publicar ${e.titulo}`}>
+                        <button type="button" onClick={() => void cambiarEstado(e, "publicado")} aria-label={`Publicar ${e.titulo}`} className="rounded-md px-2 py-1 text-[14px] font-semibold text-acento hover:bg-acento-suave">
                           Publicar
-                        </Boton>
+                        </button>
                       ) : (
-                        <Boton variante="normal" onClick={() => void cambiarEstado(e, "borrador")} aria-label={`Despublicar ${e.titulo}`}>
+                        <button type="button" onClick={() => void cambiarEstado(e, "borrador")} aria-label={`Despublicar ${e.titulo}`} className="rounded-md px-2 py-1 text-[14px] font-semibold text-tinta-3 hover:bg-superficie-3 hover:text-tinta">
                           Despublicar
-                        </Boton>
+                        </button>
                       )}
-                      <Boton variante="peligroSilencioso" onClick={() => setAEliminar(e)} aria-label={`Eliminar ${e.titulo}`}>
-                        Eliminar
-                      </Boton>
+                      <Pista texto="Eliminar">
+                        <button type="button" onClick={() => setAEliminar(e)} aria-label={`Eliminar ${e.titulo}`} className="grid h-8 w-8 place-items-center rounded-md text-tinta-3 hover:bg-error-suave hover:text-error">
+                          <Trash2 aria-hidden="true" className="h-4 w-4" strokeWidth={1.7} />
+                        </button>
+                      </Pista>
                     </div>
                   </td>
                 </m.tr>

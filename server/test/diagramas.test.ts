@@ -133,6 +133,51 @@ describe("HU-09 guardar y recuperar", () => {
     expect((await como(tokenCamila, "delete", `/${id}`)).status).toBe(400);
   });
 
+  describe("último diagrama trabajado", () => {
+    /** Fija la fecha de guardado: SQLite guarda segundos y las pruebas corren en el mismo. */
+    const fechar = (id: number, fecha: string) => db().prepare("UPDATE diagrama SET actualizado_en = ? WHERE id = ?").run(fecha, id);
+    const ultimo = async () => (await como(tokenCamila, "get", "/ultimo")).body.diagrama;
+
+    it("es null si no ha trabajado en ningún diagrama", async () => {
+      const r = await como(tokenCamila, "get", "/ultimo");
+      expect(r.status).toBe(200);
+      expect(r.body.diagrama).toBeNull();
+    });
+
+    it("elige el guardado más reciente, sea práctica libre o solución", async () => {
+      const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
+      const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, dificultad, estado) VALUES ('Aerolínea', 'basico', 'publicado')").run().lastInsertRowid);
+      grupoCon([usuario], [ejercicio]);
+      const practica = await crear(tokenCamila, "Clínica");
+      const solucion = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id, contenido_json) VALUES (?, ?, ?)").run(usuario, ejercicio, JSON.stringify(contenido)).lastInsertRowid);
+      fechar(practica, "2026-10-01 10:00:00");
+      fechar(solucion, "2026-10-02 10:00:00");
+      expect(await ultimo()).toMatchObject({ id: solucion, titulo: "Aerolínea", ejercicioId: ejercicio, contenido });
+      fechar(practica, "2026-10-03 10:00:00");
+      expect(await ultimo()).toMatchObject({ id: practica, titulo: "Clínica", ejercicioId: null });
+    });
+
+    it("no cuenta una solución vacía ni la de un ejercicio que ya no está disponible", async () => {
+      const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
+      const disponible = Number(db().prepare("INSERT INTO ejercicio (titulo, dificultad, estado) VALUES ('Aerolínea', 'basico', 'publicado')").run().lastInsertRowid);
+      const retirado = Number(db().prepare("INSERT INTO ejercicio (titulo, dificultad, estado) VALUES ('Hotel', 'basico', 'borrador')").run().lastInsertRowid);
+      grupoCon([usuario], [disponible]);
+      const practica = await crear(tokenCamila, "Clínica");
+      // Abrir el ejercicio crea la solución vacía: todavía no es trabajo.
+      const vacia = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id) VALUES (?, ?)").run(usuario, disponible).lastInsertRowid);
+      const huerfana = Number(db().prepare("INSERT INTO diagrama (usuario_id, ejercicio_id, contenido_json) VALUES (?, ?, ?)").run(usuario, retirado, JSON.stringify(contenido)).lastInsertRowid);
+      fechar(practica, "2026-10-01 10:00:00");
+      fechar(vacia, "2026-10-02 10:00:00");
+      fechar(huerfana, "2026-10-03 10:00:00");
+      expect((await ultimo()).id).toBe(practica);
+    });
+
+    it("solo ve los diagramas propios", async () => {
+      await crear(tokenTomas, "Clínica");
+      expect(await ultimo()).toBeNull();
+    });
+  });
+
   it("no guarda una solución si su ejercicio dejó de estar publicado", async () => {
     const usuario = (db().prepare("SELECT id FROM usuario WHERE correo = ?").get(camila.correo) as { id: number }).id;
     const ejercicio = Number(db().prepare("INSERT INTO ejercicio (titulo, estado) VALUES ('Aerolínea', 'borrador')").run().lastInsertRowid);

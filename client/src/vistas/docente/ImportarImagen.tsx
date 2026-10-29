@@ -240,13 +240,13 @@ function DialogoImportar({
             {imagen ? (
               <>
                 <img src={imagen.vista} alt="Vista previa de la imagen elegida" className="max-h-[160px] max-w-full rounded border border-linea object-contain" />
-                <span className="max-w-full truncate text-[12.5px] text-tinta-3">{imagen.nombre} · cambiar</span>
+                <span className="max-w-full truncate text-[13px] text-tinta-3">{imagen.nombre} · cambiar</span>
               </>
             ) : (
               <>
                 <ImageUp aria-hidden="true" className="h-6 w-6 text-tinta-3" strokeWidth={1.5} />
-                <span className="text-[13.5px] font-medium text-tinta">Elige una imagen, arrástrala aquí o pégala</span>
-                <span className="text-[12px] text-tinta-3">PNG, JPG o WEBP, hasta 4 MB</span>
+                <span className="text-[14px] font-semibold text-tinta">Elige una imagen, arrástrala aquí o pégala</span>
+                <span className="text-[12.5px] text-tinta-3">PNG, JPG o WEBP, hasta 4 MB</span>
               </>
             )}
             <input type="file" accept={FORMATOS_IMAGEN.join(",")} className="sr-only" onChange={(e) => void elegir(e.target.files?.[0])} />
@@ -259,7 +259,7 @@ function DialogoImportar({
               <Aviso tipo="info">Tu proveedor no informa si {acceso.modelo} admite imágenes. Si no las admite, la conversión fallará y podrás elegir otro modelo.</Aviso>
             ) : null}
             {reemplaza ? <Aviso tipo="info">El borrador reemplazará en el lienzo al diagrama de referencia actual, que se conserva hasta que confirmes el nuevo.</Aviso> : null}
-            <p className="flex items-start gap-2 text-[12.5px] text-tinta-3">
+            <p className="flex items-start gap-2 text-[13px] text-tinta-3">
               <Info aria-hidden="true" className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
               La conversión es automática y puede contener errores. La imagen se envía a tu proveedor de IA y el uso se cobra a tu cuenta.
             </p>

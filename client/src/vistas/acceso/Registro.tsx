@@ -35,7 +35,7 @@ export function Registro() {
 
   return (
     <TarjetaAcceso
-      titulo="Crear cuenta"
+      titulo="Crea tu cuenta"
       pie={
         <>
           ¿Ya tienes cuenta? <Link to="/login" className="enlace">Inicia sesión</Link>
@@ -44,8 +44,8 @@ export function Registro() {
     >
       {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
       <form onSubmit={(e) => void enviar(e)} noValidate>
-        <Campo etiqueta="Nombre completo" name="nombre" autoComplete="name" placeholder="Nombre y apellido" value={valores.nombre} onChange={(e) => setValores({ ...valores, nombre: e.target.value })} error={errores.nombre} />
-        <Campo etiqueta="Correo electrónico" name="correo" type="email" autoComplete="email" placeholder="nombre@alumnos.utalca.cl" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
+        <Campo etiqueta="Nombre completo" name="nombre" autoComplete="name" placeholder="Nombre y apellido" className="h-[46px]" value={valores.nombre} onChange={(e) => setValores({ ...valores, nombre: e.target.value })} error={errores.nombre} />
+        <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" placeholder="nombre@alumnos.utalca.cl" className="h-[46px]" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
         <Campo
           etiqueta="Contraseña"
           name="contrasena"
@@ -56,8 +56,9 @@ export function Registro() {
           onChange={(e) => setValores({ ...valores, contrasena: e.target.value })}
           error={errores.contrasena}
           ayuda="Al menos una mayúscula y un número."
+          className="h-[46px]"
         />
-        <Boton type="submit" className="w-full" disabled={enviando}>
+        <Boton type="submit" className="mt-0.5 h-12 w-full text-[16px]" disabled={enviando}>
           {enviando ? "Creando…" : "Crear cuenta"}
         </Boton>
       </form>

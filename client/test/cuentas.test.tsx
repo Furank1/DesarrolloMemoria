@@ -11,7 +11,7 @@ function respuesta(estado: number, cuerpo: unknown) {
 
 const docente = { id: 1, nombre: "Renzo Angles", correo: "r@u.cl", rol: "docente", estado: "activa" };
 const cuentas = [
-  { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [{ id: 1, nombre: "Sección 1" }] },
+  { id: 2, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [{ id: 1, nombre: "Sección 1" }, { id: 5, nombre: "Sección 2" }] },
   { id: 3, nombre: "Tomás Muñoz", correo: "tomas@u.cl", estado: "desactivada", creadoEn: "2026-09-11 12:00:00", desactivadoEn: "2026-09-20 12:00:00", grupos: [] },
 ];
 
@@ -43,7 +43,9 @@ describe("HU-05 cuentas (cliente)", () => {
   it("muestra las cuentas con sus grupos y permite buscar y filtrar", async () => {
     montar();
     expect(await screen.findByText("Camila Rojas")).toBeInTheDocument();
-    expect(screen.getByText("Sección 1")).toBeInTheDocument();
+    // Con más de un grupo se nombran todos, no solo cuántos son.
+    const grupos = within(screen.getByText("Camila Rojas").closest("tr")!).getAllByRole("listitem");
+    expect(grupos.map((g) => g.textContent)).toEqual(["Sección 1", "Sección 2"]);
     expect(screen.getByText("Tomás Muñoz")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Buscar por nombre o correo"), { target: { value: "TOMAS@" } });
@@ -51,9 +53,24 @@ describe("HU-05 cuentas (cliente)", () => {
     expect(screen.getByText("Tomás Muñoz")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Buscar por nombre o correo"), { target: { value: "" } });
-    fireEvent.change(screen.getByLabelText("Filtrar por estado"), { target: { value: "activa" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Activas/ }));
     expect(screen.getByText("Camila Rojas")).toBeInTheDocument();
     expect(screen.queryByText("Tomás Muñoz")).toBeNull();
+  });
+
+  it("filtra a los estudiantes activos sin grupo y dice cuántos son", async () => {
+    cuentas.push({ id: 4, nombre: "Ana Pérez", correo: "ana@u.cl", estado: "activa", creadoEn: "2026-10-01 12:00:00", desactivadoEn: null, grupos: [] });
+    try {
+      montar();
+      expect(await screen.findByRole("radio", { name: "Sin grupo 1" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("radio", { name: /Sin grupo/ }));
+      expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
+      // Tomás tampoco tiene grupo, pero su cuenta está desactivada.
+      expect(screen.queryByText("Tomás Muñoz")).toBeNull();
+      expect(screen.getByRole("link", { name: "Agregar a un grupo" })).toHaveAttribute("href", "/docente/grupos");
+    } finally {
+      cuentas.pop();
+    }
   });
 
   it("advierte lo que se pierde y exige escribir el correo antes de eliminar", async () => {

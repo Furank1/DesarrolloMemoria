@@ -29,7 +29,7 @@ describe("HU-01 registro (cliente)", () => {
   it("no ofrece elegir el rol y valida antes de llamar a la API", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch");
     montar("/registro");
-    await screen.findByRole("heading", { name: "Crear cuenta" });
+    await screen.findByRole("heading", { name: "Crea tu cuenta" });
     expect(screen.queryByLabelText(/rol/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     expect(await screen.findByText(/al menos 8 caracteres/)).toBeInTheDocument();
@@ -41,7 +41,7 @@ describe("HU-03 recuperación (cliente)", () => {
   it("tras solicitar el enlace muestra la confirmación en lugar del formulario", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() => respuesta(200, { mensaje: "Si el correo está registrado, te enviamos un enlace." }));
     montar("/recuperar");
-    fireEvent.change(await screen.findByLabelText("Correo electrónico"), { target: { value: "c@u.cl" } });
+    fireEvent.change(await screen.findByLabelText("Correo"), { target: { value: "c@u.cl" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
     expect(await screen.findByText(/te enviamos un enlace/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar enlace" })).toBeNull();
@@ -70,7 +70,7 @@ describe("HU-03 recuperación (cliente)", () => {
     fireEvent.change(screen.getByLabelText("Repetir contraseña"), { target: { value: "OtraClave456" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
     expect(await screen.findByText(/Contraseña actualizada/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Inicia sesión" })).toBeInTheDocument();
   });
 });
 
@@ -116,7 +116,7 @@ describe("HU-04 perfil (cliente)", () => {
 describe("HU-02 sesión (cliente)", () => {
   it("sin sesión, una ruta protegida redirige al acceso", async () => {
     montar("/docente");
-    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Inicia sesión" })).toBeInTheDocument();
   });
 
   it("al entrar, dirige a la vista del rol y la barra superior muestra su menú", async () => {
@@ -128,12 +128,12 @@ describe("HU-02 sesión (cliente)", () => {
       return respuesta(404, { error: "no" });
     });
     montar("/login");
-    fireEvent.change(await screen.findByLabelText("Correo electrónico"), { target: { value: "r@u.cl" } });
+    fireEvent.change(await screen.findByLabelText("Correo"), { target: { value: "r@u.cl" } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "Docente123" } });
-    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-    expect(await screen.findByRole("heading", { name: /Buenas, Renzo/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    expect(await screen.findByRole("heading", { name: /^(Buenos días|Buenas tardes|Buenas noches), Renzo$/ })).toBeInTheDocument();
     const menu = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(menu).getByRole("link", { name: "Cuentas de estudiante" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "Cuentas" })).toBeInTheDocument();
     expect(within(menu).queryByRole("link", { name: "Práctica libre" })).toBeNull();
   });
 

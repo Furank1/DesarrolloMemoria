@@ -26,6 +26,23 @@ export interface EjercicioDisponible {
   /** Última vez que el estudiante guardó su solución; null si no la ha abierto. */
   actualizadoEn: string | null;
   retroalimentaciones: number;
+  /**
+   * El comienzo del minimundo, para reconocer el ejercicio sin abrirlo. Es null
+   * si su nivel está bloqueado: lo que no se puede resolver tampoco se adelanta.
+   */
+  extracto: string | null;
+}
+
+/** Largo máximo del extracto del minimundo en la ruta. */
+export const LARGO_EXTRACTO = 180;
+
+/** El comienzo de un texto, cortado en una palabra y con puntos suspensivos si sigue. */
+export function extractoDe(texto: string, largo = LARGO_EXTRACTO): string {
+  const limpio = texto.replace(/\s+/g, " ").trim();
+  if (limpio.length <= largo) return limpio;
+  const corte = limpio.slice(0, largo);
+  const espacio = corte.lastIndexOf(" ");
+  return `${(espacio > largo * 0.6 ? corte.slice(0, espacio) : corte).replace(/[\s,;:.]+$/, "")}…`;
 }
 
 /** Lo que el estudiante necesita para resolver: sin el diagrama de referencia. */

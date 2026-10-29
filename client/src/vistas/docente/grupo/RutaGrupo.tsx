@@ -6,13 +6,13 @@ import {
   type EjercicioResumen,
   type GrupoDetalle as Grupo,
 } from "@der/shared";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Search } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../../api/cliente";
 import { avisar } from "../../../componentes/Avisos";
 import { Dialogo } from "../../../componentes/Dialogo";
-import { Boton } from "../../../componentes/Formulario";
+import { Boton, clasesCampo } from "../../../componentes/Formulario";
 import { filaAnimada } from "../../../movimiento";
 import { plural } from "../../../utilidades/texto";
 
@@ -97,19 +97,22 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
       <h2 id="titulo-ruta" className="sr-only">
         Ruta de ejercicios
       </h2>
-      <p className="mb-4 max-w-[640px] text-[13.5px] text-tinta-2">
+      <p className="mb-4 max-w-[640px] text-[14px] text-tinta-2">
         Los estudiantes recorren los niveles en orden: el primero está siempre disponible y cada uno se habilita al completar el anterior.
       </p>
 
       <div className="relative mb-4 max-w-[480px]">
-        <input
-          type="search"
-          aria-label="Buscar ejercicios publicados para asignar"
-          placeholder="Buscar ejercicios publicados para asignarlos"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          className="w-full h-9 rounded-md border border-linea-2 bg-superficie px-3 text-[14px] outline-none transition placeholder:text-tinta-3 hover:border-tinta-3/60 focus:border-acento focus:ring-[3px] focus:ring-acento-suave"
-        />
+        <div className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.6} />
+          <input
+            type="search"
+            aria-label="Buscar ejercicios publicados para asignar"
+            placeholder="Buscar ejercicios publicados para asignarlos"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            className={`${clasesCampo()} !h-[38px] !pl-9 !text-[14px]`}
+          />
+        </div>
         {busqueda.trim() ? (
           <ul aria-label="Ejercicios encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-suave">
             {sugerencias.length === 0 ? (
@@ -147,7 +150,7 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
           const ids = ejercicios.map((e) => e.id);
           const huecoAlQuitar = huecoSi(nivel, -1);
           return (
-            <li key={nivel} aria-label={`Nivel ${ETIQUETA_DIFICULTAD[nivel]}`} className="rounded-lg border border-linea bg-superficie shadow-hoja">
+            <li key={nivel} aria-label={`Nivel ${ETIQUETA_DIFICULTAD[nivel]}`} className="rounded-xl border border-linea bg-superficie">
               <div className="flex items-baseline justify-between gap-3 border-b border-linea px-4 py-3">
                 <h3 className="text-[14px] font-semibold text-tinta">
                   <span className="mr-1.5 text-tinta-3">{posicion + 1}.</span>

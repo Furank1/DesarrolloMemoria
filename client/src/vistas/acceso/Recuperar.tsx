@@ -43,8 +43,8 @@ export function Recuperar() {
         <>
           {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
           <form onSubmit={(e) => void enviar(e)} noValidate>
-            <Campo etiqueta="Correo electrónico" name="correo" type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} error={errores.correo} />
-            <Boton type="submit" className="w-full" disabled={enviando}>
+            <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" className="h-[46px]" value={correo} onChange={(e) => setCorreo(e.target.value)} error={errores.correo} />
+            <Boton type="submit" className="mt-0.5 h-12 w-full text-[16px]" disabled={enviando}>
               {enviando ? "Enviando…" : "Enviar enlace"}
             </Boton>
           </form>

@@ -47,6 +47,25 @@ export interface Retroalimentacion {
   huella: string;
 }
 
+/** Lo que una observación pide atender; los aciertos no son trabajo pendiente. */
+export const TIPOS_POR_ATENDER: readonly TipoObservacionIA[] = ["falta", "sobra", "revisar"];
+
+/** Cuántas observaciones de una retroalimentación piden trabajo. Con cero, la solución puede estar lista. */
+export function observacionesPorAtender(r: Pick<Retroalimentacion, "observaciones">): number {
+  return r.observaciones.filter((o) => TIPOS_POR_ATENDER.includes(o.tipo)).length;
+}
+
+/**
+ * HU-21. Lo último que dijo la retroalimentación sobre la solución de un
+ * ejercicio, para retomarlo desde el inicio del estudiante. `vigente` dice si
+ * el diagrama sigue significando lo mismo que cuando se revisó.
+ */
+export interface UltimaRetroalimentacion {
+  ejercicioId: number;
+  retroalimentacion: Retroalimentacion;
+  vigente: boolean;
+}
+
 /** Límites de lo que se muestra; lo que el modelo escriba de más se recorta. */
 export const LIMITES_RETROALIMENTACION = {
   resumen: 700,

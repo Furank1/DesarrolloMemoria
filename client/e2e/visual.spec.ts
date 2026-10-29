@@ -42,7 +42,8 @@ async function prepararSesion(page: Page, tema: "claro" | "oscuro", cuenta?: { c
   );
 }
 
-const fechas = (page: Page) => [page.locator("td.whitespace-nowrap")];
+/** Las fechas de las tablas y las relativas ("hace 1 min") marcadas con data-fecha. */
+const fechas = (page: Page) => [page.locator("td.whitespace-nowrap"), page.locator("[data-fecha]")];
 
 /* Retroalimentación simulada: las capturas no dependen de un proveedor real. */
 const ACCESO_LISTO = {
@@ -72,7 +73,7 @@ for (const tema of ["claro", "oscuro"] as const) {
     test("inicio de sesión", async ({ page }) => {
       await prepararSesion(page, tema);
       await page.goto("/login");
-      await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
       await expect(page).toHaveScreenshot(`acceso-${tema}.png`);
     });
 
@@ -80,7 +81,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, ESTUDIANTE);
       await page.goto("/estudiante");
       await expect(page.getByRole("heading", { name: /Hola, Camila/ })).toBeVisible();
-      await expect(page).toHaveScreenshot(`inicio-estudiante-${tema}.png`);
+      await expect(page).toHaveScreenshot(`inicio-estudiante-${tema}.png`, { mask: fechas(page) });
     });
 
     test("práctica libre", async ({ page }) => {
@@ -128,7 +129,7 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, ESTUDIANTE);
       await page.goto("/estudiante/grupos");
       await page.getByRole("link", { name: /Bases de Datos · Sección 1/ }).click();
-      await expect(page.getByRole("heading", { name: "Biblioteca universitaria" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /Biblioteca universitaria/ })).toBeVisible();
       await expect(page.getByLabel("Hotel boutique, bloqueado")).toBeVisible();
       await expect(page).toHaveScreenshot(`grupo-estudiante-${tema}.png`, { mask: [page.getByText(/Guardado el/)] });
     });
@@ -156,7 +157,8 @@ for (const tema of ["claro", "oscuro"] as const) {
       await prepararSesion(page, tema, DOCENTE);
       await page.goto("/docente");
       await expect(page.getByRole("region", { name: "Esta semana" })).toBeVisible();
-      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true });
+      // El saludo cambia con la hora y el rango de la semana, cada día.
+      await expect(page).toHaveScreenshot(`inicio-docente-${tema}.png`, { fullPage: true, mask: [page.getByRole("heading", { level: 1 }), page.getByText(/^Del \d+ /)] });
     });
 
     test("ejercicios del docente", async ({ page }) => {
@@ -180,14 +182,16 @@ for (const tema of ["claro", "oscuro"] as const) {
       await page.goto("/docente/grupos");
       await page.getByRole("link", { name: /Bases de Datos/ }).click();
       await expect(page.getByRole("heading", { name: /Bases de Datos/ })).toBeVisible();
+      // Con integrantes y ruta, el grupo abre en el avance; los integrantes se piden.
+      await page.getByRole("tab", { name: /Integrantes/ }).click();
       await expect(page).toHaveScreenshot(`grupo-${tema}.png`, { mask: fechas(page) });
       // Las otras pestañas: la ruta (HU-15) y el avance (HU-17).
-      await page.getByRole("tab", { name: /Ruta de ejercicios/ }).click();
+      await page.getByRole("tab", { name: "Ruta" }).click();
       await expect(page.getByRole("listitem", { name: "Nivel Básico" })).toBeVisible();
       await expect(page).toHaveScreenshot(`grupo-ruta-${tema}.png`);
       await page.getByRole("tab", { name: "Avance" }).click();
       await expect(page.getByRole("region", { name: "Avance del grupo" }).getByRole("table")).toBeVisible();
-      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`);
+      await expect(page).toHaveScreenshot(`grupo-avance-${tema}.png`, { mask: fechas(page) });
     });
 
     test("solución de un integrante", async ({ page }) => {

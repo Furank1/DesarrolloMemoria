@@ -3,8 +3,9 @@ import { m } from "motion/react";
 import { useId } from "react";
 import { useTema, type PreferenciaTema } from "../estado/tema";
 import { RESORTE } from "../movimiento";
+import { Pista } from "./Pista";
 
-const OPCIONES: { valor: PreferenciaTema; texto: string; Icono: typeof Sun }[] = [
+export const OPCIONES_TEMA: { valor: PreferenciaTema; texto: string; Icono: typeof Sun }[] = [
   { valor: "sistema", texto: "Sistema", Icono: Monitor },
   { valor: "claro", texto: "Claro", Icono: Sun },
   { valor: "oscuro", texto: "Oscuro", Icono: Moon },
@@ -20,7 +21,7 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
   const grupo = useId();
   return (
     <div role="group" aria-label="Tema de la interfaz" className={`flex rounded-md bg-superficie-2 p-[3px] ${className}`}>
-      {OPCIONES.map(({ valor, texto, Icono }) => {
+      {OPCIONES_TEMA.map(({ valor, texto, Icono }) => {
         const activo = preferencia === valor;
         return (
           <button
@@ -41,5 +42,26 @@ export function SelectorTema({ conTexto = false, className = "" }: { conTexto?: 
         );
       })}
     </div>
+  );
+}
+
+/** Botón redondo de las vistas de acceso: pasa de claro a oscuro y vuelta. Con sesión, el tema se elige en el menú de la cuenta. */
+export function BotonTema({ className = "" }: { className?: string }) {
+  const tema = useTema((s) => s.tema);
+  const fijar = useTema((s) => s.fijar);
+  const oscuro = tema === "oscuro";
+  const texto = oscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
+  const Icono = oscuro ? Sun : Moon;
+  return (
+    <Pista texto={texto}>
+      <button
+        type="button"
+        aria-label={texto}
+        onClick={() => fijar(oscuro ? "claro" : "oscuro")}
+        className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-linea bg-superficie text-tinta-2 transition-colors hover:border-linea-2 hover:text-tinta ${className}`}
+      >
+        <Icono aria-hidden="true" className="h-4 w-4" strokeWidth={1.6} />
+      </button>
+    </Pista>
   );
 }

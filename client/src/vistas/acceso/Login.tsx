@@ -37,17 +37,17 @@ export function Login() {
 
   return (
     <TarjetaAcceso
-      titulo="Iniciar sesión"
+      titulo="Inicia sesión"
       pie={
         <>
-          ¿No tienes cuenta? <Link to="/registro" className="enlace">Regístrate</Link>
+          ¿Primera vez en el curso? <Link to="/registro" className="enlace">Crea tu cuenta de estudiante</Link>
         </>
       }
     >
       {ubicacion.state?.mensaje ? <Aviso tipo="ok">{ubicacion.state.mensaje}</Aviso> : null}
       {errorGeneral ? <Aviso>{errorGeneral}</Aviso> : null}
       <form onSubmit={(e) => void enviar(e)} noValidate>
-        <Campo etiqueta="Correo electrónico" name="correo" type="email" autoComplete="email" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
+        <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" className="h-[46px]" value={valores.correo} onChange={(e) => setValores({ ...valores, correo: e.target.value })} error={errores.correo} />
         <Campo
           etiqueta="Contraseña"
           name="contrasena"
@@ -56,10 +56,11 @@ export function Login() {
           value={valores.contrasena}
           onChange={(e) => setValores({ ...valores, contrasena: e.target.value })}
           error={errores.contrasena}
-          ayuda={<Link to="/recuperar" className="enlace">¿Olvidaste tu contraseña?</Link>}
+          className="h-[46px]"
+          junto={<Link to="/recuperar">¿La olvidaste?</Link>}
         />
-        <Boton type="submit" className="w-full" disabled={enviando}>
-          {enviando ? "Entrando…" : "Entrar"}
+        <Boton type="submit" className="mt-0.5 h-12 w-full text-[16px]" disabled={enviando}>
+          {enviando ? "Entrando…" : "Iniciar sesión"}
         </Boton>
       </form>
     </TarjetaAcceso>

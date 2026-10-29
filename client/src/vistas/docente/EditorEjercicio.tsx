@@ -319,11 +319,11 @@ function AvisoImportado({ resultado, onDescartar, onConfirmar }: { resultado: Re
       aria-label="Diagrama importado"
       className="aparecer pointer-events-auto w-full max-w-[560px] rounded-lg border border-linea bg-superficie/95 px-4 py-3 shadow-hoja backdrop-blur"
     >
-      <p className="flex items-center gap-2 text-[13.5px] font-medium text-tinta">
+      <p className="flex items-center gap-2 text-[14px] font-semibold text-tinta">
         <ImageUp aria-hidden="true" className="h-4 w-4 text-acento" strokeWidth={1.75} />
         Borrador importado desde una imagen
       </p>
-      <p className="mt-1 text-[12.5px] leading-snug text-tinta-2">
+      <p className="mt-1 text-[13px] leading-snug text-tinta-2">
         Se reconocieron {plural(entidades, "entidad", "entidades")}, {plural(relaciones, "relación", "relaciones")} y {plural(atributos, "atributo", "atributos")}
         {omitidos ? `; ${plural(omitidos, "elemento no se pudo incorporar", "elementos no se pudieron incorporar")}` : ""}. La conversión es automática y puede
         contener errores: revísalo y corrígelo aquí mismo. No se guarda hasta que lo confirmes.

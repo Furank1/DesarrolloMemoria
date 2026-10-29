@@ -1,475 +1,342 @@
-import {
-  ETIQUETA_DIFICULTAD,
-  ETIQUETA_RESOLUCION,
-  PROVEEDORES,
-  type DiagramaResumen,
-  type Dificultad,
-  type EjercicioDisponible,
-  type EstadoResolucion,
-  type RutaEstudiante,
-} from "@der/shared";
-import { m } from "motion/react";
-import { ArrowRight, Lock, Plus } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { type DiagramaGuardado, type DiagramaResumen, type EstadoAccesoIA, type RutaEstudiante } from "@der/shared";
+import { ETIQUETA_DIFICULTAD } from "@der/shared";
+import { ArrowRight, CircleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
-import { GlifoChen, type FiguraChen } from "../../componentes/Accesos";
 import { Hueso } from "../../componentes/Esqueletos";
-import { Etiqueta } from "../../componentes/Etiqueta";
-import { clasesBoton } from "../../componentes/Formulario";
+import { MarcasDificultad } from "../../componentes/MarcasDificultad";
+import { Pista } from "../../componentes/Pista";
 import { Pagina } from "../../componentes/Shell";
-import { ATAJOS_FIGURAS_SIMPLES } from "../../diagramador/atajos";
-import { useAccesoIA } from "../../ia/estado";
+import { MiniaturaDiagrama } from "../../diagramador/Miniatura";
 import { useSesion } from "../../estado/sesion";
-import { transicion } from "../../movimiento";
+import { useAccesoIA } from "../../ia/estado";
 import { fechaRelativa } from "../../utilidades/fechas";
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo, useNavegarConTransicion } from "../../utilidades/transiciones";
+import { BarraNiveles, ejerciciosDeRutas, nivelesDe, pendientesDelUltimoGrupo, type EjercicioDeRuta, type PendientesDelGrupo } from "./avance";
 
-const NIVELES: { dificultad: Dificultad; figura: FiguraChen }[] = [
-  { dificultad: "basico", figura: "entidad" },
-  { dificultad: "intermedio", figura: "relacion" },
-  { dificultad: "avanzado", figura: "atributo" },
-];
-
-const TONO: Record<EstadoResolucion, "ok" | "aviso" | "neutro"> = {
-  terminado: "ok",
-  "en-curso": "aviso",
-  "sin-empezar": "neutro",
-};
-
-/** Cuántos diagramas de práctica se muestran en el inicio; el resto, en Práctica libre. */
-const PRACTICAS_RECIENTES = 3;
-
-/** Un ejercicio de las rutas del estudiante, con el grupo por el que se abre (HU-16). */
-interface EjercicioDeRuta extends EjercicioDisponible {
-  grupo: { id: number; nombre: string };
-  bloqueado: boolean;
-}
-
-/**
- * Los ejercicios de todos sus grupos, cada uno una vez. Si está en varios, se
- * abre por el primero que lo tenga desbloqueado.
+/*
+ * Inicio del estudiante. Responde, en este orden, lo que un estudiante del
+ * ramo busca al entrar: dónde lo dejó (el último diagrama en que trabajó, de
+ * un ejercicio o de práctica libre, dibujado tal como quedó), cuánto le queda
+ * y si puede recibir retroalimentación; debajo, sus diagramas de práctica y
+ * sus grupos. El acceso a IA solo se muestra como un estado, sin aviso:
+ * configurarlo no es urgente para modelar.
  */
-function ejerciciosDeRutas(grupos: RutaEstudiante[]): EjercicioDeRuta[] {
-  const vistos = new Map<number, EjercicioDeRuta>();
-  for (const { grupo, niveles } of grupos) {
-    for (const nivel of niveles) {
-      for (const e of nivel.ejercicios) {
-        const previo = vistos.get(e.id);
-        if (!previo || (previo.bloqueado && nivel.desbloqueado)) {
-          vistos.set(e.id, { ...e, grupo: { id: grupo.id, nombre: grupo.nombre }, bloqueado: !nivel.desbloqueado });
-        }
-      }
-    }
-  }
-  return [...vistos.values()];
-}
 
-/**
- * Lo que conviene retomar: la solución en curso guardada más recientemente;
- * si no hay ninguna, el primer ejercicio disponible sin empezar (de menor a
- * mayor nivel).
- */
-function siguienteEjercicio(todos: EjercicioDeRuta[]): EjercicioDeRuta | null {
-  const ejercicios = todos.filter((e) => !e.bloqueado);
-  const enCurso = ejercicios.filter((e) => e.estado === "en-curso").sort((a, b) => (b.actualizadoEn ?? "").localeCompare(a.actualizadoEn ?? ""));
-  if (enCurso[0]) return enCurso[0];
-  for (const { dificultad } of NIVELES) {
-    const pendiente = ejercicios.find((e) => e.dificultad === dificultad && e.estado === "sin-empezar");
-    if (pendiente) return pendiente;
-  }
-  return null;
-}
-
-/** Inicio del estudiante: qué retomar, su avance por nivel, el acceso a IA y la práctica libre. */
+/** Inicio del estudiante (HU-09, HU-10, HU-16 y HU-18). */
 export function InicioEstudiante() {
   const usuario = useSesion((s) => s.usuario)!;
   const nombre = usuario.nombre.split(" ")[0];
   const [grupos, setGrupos] = useState<RutaEstudiante[] | null>(null);
-  const [errorEjercicios, setErrorEjercicios] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [practicas, setPracticas] = useState<DiagramaResumen[] | null>(null);
+  /** undefined mientras carga; null si aún no trabaja en ningún diagrama. */
+  const [ultimo, setUltimo] = useState<DiagramaGuardado | null | undefined>(undefined);
+  const [errorUltimo, setErrorUltimo] = useState<string | null>(null);
+  const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
 
   useEffect(() => {
     api<{ grupos: RutaEstudiante[] }>("/progresion")
       .then((r) => setGrupos(r.grupos))
-      .catch((err: unknown) => setErrorEjercicios(mensajeDe(err, "No se pudieron cargar los ejercicios.")));
+      .catch((err: unknown) => setError(mensajeDe(err, "No se pudieron cargar tus ejercicios.")));
     api<{ diagramas: DiagramaResumen[] }>("/diagramas")
       .then((r) => setPracticas(r.diagramas))
       .catch(() => setPracticas([]));
+    api<{ diagrama: DiagramaGuardado | null }>("/diagramas/ultimo")
+      .then((r) => setUltimo(r.diagrama))
+      .catch((err: unknown) => setErrorUltimo(mensajeDe(err, "No se pudo cargar tu último diagrama.")));
     void cargarAcceso();
   }, [cargarAcceso]);
 
   const ejercicios = grupos ? ejerciciosDeRutas(grupos) : null;
-  const disponibles = ejercicios?.filter((e) => !e.bloqueado) ?? [];
-  const enCurso = disponibles.filter((e) => e.estado === "en-curso").length;
-  const sinEmpezar = disponibles.filter((e) => e.estado === "sin-empezar").length;
-  const bajada = !grupos
-    ? undefined
-    : !grupos.length
-      ? "Aún no integras ningún grupo. Mientras tanto, puedes practicar con tus propios diagramas."
-      : enCurso || sinEmpezar
-        ? `Tienes ${plural(enCurso, "ejercicio en curso", "ejercicios en curso")} y ${sinEmpezar} por empezar.`
-        : ejercicios?.length
-          ? ejercicios.every((e) => e.estado === "terminado")
-            ? "Terminaste todos los ejercicios de tus grupos."
-            : "Terminaste todo lo disponible por ahora."
-          : "Tus grupos aún no tienen ejercicios.";
+  const ejercicioUltimo = ejercicios?.find((e) => e.id === ultimo?.ejercicioId) ?? null;
+  const pendientes = grupos ? pendientesDelUltimoGrupo(grupos) : undefined;
 
   return (
-    <Pagina
-      titulo={`Hola, ${nombre}`}
-      bajada={bajada}
-      acciones={
-        <Link to="/estudiante/practica" state={{ crear: true }} className={clasesBoton("normal")}>
-          <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-          Nuevo diagrama libre
-        </Link>
-      }
-    >
-      <div className="flex flex-col gap-9">
-        <div className="flex flex-wrap gap-5">
-          <div className="min-w-0 flex-[999_1_620px]">
-            {errorEjercicios ? (
-              <Tarjeta className="p-6 text-[14px] text-error">{errorEjercicios}</Tarjeta>
-            ) : !ejercicios ? (
-              <Tarjeta className="p-6" aria-label="Cargando">
-                <Hueso className="h-5 w-48 rounded" />
-                <Hueso className="mt-4 h-3 w-72 rounded" />
-                <Hueso className="mt-10 h-10 w-36 rounded-md" />
-              </Tarjeta>
-            ) : (
-              <Continuar ejercicio={siguienteEjercicio(ejercicios)} />
-            )}
+    <Pagina titulo={`Hola, ${nombre}`}>
+      <section aria-label="Donde lo dejaste" className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        {error || errorUltimo ? (
+          <p role="alert" className="rounded-xl border border-linea bg-superficie p-6 text-[14px] text-error">
+            {error ?? errorUltimo}
+          </p>
+        ) : !grupos || ultimo === undefined ? (
+          <div aria-label="Cargando" className="overflow-hidden rounded-xl border border-linea bg-superficie">
+            <Hueso className="h-[210px] w-full rounded-none" />
+            <div className="px-6 py-4">
+              <Hueso className="h-6 w-64 rounded" />
+              <Hueso className="mt-2 h-4 w-80 rounded" />
+            </div>
           </div>
-          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
-            <EstadoIA />
-            <Atajos />
-          </div>
+        ) : ultimo ? (
+          <Continuar diagrama={ultimo} ejercicio={ejercicioUltimo} />
+        ) : (
+          <SinDiagramas />
+        )}
+
+        <div className="grid gap-3 max-lg:grid-cols-2 lg:grid-rows-[1fr_1fr_auto]">
+          <BloqueCifra
+            a={pendientes ? `/estudiante/grupos/${pendientes.ruta.grupo.id}` : "/estudiante/grupos"}
+            nombre={["Ejercicios", "pendientes"]}
+            valor={pendientes === undefined ? undefined : (pendientes?.faltan ?? 0)}
+            explicacion={pendientes === undefined ? undefined : explicacionPendientes(pendientes)}
+          />
+          <BloqueCifra a="/estudiante/practica" nombre={["Ejercicios en", "práctica libre"]} valor={practicas?.length} />
+          <EstadoIA estado={acceso?.estado ?? null} />
         </div>
+      </section>
 
-        {ejercicios && ejercicios.length ? <PorNivel ejercicios={ejercicios} /> : null}
-
-        <Practicas practicas={practicas} />
+      <div className="mt-14 grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <PracticaReciente practicas={practicas} />
+        <MisGrupos grupos={grupos} />
       </div>
     </Pagina>
   );
 }
 
-function Tarjeta({ children, className = "", ...resto }: { children: ReactNode; className?: string } & React.HTMLAttributes<HTMLElement>) {
+/**
+ * HU-09 y HU-16. El último diagrama en que trabajó, sea la solución de un
+ * ejercicio o una práctica libre: arriba el dibujo tal como lo dejó, sobre el
+ * lienzo punteado y con un rótulo que dice qué es; abajo, lo justo para
+ * reconocerlo (título, grupo, cuándo lo editó y su nivel). Toda la tarjeta
+ * abre el diagrama.
+ */
+function Continuar({ diagrama: d, ejercicio: e }: { diagrama: DiagramaGuardado; ejercicio: EjercicioDeRuta | null }) {
+  const abrirConTransicion = useNavegarConTransicion();
+  const destino = d.ejercicioId !== null ? `/estudiante/ejercicios/${d.ejercicioId}` : `/estudiante/practica/${d.id}`;
+  const estado = e ? { titulo: e.titulo, grupo: e.grupo } : { titulo: d.titulo };
+  const transicionTitulo = d.ejercicioId !== null ? nombreTransicionTitulo("ejercicio", d.ejercicioId) : nombreTransicionTitulo("diagrama", d.id);
   return (
-    <section {...resto} className={`rounded-xl border border-linea bg-superficie shadow-hoja ${className}`}>
-      {children}
+    <Link
+      to={destino}
+      state={estado}
+      onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
+      aria-label={`Seguir con ${d.titulo}`}
+      className="group flex flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-suave transition-colors duration-[var(--dur-rapida)] hover:border-linea-2"
+    >
+      <div className="lienzo-punteado relative min-h-[210px] flex-1 border-b border-linea">
+        <span className="absolute left-5 top-4 z-[1] text-[14px] font-semibold text-tinta-2">Donde lo dejaste</span>
+        {d.contenido.nodos.length ? (
+          <MiniaturaDiagrama diagrama={d.contenido} className="absolute inset-x-6 bottom-4 top-11 h-[calc(100%-60px)] w-[calc(100%-48px)]" />
+        ) : (
+          <p className="absolute inset-0 grid place-items-center text-[14px] text-tinta-3">Diagrama vacío</p>
+        )}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-5 py-4 pl-6 pr-[18px]">
+        <div className="min-w-0 overflow-hidden">
+          <h2 style={{ viewTransitionName: transicionTitulo }} className="titular truncate text-[20.8px] font-bold leading-[1.2] text-tinta">
+            {d.titulo}
+          </h2>
+          <ul className="datos-punteados mt-1 text-[14px] text-tinta-2">
+            <li>{e ? e.grupo.nombre : d.ejercicioId !== null ? "Ejercicio" : "Práctica libre"}</li>
+            <li data-fecha>Editado {fechaRelativa(d.actualizadoEn)}</li>
+            {e ? (
+              <li>
+                <MarcasDificultad nivel={e.dificultad} />
+              </li>
+            ) : null}
+          </ul>
+        </div>
+        <span
+          aria-hidden="true"
+          className="grid h-10 w-10 place-items-center rounded-md border border-linea text-tinta-2 transition-colors duration-[var(--dur-rapida)] group-hover:border-acento group-hover:bg-acento group-hover:text-superficie"
+        >
+          <ArrowRight className="h-[18px] w-[18px] transition-transform duration-[var(--dur-rapida)] group-hover:translate-x-0.5" strokeWidth={1.8} />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+/** Mientras no trabaje en ningún diagrama, el lugar de la tarjeta dice qué aparecerá ahí. */
+function SinDiagramas() {
+  return (
+    <section aria-labelledby="titulo-sin-diagramas" className="flex flex-col overflow-hidden rounded-xl border border-linea bg-superficie">
+      <div className="lienzo-punteado grid min-h-[210px] flex-1 place-items-center border-b border-linea">
+        {/* Una entidad y una relación por dibujar, en punteado. */}
+        <svg aria-hidden="true" viewBox="0 0 260 80" className="w-[220px]">
+          <g fill="none" stroke="var(--color-linea-2)" strokeWidth="1.5" strokeDasharray="5 4">
+            <rect x="2" y="18" width="110" height="44" rx="2" />
+            <path d="M112 40 L152 40" />
+            <path d="M206 6 L258 40 L206 74 L154 40 Z" strokeLinejoin="round" />
+          </g>
+        </svg>
+      </div>
+      <div className="px-6 py-4">
+        <h2 id="titulo-sin-diagramas" className="titular text-[20.8px] font-bold leading-[1.2] text-tinta">
+          Aún no trabajas en ningún diagrama
+        </h2>
+        <p className="mt-1 text-[14px] text-tinta-2">Cuando empieces uno, de un ejercicio o de práctica libre, aparecerá aquí para que lo retomes.</p>
+      </div>
     </section>
   );
 }
 
-/** El ejercicio que conviene retomar, con lo esencial para decidir y un botón para seguir. */
-function Continuar({ ejercicio: e }: { ejercicio: EjercicioDeRuta | null }) {
-  const abrirConTransicion = useNavegarConTransicion();
-  if (!e) {
-    return (
-      <Tarjeta className="flex h-full flex-col justify-center gap-3 p-7">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">No tienes ejercicios pendientes</h2>
-        <p className="max-w-[460px] text-[14px] leading-relaxed text-tinta-2">
-          Cuando el docente asigne nuevos ejercicios a tus grupos, aparecerán aquí. Mientras tanto, puedes practicar con tus propios diagramas.
-        </p>
-        <Link to="/estudiante/grupos" className={`${clasesBoton("normal")} mt-2 self-start`}>
-          Ver mis grupos
-        </Link>
-      </Tarjeta>
-    );
-  }
-  const destino = `/estudiante/ejercicios/${e.id}`;
-  const estado = { titulo: e.titulo, grupo: e.grupo };
-  const figura = NIVELES.find((n) => n.dificultad === e.dificultad)?.figura ?? "entidad";
+/** Qué cuenta la cifra de pendientes: el nivel y el grupo de donde sale, o por qué es cero. */
+function explicacionPendientes(p: PendientesDelGrupo | null): string {
+  if (!p) return "Cuando tu docente te asigne ejercicios en un grupo, aquí verás cuántos te faltan.";
+  const donde = `en el nivel ${ETIQUETA_DIFICULTAD[p.nivel]} de ${p.ruta.grupo.nombre}`;
+  return p.trabajado ? `Ejercicios que te faltan ${donde}, el último grupo en que trabajaste.` : `Ejercicios que te faltan ${donde}. Al trabajar en otro grupo, contará ese.`;
+}
+
+/**
+ * Una cifra que lleva a su lista: el nombre a la izquierda en dos líneas y el
+ * número a la derecha. El enlace cubre la tarjeta desde un pseudoelemento,
+ * para que el ícono de la explicación no quede dentro del enlace.
+ */
+function BloqueCifra({ a, nombre, valor, explicacion }: { a: string; nombre: [string, string]; valor: number | undefined; explicacion?: string }) {
   return (
-    <Tarjeta aria-labelledby="titulo-continuar" className="flex h-full flex-wrap overflow-hidden">
-      <div aria-hidden="true" className="lienzo-punteado relative grid min-h-[200px] flex-[1_1_260px] place-items-center border-linea [border-right-width:1px]">
-        <div className="flex items-center gap-4 opacity-90">
-          <GlifoChen figura="entidad" className="h-10 w-14" />
-          <span className="h-px w-8 bg-linea-2" />
-          <GlifoChen figura="relacion" className="h-10 w-14" />
-          <span className="h-px w-8 bg-linea-2" />
-          <GlifoChen figura="atributo" className="h-10 w-14" />
-        </div>
-      </div>
-      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-7">
-        <div className="flex flex-wrap items-center gap-2">
-          <Etiqueta tono={TONO[e.estado]}>{e.estado === "en-curso" ? "Para continuar" : "Siguiente ejercicio"}</Etiqueta>
-          <span className="inline-flex items-center gap-1.5 text-[12.5px] text-tinta-3">
-            <GlifoChen figura={figura} className="h-3.5 w-5" />
-            {ETIQUETA_DIFICULTAD[e.dificultad]}
-          </span>
-        </div>
-        <h2 id="titulo-continuar" style={{ viewTransitionName: nombreTransicionTitulo("ejercicio", e.id) }} className="text-[24px] font-semibold leading-tight tracking-[-0.01em] text-tinta">
-          {e.titulo}
-        </h2>
-        <dl className="grid grid-cols-2 gap-3 border-y border-linea py-3.5">
-          <div>
-            <dt className="text-[12px] text-tinta-3">Retroalimentaciones</dt>
-            <dd className="mt-0.5 text-[15px] font-semibold tabular-nums text-tinta">{e.retroalimentaciones}</dd>
-          </div>
-          <div>
-            <dt className="text-[12px] text-tinta-3">Guardado</dt>
-            <dd className="mt-0.5 text-[15px] font-semibold text-tinta">{e.actualizadoEn ? fechaRelativa(e.actualizadoEn) : "Aún sin abrir"}</dd>
-          </div>
-        </dl>
-        <div className="mt-auto flex flex-wrap gap-2.5">
-          <Link to={destino} state={estado} onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })} className={`${clasesBoton("primario")} group`}>
-            {e.estado === "en-curso" ? "Continuar" : "Empezar"}
-            <ArrowRight aria-hidden="true" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
+    <div className="relative flex items-center justify-between gap-4 rounded-xl border border-linea bg-superficie px-[22px] py-5 transition-colors duration-[var(--dur-rapida)] has-[a:hover]:border-linea-2">
+      <span className="text-[16px] leading-[1.35] text-tinta-2">
+        {nombre[0]}
+        <br />
+        <span className="inline-flex items-center gap-1.5">
+          <Link
+            to={a}
+            aria-label={valor === undefined ? nombre.join(" ") : `${nombre.join(" ")}: ${valor}`}
+            className="after:absolute after:inset-0 after:rounded-xl after:content-['']"
+          >
+            {nombre[1]}
           </Link>
-          <Link to={`/estudiante/grupos/${e.grupo.id}`} className={clasesBoton("normal")}>
-            Ver la ruta de {e.grupo.nombre}
-          </Link>
-        </div>
-      </div>
-    </Tarjeta>
+          {explicacion ? (
+            <Pista texto={<span className="block max-w-[240px] py-0.5 leading-snug">{explicacion}</span>}>
+              <button type="button" aria-label={explicacion} className="relative z-[1] grid h-5 w-5 place-items-center rounded-full text-tinta-3 transition-colors hover:text-tinta">
+                <CircleAlert aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </Pista>
+          ) : null}
+        </span>
+      </span>
+      {valor === undefined ? <Hueso className="h-12 w-12 rounded" /> : <span className="titular text-[51.2px] font-normal leading-none tabular-nums text-tinta">{valor}</span>}
+    </div>
   );
 }
 
-/** Estado del acceso a IA (HU-18): listo, por configurar o por volver a registrar. Nunca muestra la clave, solo su final. */
-function EstadoIA() {
-  const acceso = useAccesoIA((s) => s.acceso);
+/** HU-18. Si puede recibir retroalimentación: el acceso a IA y su estado, que lleva a configurarlo. */
+function EstadoIA({ estado }: { estado: EstadoAccesoIA | null }) {
+  const listo = estado === "listo";
   return (
-    <Tarjeta aria-labelledby="titulo-ia" className="flex flex-col gap-3.5 px-6 py-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="titulo-ia" className="text-[14px] font-semibold text-tinta">
-          Acceso a IA
-        </h2>
-        {acceso ? (
-          acceso.estado === "listo" ? (
-            <Etiqueta tono="ok">Listo</Etiqueta>
-          ) : (
-            <Etiqueta tono="aviso">{acceso.estado === "ilegible" ? "Por registrar" : "Sin configurar"}</Etiqueta>
-          )
-        ) : null}
-      </div>
-      {!acceso ? (
-        <div role="status" aria-label="Consultando tu acceso a IA" className="space-y-2">
-          <Hueso className="h-3 w-full rounded" />
-          <Hueso className="h-3 w-2/3 rounded" />
-        </div>
-      ) : acceso.estado === "listo" ? (
-        <>
-          <dl className="flex flex-col gap-2 text-[13.5px]">
-            <div className="flex justify-between gap-3">
-              <dt className="text-tinta-3">Proveedor</dt>
-              <dd className="font-medium text-tinta">{acceso.proveedor ? PROVEEDORES[acceso.proveedor].nombre : "—"}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0 text-tinta-3">Modelo</dt>
-              <dd className="min-w-0 truncate font-mono text-[12.5px] text-tinta">{acceso.modelo}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-tinta-3">Clave</dt>
-              <dd className="font-mono text-[12.5px] text-tinta">•••• {acceso.sufijo}</dd>
-            </div>
-          </dl>
-          <Link to="/acceso-ia" className="text-[13.5px] font-medium enlace">
-            Cambiar proveedor o modelo
-          </Link>
-        </>
+    <Link
+      to="/acceso-ia"
+      className={`flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-[14px] font-semibold text-tinta transition-colors duration-[var(--dur-rapida)] max-lg:col-span-2 ${
+        estado === null || listo ? "border-linea bg-superficie hover:border-linea-2" : "border-aviso-linea bg-aviso-suave"
+      }`}
+    >
+      Acceso a IA
+      {estado === null ? (
+        <Hueso className="h-4 w-20 rounded" />
       ) : (
-        <>
-          <p className="text-[13.5px] leading-relaxed text-tinta-2">
-            {acceso.estado === "ilegible"
-              ? "Tu clave guardada ya no se puede leer. Regístrala de nuevo para recibir retroalimentación."
-              : "Conecta tu cuenta de un proveedor de modelos de lenguaje para pedir retroalimentación sobre tus soluciones."}
-          </p>
-          <Link to="/acceso-ia" className={`${clasesBoton("normal")} self-start`}>
-            {acceso.estado === "ilegible" ? "Volver a registrar la clave" : "Configurar el acceso"}
-          </Link>
-        </>
+        <span className={`inline-flex items-center gap-2 ${listo ? "text-acento-tinta" : "text-aviso"}`}>
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+          {listo ? "Configurado" : "Sin configurar"}
+        </span>
       )}
-    </Tarjeta>
+    </Link>
   );
 }
 
-function Atajos() {
+/** Cabecera de una sección: el título en Times y, a la derecha, un enlace a la lista completa. */
+function CabeceraSeccion({ id, titulo, enlace }: { id: string; titulo: string; enlace?: { a: string; texto: string } }) {
   return (
-    <Tarjeta aria-labelledby="titulo-atajos" className="flex flex-col gap-3 px-6 py-5">
-      <h2 id="titulo-atajos" className="text-[14px] font-semibold text-tinta">
-        Atajos del diagramador
+    <div className="mb-4 flex items-baseline justify-between gap-4">
+      <h2 id={id} className="titular text-[22.4px] font-bold text-tinta">
+        {titulo}
       </h2>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-[13px] text-tinta-2">
-        {ATAJOS_FIGURAS_SIMPLES.map(({ tecla, accion }) => (
-          <li key={tecla} className="flex items-center gap-2">
-            <kbd className="min-w-[24px] rounded-[5px] border border-linea-2 border-b-2 px-1.5 text-center font-mono text-[11.5px] leading-5 text-tinta">{tecla}</kbd>
-            {accion}
-          </li>
-        ))}
-      </ul>
-    </Tarjeta>
+      {enlace ? (
+        <Link to={enlace.a} className="enlace text-[14px]">
+          {enlace.texto}
+        </Link>
+      ) : null}
+    </div>
   );
 }
 
-/** Ícono del estado de una solución: vacío, a medias o completo. */
-function IconoEstado({ estado }: { estado: EstadoResolucion }) {
-  if (estado === "terminado") {
-    return (
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="var(--color-ok)" />
-        <path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="var(--color-superficie)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
+/** HU-10. Sus diagramas de práctica libre más recientes, sobre el fondo y separados por líneas finas. */
+function PracticaReciente({ practicas }: { practicas: DiagramaResumen[] | null }) {
+  const recientes = practicas ? [...practicas].sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn)).slice(0, 3) : null;
   return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" fill="none" stroke={estado === "en-curso" ? "var(--color-aviso)" : "var(--color-linea-2)"} strokeWidth="2" />
-      {estado === "en-curso" ? <path d="M12 3a9 9 0 0 1 0 18z" fill="var(--color-aviso)" /> : null}
-    </svg>
+    <section aria-labelledby="titulo-practica" className="min-w-0">
+      <CabeceraSeccion id="titulo-practica" titulo="Práctica libre" enlace={practicas?.length ? { a: "/estudiante/practica", texto: "Ver todos" } : undefined} />
+      {!recientes ? (
+        <Hueso className="h-[72px] w-full rounded" />
+      ) : recientes.length ? (
+        <ul className="border-t border-linea">
+          {recientes.map((d) => (
+            <li key={d.id} className="border-b border-linea">
+              <Link to={`/estudiante/practica/${d.id}`} state={{ titulo: d.titulo }} className="group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 py-3.5">
+                <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-md border border-linea bg-superficie text-tinta-2">
+                  <svg viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth="1.4" className="h-[18px] w-[26px]">
+                    <rect x="1" y="5" width="9" height="8" rx="1" />
+                    <path d="M10 9h3M19 4l6 5-6 5-6-5z" />
+                  </svg>
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[16px] font-semibold text-tinta transition-colors group-hover:text-acento">{d.titulo}</span>
+                  <span className="block text-[14px] text-tinta-3">{d.elementos ? plural(d.elementos, "elemento", "elementos") : "Vacío"}</span>
+                </span>
+                <span data-fecha className="text-[14px] text-tinta-3">
+                  {fechaRelativa(d.actualizadoEn)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="border-y border-linea py-4 text-[14px] text-tinta-2">
+          Aún no tienes diagramas de práctica.{" "}
+          <Link to="/estudiante/practica" className="enlace">
+            Crea uno
+          </Link>{" "}
+          para modelar lo que quieras.
+        </p>
+      )}
+    </section>
   );
 }
 
 /**
- * HU-13 y HU-16. Avance por nivel en todos sus grupos: cuántos terminó y el
- * estado de cada ejercicio. Los de niveles bloqueados se ven, sin enlace.
+ * HU-16. Sus grupos, cada uno con el nivel al que llegó y una barra con un
+ * tramo por nivel, lleno según lo que terminó en él.
  */
-function PorNivel({ ejercicios }: { ejercicios: EjercicioDeRuta[] }) {
-  const abrirConTransicion = useNavegarConTransicion();
-  const terminados = ejercicios.filter((e) => e.estado === "terminado").length;
-  const porcentaje = Math.round((terminados / ejercicios.length) * 100);
+function MisGrupos({ grupos }: { grupos: RutaEstudiante[] | null }) {
   return (
-    <section aria-labelledby="titulo-niveles" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="titulo-niveles" className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">
-            Tus ejercicios por nivel
-          </h2>
-        </div>
-        <div className="flex min-w-[260px] items-center gap-3">
-          <div
-            role="progressbar"
-            aria-label="Ejercicios terminados"
-            aria-valuemin={0}
-            aria-valuemax={ejercicios.length}
-            aria-valuenow={terminados}
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-superficie-3"
-          >
-            <m.div className="h-full rounded-full bg-ok" initial={{ width: 0 }} animate={{ width: `${porcentaje}%` }} transition={transicion("lenta", 0.1)} />
-          </div>
-          <span className="whitespace-nowrap text-[13px] tabular-nums text-tinta-2">
-            <strong className="font-semibold text-tinta">{terminados}</strong> de {ejercicios.length} terminados
-          </span>
-        </div>
-      </div>
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">
-        {NIVELES.map(({ dificultad, figura }) => {
-          const delNivel = ejercicios.filter((e) => e.dificultad === dificultad);
-          const listos = delNivel.filter((e) => e.estado === "terminado").length;
-          return (
-            <Tarjeta key={dificultad} aria-labelledby={`nivel-${dificultad}`} className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-linea px-5 py-3.5">
-                <h3 id={`nivel-${dificultad}`} className="flex items-center gap-2 text-[13.5px] font-semibold text-tinta">
-                  <GlifoChen figura={figura} className="h-4 w-6" />
-                  {ETIQUETA_DIFICULTAD[dificultad]}
-                </h3>
-                <span className="text-[12.5px] tabular-nums text-tinta-3">{delNivel.length ? `${listos} de ${delNivel.length}` : ""}</span>
-              </div>
-              {delNivel.length ? (
-                <ul className="p-1.5">
-                  {delNivel.map((e) => {
-                    if (e.bloqueado) {
-                      return (
-                        <li key={e.id} aria-label={`${e.titulo}, bloqueado`} className="flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta-3">
-                          <Lock aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-                          <span className="min-w-0 flex-1 truncate text-[14px]">{e.titulo}</span>
-                          <span className="shrink-0 text-[12.5px]">Bloqueado</span>
-                        </li>
-                      );
-                    }
-                    const destino = `/estudiante/ejercicios/${e.id}`;
-                    const estado = { titulo: e.titulo, grupo: e.grupo };
-                    return (
-                      <li key={e.id}>
-                        <Link
-                          to={destino}
-                          state={estado}
-                          onClick={(ev) => abrirConTransicion(ev, destino, { state: estado })}
-                          className={`flex min-h-12 items-center gap-3 rounded-md px-3 text-tinta transition-colors hover:bg-superficie-2 ${e.estado === "en-curso" ? "bg-aviso-suave/60" : ""}`}
-                        >
-                          <IconoEstado estado={e.estado} />
-                          <span className={`min-w-0 flex-1 truncate text-[14px] ${e.estado === "en-curso" ? "font-medium" : ""}`}>{e.titulo}</span>
-                          <span className={`shrink-0 text-[12.5px] ${e.estado === "en-curso" ? "font-medium text-aviso" : "text-tinta-3"}`}>{ETIQUETA_RESOLUCION[e.estado]}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="px-5 py-5 text-[13px] text-tinta-3">Sin ejercicios en este nivel.</p>
-              )}
-            </Tarjeta>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/** HU-10. Acceso a la práctica libre: crear un diagrama o abrir uno reciente. */
-function Practicas({ practicas }: { practicas: DiagramaResumen[] | null }) {
-  const abrirConTransicion = useNavegarConTransicion();
-  const recientes = practicas ? [...practicas].sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn)).slice(0, PRACTICAS_RECIENTES) : [];
-  return (
-    <section aria-labelledby="titulo-practica" className="flex flex-col gap-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h2 id="titulo-practica" className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">
-            Práctica libre
-          </h2>
-        </div>
-        {practicas && practicas.length > PRACTICAS_RECIENTES ? (
-          <Link to="/estudiante/practica" className="text-[13.5px] font-medium enlace">
-            Ver todos
-          </Link>
-        ) : null}
-      </div>
-      <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
-        <Link
-          to="/estudiante/practica"
-          state={{ crear: true }}
-          className="group flex min-h-[132px] flex-col items-center justify-center gap-2.5 rounded-xl border-[1.5px] border-dashed border-linea-2 text-[14px] font-medium text-tinta-2 transition-colors hover:border-tinta-3 hover:text-tinta"
-        >
-          <span className="grid h-10 w-10 place-items-center rounded-full border border-linea bg-superficie text-tinta transition-transform duration-200 group-hover:scale-105">
-            <Plus aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2} />
-          </span>
-          Nuevo diagrama
-        </Link>
-        {!practicas
-          ? [0, 1].map((i) => (
-              <Tarjeta key={i} className="p-5" aria-label="Cargando">
-                <Hueso className="h-4 w-36 rounded" />
-                <Hueso className="mt-3 h-3 w-24 rounded" />
-              </Tarjeta>
-            ))
-          : recientes.map((d) => {
-              const destino = `/estudiante/practica/${d.id}`;
-              return (
-                <Link
-                  key={d.id}
-                  to={destino}
-                  onClick={(ev) => abrirConTransicion(ev, destino, { state: { titulo: d.titulo } })}
-                  className="group flex min-h-[132px] flex-col overflow-hidden rounded-xl border border-linea bg-superficie shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
-                >
-                  <div aria-hidden="true" className="lienzo-punteado grid flex-1 place-items-center border-b border-linea">
-                    <GlifoChen figura="entidad" className="h-6 w-9 opacity-80 transition-transform duration-300 group-hover:scale-110" />
-                  </div>
-                  <div className="px-4 py-3">
-                    <p style={{ viewTransitionName: nombreTransicionTitulo("diagrama", d.id) }} className="truncate text-[14px] font-medium text-tinta">
-                      {d.titulo}
-                    </p>
-                    <p className="mt-0.5 text-[12.5px] text-tinta-3">
-                      {plural(d.elementos, "elemento", "elementos")} · editado {fechaRelativa(d.actualizadoEn)}
-                    </p>
-                  </div>
+    <aside aria-labelledby="titulo-grupos" className="min-w-0">
+      <CabeceraSeccion id="titulo-grupos" titulo="Mis grupos" />
+      {!grupos ? (
+        <Hueso className="h-[96px] w-full rounded" />
+      ) : grupos.length ? (
+        <ul className="border-t border-linea">
+          {grupos.map((r) => {
+            const { niveles, alcanzado } = nivelesDe(r);
+            return (
+              <li key={r.grupo.id} className="border-b border-linea">
+                <Link to={`/estudiante/grupos/${r.grupo.id}`} className="group block py-[18px]">
+                  <span className="titular block text-[18.4px] font-bold text-tinta transition-colors group-hover:text-acento">{r.grupo.nombre}</span>
+                  {r.total ? (
+                    <>
+                      <span className="mt-4 flex justify-between text-[13px] text-tinta-2">
+                        <span>
+                          Nivel {alcanzado} de {niveles.length}
+                        </span>
+                        <span className="tabular-nums">
+                          {r.completados} de {plural(r.total, "ejercicio", "ejercicios")}
+                        </span>
+                      </span>
+                      <BarraNiveles ruta={r} className="mt-2" />
+                    </>
+                  ) : (
+                    <span className="mt-1 block text-[14px] text-tinta-3">El docente aún no asigna ejercicios.</span>
+                  )}
                 </Link>
-              );
-            })}
-      </div>
-    </section>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="border-y border-linea py-4 text-[14px] text-tinta-2">Aún no integras ningún grupo. Tu docente te agrega al de tu sección; desde ahí tendrás la ruta de ejercicios.</p>
+      )}
+    </aside>
   );
 }

@@ -65,10 +65,10 @@ export function IlustracionNoEncontrada({ className }: { className?: string }) {
 /** Estado vacío o de error: ilustración, título en serif, texto y acción. */
 export function EstadoIlustrado({ ilustracion, titulo, children, accion }: { ilustracion: ReactNode; titulo: string; children?: ReactNode; accion?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
+    <div className="rounded-xl border border-dashed border-linea-2 bg-superficie/70 px-8 py-14 text-center">
       <div className="mb-6">{ilustracion}</div>
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-tinta">{titulo}</h2>
-      {children ? <div className="mx-auto mt-2 max-w-[460px] text-[14.5px] leading-relaxed text-tinta-2">{children}</div> : null}
+      <h2 className="titular text-[24px] font-bold text-tinta">{titulo}</h2>
+      {children ? <div className="mx-auto mt-2 max-w-[460px] text-[15px] leading-relaxed text-tinta-2">{children}</div> : null}
       {accion ? <div className="mt-6 flex justify-center">{accion}</div> : null}
     </div>
   );

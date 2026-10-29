@@ -22,7 +22,7 @@ function Anuncio({ children }: { children: ReactNode }) {
 /** Filas de una tabla que aún carga, con columnas de ancho variado. */
 export function EsqueletoTabla({ filas = 4, columnas = 4, texto = "Cargando…" }: { filas?: number; columnas?: number; texto?: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-linea bg-superficie shadow-hoja">
+    <div className="overflow-hidden rounded-xl border border-linea bg-superficie">
       <Anuncio>{texto}</Anuncio>
       <div className="flex gap-6 px-5 pb-3 pt-4">
         {Array.from({ length: columnas }, (_, c) => (
@@ -63,8 +63,8 @@ export function FilasEsqueleto({ columnas, filas = 4, texto = "Cargando…" }: {
 /** Página que se está abriendo: título, bajada y una tabla. */
 export function EsqueletoPagina({ texto }: { texto: string }) {
   return (
-    <div className="mx-auto max-w-[1240px] px-8 pb-16 pt-10">
-      <Hueso className="h-9 w-72" />
+    <div className="mx-auto max-w-[1264px] px-4 pb-24 pt-10 sm:px-8">
+      <Hueso className="h-12 w-80" />
       <Hueso className="mb-8 mt-3 h-4 w-[420px]" />
       <EsqueletoTabla texto={texto} filas={3} />
     </div>

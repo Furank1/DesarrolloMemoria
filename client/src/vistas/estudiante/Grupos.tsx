@@ -1,16 +1,18 @@
-import { ETIQUETA_DIFICULTAD, nivelAlcanzado, type RutaEstudiante } from "@der/shared";
+import type { RutaEstudiante } from "@der/shared";
 import { m } from "motion/react";
-import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
 import { Hueso } from "../../componentes/Esqueletos";
 import { EstadoIlustrado, IlustracionError, IlustracionVacio } from "../../componentes/Ilustraciones";
 import { Pagina } from "../../componentes/Shell";
-import { filaAnimada, RESORTE } from "../../movimiento";
-import { BarraAvance, textoSiguiente } from "./avance";
+import { filaAnimada } from "../../movimiento";
+import { BarraNiveles, nivelesDe, textoSiguiente } from "./avance";
 
-/** HU-16. Los grupos del estudiante, cada uno con su avance individual por la ruta. */
+/**
+ * HU-16. Los grupos del estudiante en un panel, uno por fila: el nombre y lo
+ * que le falta, la barra de niveles y cuántos ejercicios completó.
+ */
 export function GruposEstudiante() {
   const [grupos, setGrupos] = useState<RutaEstudiante[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,18 +24,17 @@ export function GruposEstudiante() {
   }, []);
 
   return (
-    <Pagina titulo="Mis grupos" bajada="Cada grupo tiene una ruta de ejercicios por nivel. Completa los de un nivel para desbloquear el siguiente.">
+    <Pagina titulo="Mis grupos">
       {error ? (
         <EstadoIlustrado ilustracion={<IlustracionError />} titulo="No se pudieron cargar tus grupos">
           {error}
         </EstadoIlustrado>
       ) : !grupos ? (
-        <div role="status" aria-label="Cargando tus grupos" className="grid gap-4 md:grid-cols-2">
+        <div role="status" aria-label="Cargando tus grupos" className="divide-y divide-linea rounded-xl border border-linea bg-superficie">
           {[0, 1].map((i) => (
-            <div key={i} className="rounded-lg border border-linea bg-superficie p-5 shadow-hoja">
-              <Hueso className="h-5 w-40 rounded" />
-              <Hueso className="mt-3 h-3 w-56 rounded" />
-              <Hueso className="mt-8 h-1.5 w-full rounded" />
+            <div key={i} className="px-6 py-[22px]">
+              <Hueso className="h-5 w-56 rounded" />
+              <Hueso className="mt-2 h-3.5 w-80 rounded" />
             </div>
           ))}
         </div>
@@ -42,34 +43,34 @@ export function GruposEstudiante() {
           Cuando el docente te agregue a uno, aparecerá aquí con su ruta de ejercicios.
         </EstadoIlustrado>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <ul className="overflow-hidden rounded-xl border border-linea bg-superficie">
           {grupos.map((ruta, i) => {
-            const alcanzado = nivelAlcanzado(ruta.niveles);
+            const { niveles, alcanzado } = nivelesDe(ruta);
             return (
-              <m.div key={ruta.grupo.id} {...filaAnimada(i)} whileHover={{ y: -3, transition: RESORTE.firme }} className="flex">
+              <m.li key={ruta.grupo.id} {...filaAnimada(i)} className="border-linea [&+&]:border-t">
                 <Link
                   to={`/estudiante/grupos/${ruta.grupo.id}`}
-                  className="group flex min-h-[168px] w-full flex-col rounded-lg border border-linea bg-superficie p-5 shadow-hoja transition-[border-color,box-shadow] duration-200 hover:border-linea-2 hover:shadow-suave"
+                  className="grid items-center gap-x-7 gap-y-3 px-6 py-[22px] transition-colors hover:bg-superficie-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]"
                 >
-                  <h2 className="text-[20px] font-semibold leading-snug tracking-[-0.01em] text-tinta">{ruta.grupo.nombre}</h2>
-                  {ruta.grupo.descripcion ? <p className="mt-1 line-clamp-2 text-[13.5px] text-tinta-2">{ruta.grupo.descripcion}</p> : null}
-                  <span className="flex-1" />
-                  {ruta.total ? <BarraAvance completados={ruta.completados} total={ruta.total} className="mt-5" /> : null}
-                  <div className="mt-3 flex items-center gap-3 text-[12.5px] text-tinta-3">
-                    <span>
-                      {alcanzado ? <span className="font-medium text-tinta-2">Nivel {ETIQUETA_DIFICULTAD[alcanzado]} · </span> : null}
+                  <div className="min-w-0">
+                    <h2 className="titular text-[18.4px] font-bold text-tinta">{ruta.grupo.nombre}</h2>
+                    <p className="text-[14px] text-tinta-3">
+                      {ruta.total ? `Nivel ${alcanzado} de ${niveles.length}. ` : ""}
                       {textoSiguiente(ruta)}
-                    </span>
-                    <span className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium transition group-hover:text-acento">
-                      Ver ruta
-                      <ArrowRight aria-hidden="true" strokeWidth={1.75} className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
-                    </span>
+                    </p>
+                  </div>
+                  <div>{ruta.total ? <BarraNiveles ruta={ruta} /> : null}</div>
+                  <div className="md:text-right">
+                    <strong className="titular block text-[28px] font-normal leading-[1.1] tabular-nums text-tinta">
+                      {ruta.completados} de {ruta.total}
+                    </strong>
+                    <span className="text-[13px] text-tinta-3">ejercicios completados</span>
                   </div>
                 </Link>
-              </m.div>
+              </m.li>
             );
           })}
-        </div>
+        </ul>
       )}
     </Pagina>
   );

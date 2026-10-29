@@ -1,6 +1,6 @@
-import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Observacion, type Resolucion } from "@der/shared";
+import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Dificultad, type Observacion, type Resolucion, type RutaEstudiante } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api, mensajeDe } from "../../api/cliente";
@@ -22,6 +22,7 @@ import { PanelRetroalimentacion } from "../../retroalimentacion/PanelRetroalimen
 import { useRetroalimentacion } from "../../retroalimentacion/useRetroalimentacion";
 import { plural } from "../../utilidades/texto";
 import { nombreTransicionTitulo } from "../../utilidades/transiciones";
+import { ejerciciosDeRutas, pendientesDe, type EjercicioDeRuta } from "./avance";
 
 /** Ancho de la ventana de retroalimentación; el panel de propiedades se corre a su izquierda para no quedar tapado. */
 const ANCHO_RETRO = 400;
@@ -92,6 +93,9 @@ function resumenDe(d: Diagrama) {
   };
 }
 
+/** Niveles desbloqueados de cada grupo, como "grupo:nivel", para saber cuáles se abrieron al terminar. */
+const abiertos = (rutas: RutaEstudiante[]) => new Set(rutas.flatMap((r) => r.niveles.filter((n) => n.desbloqueado).map((n) => `${r.grupo.id}:${n.nivel}`)));
+
 /** Las observaciones de notación cambian de objeto con cada movimiento; esta clave dice si cambiaron de verdad. */
 const claveNotacion = (obs: readonly Observacion[]) => obs.map((o) => `${o.codigo}:${o.elementos.join()}`).join("|");
 
@@ -113,10 +117,31 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const control = useRef<ControlDiagramador>(null);
   const acceso = useAccesoIA((s) => s.acceso);
   const cargarAcceso = useAccesoIA((s) => s.cargar);
+  // HU-16. Las rutas del estudiante: de ahí salen el siguiente pendiente y los niveles que se abren al terminar.
+  const [rutas, setRutas] = useState<RutaEstudiante[] | null>(null);
+  const [desbloqueados, setDesbloqueados] = useState<Dificultad[]>([]);
 
   useEffect(() => {
     void cargarAcceso(true);
+    api<{ grupos: RutaEstudiante[] }>("/progresion")
+      .then((r) => setRutas(r.grupos))
+      .catch(() => undefined);
   }, [cargarAcceso]);
+
+  /** Vuelve a pedir las rutas después de terminar: el servidor desbloquea al calcularlas. */
+  async function actualizarRutas() {
+    try {
+      const { grupos } = await api<{ grupos: RutaEstudiante[] }>("/progresion");
+      const antes = rutas ? abiertos(rutas) : null;
+      if (antes) {
+        const nuevos = grupos.flatMap((r) => r.niveles.filter((n) => n.desbloqueado && !antes.has(`${r.grupo.id}:${n.nivel}`)).map((n) => n.nivel));
+        setDesbloqueados([...new Set(nuevos)]);
+      }
+      setRutas(grupos);
+    } catch {
+      // Sin la ruta solo se pierde la sugerencia del siguiente ejercicio.
+    }
+  }
 
   const guardar = useCallback(
     async (contenido: Diagrama) => {
@@ -180,6 +205,8 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
       }
       const r = await api<{ terminadoEn: string | null }>(`/resolucion/${ejercicio.id}/terminado`, { metodo: "PUT", cuerpo: { terminado: nuevo } });
       setTerminado(r.terminadoEn !== null);
+      setDesbloqueados([]);
+      if (r.terminadoEn) void actualizarRutas();
     } catch (err) {
       setTerminado(!nuevo);
       avisar.error("No se pudo actualizar el ejercicio.", mensajeDe(err, ""));
@@ -189,6 +216,8 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   }
 
   const total = retro.historial?.length ?? 0;
+  // El siguiente pendiente, sin contar este: lo que conviene abrir al terminarlo.
+  const siguiente = rutas ? (pendientesDe(ejerciciosDeRutas(rutas)).find((e) => e.id !== ejercicio.id) ?? null) : undefined;
 
   return (
     <MarcoEditor>
@@ -213,6 +242,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
         terminado={terminado}
         marcando={marcando}
         onMarcar={(v) => void marcar(v)}
+        cierre={terminado && siguiente !== undefined ? <CierreEjercicio desbloqueados={desbloqueados} siguiente={siguiente} /> : null}
       />
       <VentanaDesplegable
         abierta={verRetro}
@@ -264,6 +294,7 @@ function VentanaEjercicio({
   terminado,
   marcando,
   onMarcar,
+  cierre,
 }: {
   titulo: string;
   nombreTransicion: string;
@@ -273,6 +304,8 @@ function VentanaEjercicio({
   terminado: boolean;
   marcando: boolean;
   onMarcar: (terminado: boolean) => void;
+  /** Al pie, con el ejercicio terminado: lo que se desbloqueó y el siguiente. */
+  cierre: React.ReactNode;
 }) {
   const volver = useVolver();
   return (
@@ -293,6 +326,7 @@ function VentanaEjercicio({
           {titulo}
         </h1>
       }
+      pie={cierre}
       estado={
         <>
           <EstadoDelGuardado {...guardado} />
@@ -353,5 +387,31 @@ function InterruptorTerminado({ terminado, ocupado, onCambiar }: { terminado: bo
         Terminado
       </button>
     </Pista>
+  );
+}
+
+/** HU-13 y HU-16. Al terminar: si se abrió un nivel y cuál es el siguiente ejercicio pendiente. */
+function CierreEjercicio({ desbloqueados, siguiente }: { desbloqueados: Dificultad[]; siguiente: EjercicioDeRuta | null }) {
+  const niveles = desbloqueados.map((n) => ETIQUETA_DIFICULTAD[n]).join(" y ");
+  return (
+    <div role="status" className="px-4 py-3.5">
+      <p className="text-[13.5px] font-medium text-tinta">
+        {desbloqueados.length ? `Desbloqueaste ${desbloqueados.length === 1 ? `el nivel ${niveles}` : `los niveles ${niveles}`}.` : "Terminaste este ejercicio."}
+      </p>
+      {siguiente ? (
+        <Link
+          to={`/estudiante/ejercicios/${siguiente.id}`}
+          state={{ titulo: siguiente.titulo, grupo: siguiente.grupo }}
+          className="group mt-1.5 flex items-center gap-1.5 text-[13.5px] font-medium text-acento hover:underline"
+        >
+          <span className="min-w-0 truncate">
+            {siguiente.estado === "en-curso" ? "Retomar" : "Siguiente"}: {siguiente.titulo}
+          </span>
+          <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
+        </Link>
+      ) : (
+        <p className="mt-1 text-[13px] text-tinta-2">No te quedan ejercicios disponibles por ahora.</p>
+      )}
+    </div>
   );
 }

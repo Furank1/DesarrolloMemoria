@@ -18,17 +18,17 @@ async function estudiante(nombre: string): Promise<number> {
   return (await request(app).post("/api/auth/registro").send({ nombre, correo, contrasena: "Segura123" })).body.usuario.id;
 }
 
-function ejercicio(titulo: string, dificultad: string, estado = "publicado"): number {
+function ejercicio(titulo: string, dificultad: string): number {
   return Number(
     db()
-      .prepare("INSERT INTO ejercicio (titulo, minimundo, dificultad, referencia_json, estado) VALUES (?, 'Minimundo.', ?, '{}', ?)")
-      .run(titulo, dificultad, estado).lastInsertRowid,
+      .prepare("INSERT INTO ejercicio (titulo, minimundo, dificultad, referencia_json, estado) VALUES (?, 'Minimundo.', ?, '{}', 'publicado')")
+      .run(titulo, dificultad).lastInsertRowid,
   );
 }
 
-/** Una solución con o sin elementos, terminada o no, tocada por última vez hace `dias` días. */
-function solucion(usuario: number, ejercicioId: number, { dias = 0, terminada = false, vacia = false } = {}): number {
-  const contenido = vacia ? '{"nodos":[],"aristas":[]}' : '{"nodos":[{"id":"a"}],"aristas":[]}';
+/** Una solución con un elemento, terminada o no, tocada por última vez hace `dias` días. */
+function solucion(usuario: number, ejercicioId: number, { dias = 0, terminada = false } = {}): number {
+  const contenido = '{"nodos":[{"id":"a"}],"aristas":[]}';
   const fecha = haceDias(dias);
   return Number(
     db()
@@ -36,9 +36,6 @@ function solucion(usuario: number, ejercicioId: number, { dias = 0, terminada = 
       .run(usuario, ejercicioId, contenido, terminada ? fecha : null, fecha).lastInsertRowid,
   );
 }
-
-const entroHace = (grupo: number, usuario: number, dias: number) =>
-  db().prepare("UPDATE pertenencia SET agregado_en = ? WHERE grupo_id = ? AND usuario_id = ?").run(haceDias(dias), grupo, usuario);
 
 beforeEach(async () => {
   asegurarDocente(db());
@@ -54,43 +51,19 @@ describe("Panel del docente", () => {
     expect((await request(app).get("/api/panel").set("Authorization", `Bearer ${token}`)).status).toBe(403);
   });
 
-  it("señala estudiantes sin grupo, rutas vacías y borradores", async () => {
-    const camila = await estudiante("Camila");
-    await estudiante("Tomás");
-    const ines = await estudiante("Inés");
-    db().prepare("UPDATE usuario SET estado = 'desactivada' WHERE id = ?").run(ines);
-    grupoCon([camila], [], "Taller");
-    grupoCon([], [], "Sin nadie");
-    ejercicio("Biblioteca", "basico", "borrador");
-
-    const { atencion } = await panel();
-    // Una cuenta desactivada no puede entrar: no es un pendiente.
-    expect(atencion.sinGrupo.map((e: { nombre: string }) => e.nombre)).toEqual(["Tomás"]);
-    expect(atencion.rutasVacias).toEqual([expect.objectContaining({ nombre: "Taller", integrantes: 1 })]);
-    expect(atencion.borradores.map((e: { titulo: string }) => e.titulo)).toEqual(["Biblioteca"]);
-    expect(atencion.sinActividad).toEqual([]);
-  });
-
-  it("señala a quien lleva días sin tocar la ruta, salvo si la terminó o recién entró al grupo", async () => {
-    const [ana, beto, caro, dani, eli] = await Promise.all(["Ana", "Beto", "Caro", "Dani", "Eli"].map(estudiante));
+  it("cuenta como activos del grupo solo a quienes tocaron su ruta en la última semana", async () => {
+    const [ana, beto, caro, dani] = await Promise.all(["Ana", "Beto", "Caro", "Dani"].map(estudiante));
     const e1 = ejercicio("Taller mecánico", "basico");
     const e2 = ejercicio("Hospital", "intermedio");
-    const grupo = grupoCon([ana!, beto!, caro!, dani!, eli!], [e1, e2], "Sección 1");
-    for (const u of [ana!, beto!, caro!, dani!]) entroHace(grupo, u, 30);
-    solucion(ana!, e1, { dias: 10 }); // sin actividad
+    const fueraDeRuta = ejercicio("Fuera de ruta", "basico");
+    grupoCon([ana!, beto!, caro!, dani!], [e1, e2], "Sección 1");
+    solucion(ana!, e1, { dias: 10 }); // hace más de una semana
     solucion(beto!, e1, { dias: 2 }); // trabajó esta semana
-    solucion(caro!, e1, { dias: 20, terminada: true });
-    solucion(caro!, e2, { dias: 20, terminada: true }); // terminó la ruta
-    // Dani nunca empezó y entró hace un mes; Eli entró hoy.
+    solucion(caro!, fueraDeRuta, { dias: 1 }); // trabajó, pero fuera de la ruta
+    // Dani nunca empezó.
 
-    const { atencion, grupos } = await panel();
-    expect(atencion.sinActividad).toHaveLength(1);
-    expect(atencion.sinActividad[0].grupo.nombre).toBe("Sección 1");
-    expect(atencion.sinActividad[0].estudiantes).toEqual([
-      { id: ana, nombre: "Ana", ultimaActividad: expect.any(String) },
-      { id: dani, nombre: "Dani", ultimaActividad: null },
-    ]);
-    expect(grupos[0]).toMatchObject({ integrantes: 5, ejercicios: 2, activos: 1 });
+    const { grupos } = await panel();
+    expect(grupos[0]).toMatchObject({ integrantes: 4, ejercicios: 2, activos: 1 });
   });
 
   it("resume el avance y el nivel alcanzado de cada grupo", async () => {
@@ -113,45 +86,19 @@ describe("Panel del docente", () => {
     expect(grupos[1]).toMatchObject({ avance: null, porNivel: [] });
   });
 
-  it("ordena los ejercicios trabados por soluciones sin terminar", async () => {
-    const alumnos = await Promise.all(["Ana", "Beto", "Caro"].map(estudiante));
-    const facil = ejercicio("Fácil", "basico");
-    const dificil = ejercicio("Difícil", "basico");
-    const fueraDeRuta = ejercicio("Fuera de ruta", "basico");
-    grupoCon(alumnos, [facil, dificil]);
-    alumnos.forEach((u, i) => solucion(u, dificil, { terminada: i === 0 }));
-    solucion(alumnos[0]!, facil, { terminada: true });
-    solucion(alumnos[1]!, facil);
-    solucion(alumnos[2]!, facil, { vacia: true }); // abierto sin dibujar: no cuenta como empezado
-    solucion(alumnos[0]!, fueraDeRuta);
-
-    const { trabados } = await panel();
-    expect(trabados).toEqual([
-      { id: dificil, titulo: "Difícil", dificultad: "basico", empezados: 3, terminados: 1 },
-      { id: facil, titulo: "Fácil", dificultad: "basico", empezados: 2, terminados: 1 },
-    ]);
-  });
-
   it("compara la actividad de la última semana con la anterior", async () => {
     const [ana, beto] = await Promise.all(["Ana", "Beto"].map(estudiante));
     const e1 = ejercicio("Taller mecánico", "basico");
     const e2 = ejercicio("Hospital", "intermedio");
-    const grupo = grupoCon([ana!, beto!], [e1, e2]);
+    grupoCon([ana!, beto!], [e1, e2]);
     solucion(ana!, e1, { dias: 1, terminada: true });
     const pidio = solucion(beto!, e1, { dias: 9, terminada: true });
     db().prepare("INSERT INTO retroalimentacion (diagrama_id, instantanea_json, texto, proveedor, modelo, creado_en) VALUES (?, '{}', '', 'p', 'm', ?)").run(pidio, haceDias(9));
-    const desbloqueo = db().prepare("INSERT INTO nivel_desbloqueado (grupo_id, usuario_id, nivel, desbloqueado_en) VALUES (?, ?, ?, ?)");
-    // El primer nivel de la ruta se registra solo, sin haber logrado nada: no cuenta.
-    for (const [usuario, dias] of [[ana, 1], [beto, 9]] as const) {
-      desbloqueo.run(grupo, usuario, "basico", haceDias(dias));
-      desbloqueo.run(grupo, usuario, "intermedio", haceDias(dias));
-    }
 
     const { semana } = await panel();
     expect(semana).toEqual({
-      completados: { actual: 1, anterior: 1 },
-      niveles: { actual: 1, anterior: 1 },
       estudiantesActivos: { actual: 1, anterior: 1 },
+      completados: { actual: 1, anterior: 1 },
       retroalimentaciones: { actual: 0, anterior: 1 },
     });
   });
