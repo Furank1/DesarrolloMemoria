@@ -106,7 +106,8 @@ export function InicioEstudiante() {
 function Continuar({ diagrama: d, ejercicio: e }: { diagrama: DiagramaGuardado; ejercicio: EjercicioDeRuta | null }) {
   const abrirConTransicion = useNavegarConTransicion();
   const destino = d.ejercicioId !== null ? `/estudiante/ejercicios/${d.ejercicioId}` : `/estudiante/practica/${d.id}`;
-  const estado = e ? { titulo: e.titulo, grupo: e.grupo } : { titulo: d.titulo };
+  // `desde` hace que el botón de volver del diagrama regrese aquí y no a la lista de la que vendría.
+  const estado = e ? { titulo: e.titulo, grupo: e.grupo, desde: "inicio" } : { titulo: d.titulo, desde: "inicio" };
   const transicionTitulo = d.ejercicioId !== null ? nombreTransicionTitulo("ejercicio", d.ejercicioId) : nombreTransicionTitulo("diagrama", d.id);
   return (
     <Link
@@ -265,7 +266,7 @@ function PracticaReciente({ practicas }: { practicas: DiagramaResumen[] | null }
         <ul className="border-t border-linea">
           {recientes.map((d) => (
             <li key={d.id} className="border-b border-linea">
-              <Link to={`/estudiante/practica/${d.id}`} state={{ titulo: d.titulo }} className="group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 py-3.5">
+              <Link to={`/estudiante/practica/${d.id}`} state={{ titulo: d.titulo, desde: "inicio" }} className="group grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-4 py-3.5">
                 <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-md border border-linea bg-superficie text-tinta-2">
                   <svg viewBox="0 0 26 18" fill="none" stroke="currentColor" strokeWidth="1.4" className="h-[18px] w-[26px]">
                     <rect x="1" y="5" width="9" height="8" rx="1" />

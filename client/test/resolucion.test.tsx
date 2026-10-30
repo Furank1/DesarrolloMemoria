@@ -137,6 +137,21 @@ describe("HU-13 ejercicios del estudiante", () => {
   });
 });
 
+describe("volver al inicio", () => {
+  it("si el ejercicio se abrió desde el inicio, vuelve al inicio aunque venga con su grupo", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/estudiante/ejercicios/2", state: { titulo: "Clínica", grupo: { id: 4, nombre: "Sección 1" }, desde: "inicio" } }]}>
+        <Routes>
+          <Route path="/*" element={<App />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Una clínica atiende mascotas.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/estudiante");
+    expect(screen.queryByRole("link", { name: "Sección 1" })).toBeNull();
+  });
+});
+
 describe("HU-09 guardado automático al resolver", () => {
   const guardados = () => peticiones.filter((p) => p.metodo === "PUT" && p.url.endsWith("/diagramas/9"));
 

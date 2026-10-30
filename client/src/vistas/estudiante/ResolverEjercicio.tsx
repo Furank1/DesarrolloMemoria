@@ -40,9 +40,11 @@ const PASO_IA: PasoRecorrido[] = [
   },
 ];
 
-/** A dónde vuelve la vista: al grupo desde cuya ruta se abrió el ejercicio (HU-16), o a la lista de grupos. */
+/** A dónde vuelve la vista: al inicio si se abrió desde ahí, al grupo desde cuya ruta se abrió el ejercicio (HU-16), o a la lista de grupos. */
 function useVolver() {
-  const grupo = (useLocation().state as { grupo?: { id: number; nombre: string } } | null)?.grupo;
+  const estado = useLocation().state as { grupo?: { id: number; nombre: string }; desde?: string } | null;
+  const grupo = estado?.grupo;
+  if (estado?.desde === "inicio") return { a: "/estudiante", texto: "Volver al inicio", miga: "Inicio" };
   return grupo
     ? { a: `/estudiante/grupos/${grupo.id}`, texto: `Volver a ${grupo.nombre}`, miga: grupo.nombre }
     : { a: "/estudiante/grupos", texto: "Volver a mis grupos", miga: "Mis grupos" };

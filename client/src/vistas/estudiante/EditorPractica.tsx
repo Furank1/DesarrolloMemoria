@@ -20,10 +20,19 @@ interface Practica {
   contenido: Diagrama;
 }
 
+/** A dónde vuelve la vista: al inicio si se abrió desde ahí, o a la lista de práctica libre. */
+function useVolver() {
+  const desde = (useLocation().state as { desde?: string } | null)?.desde;
+  return desde === "inicio"
+    ? { a: "/estudiante", texto: "Volver al inicio", miga: "Inicio" }
+    : { a: "/estudiante/practica", texto: "Volver a la práctica libre", miga: "Práctica libre" };
+}
+
 /** HU-09 y HU-10. Un diagrama de práctica libre, con su enunciado en la ventana fija y guardado automático. */
 export function EditorPractica() {
   const { id } = useParams();
   const ubicacion = useLocation();
+  const volver = useVolver();
   const { datos, error } = useCarga<{ diagrama: DiagramaGuardado }>(`/diagramas/${id}`, { mensajeError: "No se pudo abrir el diagrama." });
   const diagrama = datos?.diagrama;
 
@@ -34,8 +43,8 @@ export function EditorPractica() {
           ilustracion={<IlustracionError />}
           titulo="No se pudo abrir el diagrama"
           accion={
-            <Link to="/estudiante/practica" className={clasesBoton("normal")}>
-              Volver a la práctica libre
+            <Link to={volver.a} className={clasesBoton("normal")}>
+              {volver.texto}
             </Link>
           }
         >
@@ -46,7 +55,7 @@ export function EditorPractica() {
   }
   if (!diagrama) {
     const titulo = (ubicacion.state as { titulo?: string } | null)?.titulo;
-    return <EsqueletoEditor migas="Práctica libre" titulo={titulo} nombreTransicion={nombreTransicionTitulo("diagrama", id ?? "")} texto="Abriendo el diagrama…" />;
+    return <EsqueletoEditor migas={volver.miga} titulo={titulo} nombreTransicion={nombreTransicionTitulo("diagrama", id ?? "")} texto="Abriendo el diagrama…" />;
   }
   // La clave reinicia el editor si se navega a otro diagrama sin salir de la vista.
   return <Editor key={diagrama.id} diagrama={diagrama} />;
@@ -54,6 +63,7 @@ export function EditorPractica() {
 
 function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
   const usuario = useSesion((s) => s.usuario);
+  const volver = useVolver();
   const [titulo, setTitulo] = useState(diagrama.titulo);
   const [enunciado, setEnunciado] = useState(diagrama.enunciado);
   const actual = useRef<Practica>({ titulo: diagrama.titulo, enunciado: diagrama.enunciado, contenido: diagrama.contenido });
@@ -89,10 +99,10 @@ function Editor({ diagrama }: { diagrama: DiagramaGuardado }) {
       </div>
       <VentanaFija
         etiqueta={titulo.trim() || diagrama.titulo}
-        volver={{ a: "/estudiante/practica", texto: "Volver a la práctica libre" }}
+        volver={{ a: volver.a, texto: volver.texto }}
         migas={
-          <Link to="/estudiante/practica" className="hover:text-tinta hover:underline">
-            Práctica libre
+          <Link to={volver.a} className="hover:text-tinta hover:underline">
+            {volver.miga}
           </Link>
         }
         titulo={

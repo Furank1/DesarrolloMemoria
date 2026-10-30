@@ -80,6 +80,19 @@ describe("HU-10 práctica libre (cliente)", () => {
     expect(peticiones.find((p) => p.metodo === "POST")?.cuerpo).toEqual({ titulo: "Clínica", enunciado: "" });
   });
 
+  it("si el diagrama se abrió desde el inicio, vuelve al inicio", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/estudiante/practica/7", state: { titulo: "Biblioteca", desde: "inicio" } }]}>
+        <Routes>
+          <Route path="/*" element={<App />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByLabelText("Enunciado propio")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/estudiante");
+    expect(screen.queryByRole("link", { name: "Práctica libre" })).toBeNull();
+  });
+
   it("abre un diagrama guardado con su enunciado y guarda los cambios solo", async () => {
     montar("/estudiante/practica/7");
     expect(await screen.findByLabelText("Enunciado propio")).toHaveValue("Socios que piden libros.");
