@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:migrar": "tsx src/db/comandoMigrar.ts",
+    "db:exportar": "tsx src/db/comandoExportar.ts",
     "db:volumen": "tsx src/db/volumen.ts",
     "benchmark": "tsx src/benchmark/ejecutar.ts"
   },

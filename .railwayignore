@@ -1,0 +1,6 @@
+# Además de lo que ignora .gitignore, `railway up` no sube estas carpetas locales.
+.claude/
+prototipo-erudito/
+client/dist/
+client/test-results/
+client/playwright-report/

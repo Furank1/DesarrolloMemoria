@@ -45,27 +45,54 @@ npm run build -w client   # compila el cliente en client/dist
 npm start                 # servidor en modo producción
 ```
 
-`railway.json` y `railpack.json` dejan estos dos pasos configurados para Railway, con Node 22. En modo producción no hay valores por defecto para los datos sensibles, así que el servicio necesita estas variables:
+`railway.json` y `railpack.json` dejan estos dos pasos configurados para Railway, con Node 22 y la comprobación de salud en `/api/salud`. En modo producción no hay valores por defecto para los datos sensibles, así que el servicio necesita estas variables:
 
 | Variable | Valor |
 |---|---|
 | `JWT_SECRETO` | Cadena larga y aleatoria |
-| `DOCENTE_NOMBRE`, `DOCENTE_CORREO`, `DOCENTE_CONTRASENA` | La cuenta única de docente |
+| `DOCENTE_NOMBRE`, `DOCENTE_CORREO`, `DOCENTE_CONTRASENA` | La cuenta única de docente. Solo se usan si la base no tiene docente: con una base trasladada, el docente sigue siendo el que ya tenía, con su contraseña |
 | `IA_CLAVE_MAESTRA` | 32 bytes en base64. Cifra las claves de IA de los usuarios; sin ella el acceso a IA queda deshabilitado (el resto funciona). Si cambia, cada usuario debe volver a registrar su clave |
 | `IA_TIEMPO_ESPERA_MS` | Opcional. Espera máxima de una respuesta del proveedor de IA (90000 por defecto) |
-| `DB_RUTA` | Ruta del archivo SQLite dentro de un volumen persistente, por ejemplo `/data/plataforma.db` |
-| `DATOS_EJEMPLO` | Opcional. Con `1`, el primer arranque carga estudiantes, ejercicios y un grupo de ejemplo |
+| `DB_RUTA` | Ruta del archivo SQLite dentro de un volumen persistente: `/data/plataforma.db` |
+| `DATOS_EJEMPLO` | Opcional. Con `1`, el primer arranque carga estudiantes, ejercicios y un grupo de ejemplo. No usar con una base trasladada |
 | `EJEMPLO_CONTRASENA` | Opcional. Contraseña de los estudiantes de ejemplo |
 
-El puerto lo define el alojamiento con `PORT`. Sin un volumen, la base de datos se pierde en cada despliegue.
-
-La clave maestra se genera así:
+El puerto lo define el alojamiento con `PORT`. Sin un volumen, la base de datos se pierde en cada despliegue. Las claves (`JWT_SECRETO`, `IA_CLAVE_MAESTRA`) se generan así y se guardan solo en las variables del servicio:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
 Nunca se debe registrar una clave de IA real en las cuentas de ejemplo de un despliegue: sus contraseñas están en este repositorio.
+
+### Railway, paso a paso
+
+1. En Railway, crear un proyecto con **Deploy from GitHub repo** y elegir este repositorio (rama `main`). Railway lee `railway.json`: compila el cliente y arranca con `npm start`. Railway despliega lo que está en GitHub, así que lo que no se haya subido con `git push` no llega. También se puede subir la carpeta local con `railway up`, que respeta `.gitignore` y `.railwayignore`.
+2. En el servicio, **Variables**: definir las de la tabla, con `DB_RUTA=/data/plataforma.db`.
+3. En el servicio, **Add Volume**, montado en `/data`.
+4. En **Settings → Networking**, **Generate Domain** para obtener la dirección pública.
+
+### Trasladar la base de este equipo
+
+Sirve para partir el despliegue con las cuentas, ejercicios, grupos y soluciones que ya existen en `server/data/plataforma.db`. Se hace una sola vez, al comenzar: lo que se haga después en el despliegue se perdería si se vuelve a trasladar.
+
+1. Generar la clave maestra del despliegue (el comando de arriba) y exportar la base con ella. La copia vuelve a cifrar las claves de IA con esa clave, porque en este equipo están cifradas con la de desarrollo, que es pública:
+
+   ```bash
+   IA_CLAVE_MAESTRA_DESTINO=<clave del despliegue> npm run db:exportar -w server
+   ```
+
+   Deja `server/data/despliegue/plataforma.db.entrante`, un solo archivo con todo lo de la base aunque el servidor local esté corriendo, y avisa de las cuentas cuya contraseña está en el repositorio: hay que cambiarlas antes de publicar. Con `--sin-claves`, en vez de cifrarlas de nuevo, quita las claves de IA y cada usuario vuelve a registrar la suya.
+2. Poner esa misma clave en la variable `IA_CLAVE_MAESTRA` del servicio.
+3. Subir el archivo al volumen con el SSH de Railway (requiere la [CLI de Railway](https://docs.railway.com/cli) y registrar una clave SSH la primera vez que se usa `railway ssh`). El usuario es el dominio del servicio:
+
+   ```bash
+   scp server/data/despliegue/plataforma.db.entrante <dominio>@ssh.railway.com:/data/plataforma.db.entrante
+   ```
+
+4. Reiniciar el servicio (**Restart** en Railway, o `railway redeploy`). Al arrancar, antes de abrir la base, el servidor adopta `plataforma.db.entrante` si es una base válida de la plataforma (`server/src/db/entrante.ts`): la pone en lugar de la actual, que queda como `plataforma.db.anterior-<fecha>`. Una copia dañada, por ejemplo por una subida cortada, se renombra como `.rechazada` y el servidor sigue con la base que tenía. El registro del servicio dice cuál de las dos cosas pasó.
+
+Limitaciones conocidas del despliegue: el correo de recuperación de contraseña todavía no se envía (el enlace queda en el registro del servicio, ver HU-03), y SQLite en un volumen no tiene respaldos automáticos: conviene bajar una copia de vez en cuando con `scp` en sentido inverso.
 
 ## Roles
 
