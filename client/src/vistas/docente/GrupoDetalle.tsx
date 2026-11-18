@@ -60,7 +60,8 @@ export function GrupoDetalle() {
   /*
    * Candidatos: estudiantes activos que aún no integran el grupo. Primero los
    * que no están en ningún grupo, que al armar uno son casi siempre los que se
-   * buscan; después los demás, con el grupo en que ya están.
+   * buscan; después los demás. Cada fila muestra solo el correo: en qué
+   * otros grupos está alguien no cambia la decisión y llenaba la lista de ruido.
    */
   const candidatos = useMemo((): SeccionSeleccion[] => {
     if (!grupo) return [];
@@ -71,8 +72,8 @@ export function GrupoDetalle() {
     const opcion = (c: CuentaEstudiante) => ({
       id: c.id,
       titulo: c.nombre,
-      detalle: c.grupos.length ? c.grupos.map((g) => g.nombre).join(", ") : c.correo,
-      buscable: `${c.nombre} ${c.correo} ${c.grupos.map((g) => g.nombre).join(" ")}`,
+      detalle: c.correo,
+      buscable: `${c.nombre} ${c.correo}`,
     });
     const sinGrupo = libres.filter((c) => c.grupos.length === 0).map(opcion);
     const enOtros = libres.filter((c) => c.grupos.length > 0).map(opcion);
@@ -245,7 +246,7 @@ export function GrupoDetalle() {
         <SeleccionMultiple
           titulo="Agregar estudiantes"
           descripcion={<>Elige a quienes se suman a «{grupo.nombre}». Un estudiante puede estar en varios grupos.</>}
-          etiquetaFiltro="Filtrar por nombre, correo o grupo"
+          etiquetaFiltro="Filtrar por nombre o correo"
           secciones={candidatos}
           vacio="Todos los estudiantes activos ya integran este grupo."
           textoConfirmar={(n) => (n === 0 ? "Agregar" : n === 1 ? "Agregar 1 estudiante" : `Agregar ${n} estudiantes`)}

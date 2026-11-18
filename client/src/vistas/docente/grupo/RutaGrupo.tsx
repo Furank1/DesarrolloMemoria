@@ -62,12 +62,7 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
         etiqueta: `Nivel ${ETIQUETA_DIFICULTAD[nivel]}`,
         opciones: libres
           .filter((e) => e.dificultad === nivel)
-          .map((e) => ({
-            id: e.id,
-            titulo: e.titulo,
-            detalle: e.grupos ? `En ${plural(e.grupos, "otro grupo", "otros grupos")}` : undefined,
-            buscable: e.titulo,
-          })),
+          .map((e) => ({ id: e.id, titulo: e.titulo, buscable: e.titulo })),
       }))
       .filter((sec) => sec.opciones.length > 0);
   }, [publicados, enRuta]);

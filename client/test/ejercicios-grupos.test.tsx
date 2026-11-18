@@ -165,11 +165,13 @@ describe("HU-14 grupo (cliente)", () => {
     expect(within(within(panel).getByRole("region", { name: "Sin grupo" })).getByText("Camila Rojas")).toBeInTheDocument();
     const enOtros = within(panel).getByRole("region", { name: "En otros grupos" });
     expect(within(enOtros).getByText("Tomás Muñoz")).toBeInTheDocument();
-    expect(within(enOtros).getByText("Sección 2")).toBeInTheDocument();
+    expect(within(enOtros).getByText("tomas@u.cl")).toBeInTheDocument();
+    // Solo el correo: el grupo en que ya está no se muestra.
+    expect(within(panel).queryByText("Sección 2")).toBeNull();
     expect(within(panel).queryByText("Carla Díaz")).toBeNull();
 
     // El filtro acota sin importar las tildes, y elegir los que coinciden marca solo esos.
-    const filtro = within(panel).getByLabelText("Filtrar por nombre, correo o grupo");
+    const filtro = within(panel).getByLabelText("Filtrar por nombre o correo");
     fireEvent.change(filtro, { target: { value: "tomas" } });
     expect(within(panel).queryByText("Camila Rojas")).toBeNull();
     fireEvent.click(within(panel).getByLabelText(/Elegir los 1 que coinciden/));
