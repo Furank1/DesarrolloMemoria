@@ -54,19 +54,25 @@ export function eliminarGrupo(id: number): void {
 }
 
 /**
- * HU-14. Agrega un estudiante registrado y activo. La cuenta de docente no se
- * encuentra por esta vía, igual que en la gestión de cuentas (HU-05).
+ * HU-14. Agrega estudiantes registrados y activos, uno o varios de una vez:
+ * entran todos o ninguno, y el error nombra al primero que no se pudo. La
+ * cuenta de docente no se encuentra por esta vía, igual que en la gestión de
+ * cuentas (HU-05).
  */
-export function agregarIntegrante(grupoId: number, usuarioId: number): GrupoDetalle {
+export function agregarIntegrantes(grupoId: number, usuarioIds: number[]): GrupoDetalle {
   resumen(grupoId);
-  const usuario = db().prepare("SELECT nombre, estado FROM usuario WHERE id = ? AND rol = 'estudiante'").get(usuarioId) as
-    | { nombre: string; estado: string }
-    | undefined;
-  if (!usuario) throw new ErrorHttp(404, "No existe una cuenta de estudiante con ese identificador.");
-  if (usuario.estado === "desactivada") throw new ErrorHttp(400, `La cuenta de ${usuario.nombre} está desactivada. Reactívala antes de agregarla a un grupo.`);
-  const ya = db().prepare("SELECT 1 FROM pertenencia WHERE grupo_id = ? AND usuario_id = ?").get(grupoId, usuarioId);
-  if (ya) throw new ErrorHttp(409, `${usuario.nombre} ya integra este grupo.`);
-  db().prepare("INSERT INTO pertenencia (grupo_id, usuario_id) VALUES (?, ?)").run(grupoId, usuarioId);
+  const buscar = db().prepare("SELECT nombre, estado FROM usuario WHERE id = ? AND rol = 'estudiante'");
+  const integra = db().prepare("SELECT 1 FROM pertenencia WHERE grupo_id = ? AND usuario_id = ?");
+  const insertar = db().prepare("INSERT INTO pertenencia (grupo_id, usuario_id) VALUES (?, ?)");
+  db().transaction(() => {
+    for (const usuarioId of usuarioIds) {
+      const usuario = buscar.get(usuarioId) as { nombre: string; estado: string } | undefined;
+      if (!usuario) throw new ErrorHttp(404, "No existe una cuenta de estudiante con ese identificador.");
+      if (usuario.estado === "desactivada") throw new ErrorHttp(400, `La cuenta de ${usuario.nombre} está desactivada. Reactívala antes de agregarla a un grupo.`);
+      if (integra.get(grupoId, usuarioId)) throw new ErrorHttp(409, `${usuario.nombre} ya integra este grupo.`);
+      insertar.run(grupoId, usuarioId);
+    }
+  })();
   return obtenerGrupo(grupoId);
 }
 

@@ -1,4 +1,4 @@
-import { Dificultad, huecoEnRuta, mensajeHueco, type NivelRuta } from "@der/shared";
+import { Dificultad, huecoAlAgregar, huecoEnRuta, mensajeHueco, type NivelRuta } from "@der/shared";
 import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
 
@@ -63,24 +63,31 @@ function siguienteOrden(grupoId: number, nivel: Dificultad): number {
   return (maximo ?? -1) + 1;
 }
 
-/** HU-15. Asigna un ejercicio publicado al final de su nivel. Un ejercicio puede estar en varios grupos. */
-export function asignarEjercicio(grupoId: number, ejercicioId: number): void {
+/**
+ * HU-15. Asigna ejercicios publicados, uno o varios de una vez, al final de su
+ * nivel y en el orden de la lista. La regla del hueco se revisa sobre la ruta
+ * que resulta del lote completo; entran todos o ninguno. Un ejercicio puede
+ * estar en varios grupos.
+ */
+export function asignarEjercicios(grupoId: number, ejercicioIds: number[]): void {
   existeGrupo(grupoId);
-  const ejercicio = db().prepare("SELECT titulo, dificultad, estado FROM ejercicio WHERE id = ?").get(ejercicioId) as
-    | { titulo: string; dificultad: Dificultad | null; estado: string }
-    | undefined;
-  if (!ejercicio) throw new ErrorHttp(404, "No existe un ejercicio con ese identificador.");
-  if (ejercicio.estado !== "publicado" || !ejercicio.dificultad) {
-    throw new ErrorHttp(400, `«${ejercicio.titulo}» no está publicado. Solo se asignan ejercicios publicados.`);
-  }
-  if (db().prepare("SELECT 1 FROM grupo_ejercicio WHERE grupo_id = ? AND ejercicio_id = ?").get(grupoId, ejercicioId)) {
-    throw new ErrorHttp(409, `«${ejercicio.titulo}» ya está en la ruta de este grupo.`);
-  }
-  const conteo = cantidades(grupoId);
-  exigirSinHueco({ ...conteo, [ejercicio.dificultad]: conteo[ejercicio.dificultad] + 1 });
-  db()
-    .prepare("INSERT INTO grupo_ejercicio (grupo_id, ejercicio_id, nivel, orden) VALUES (?, ?, ?, ?)")
-    .run(grupoId, ejercicioId, ejercicio.dificultad, siguienteOrden(grupoId, ejercicio.dificultad));
+  const buscar = db().prepare("SELECT titulo, dificultad, estado FROM ejercicio WHERE id = ?");
+  const asignado = db().prepare("SELECT 1 FROM grupo_ejercicio WHERE grupo_id = ? AND ejercicio_id = ?");
+  const niveles = ejercicioIds.map((ejercicioId) => {
+    const ejercicio = buscar.get(ejercicioId) as { titulo: string; dificultad: Dificultad | null; estado: string } | undefined;
+    if (!ejercicio) throw new ErrorHttp(404, "No existe un ejercicio con ese identificador.");
+    if (ejercicio.estado !== "publicado" || !ejercicio.dificultad) {
+      throw new ErrorHttp(400, `«${ejercicio.titulo}» no está publicado. Solo se asignan ejercicios publicados.`);
+    }
+    if (asignado.get(grupoId, ejercicioId)) throw new ErrorHttp(409, `«${ejercicio.titulo}» ya está en la ruta de este grupo.`);
+    return ejercicio.dificultad;
+  });
+  const hueco = huecoAlAgregar(cantidades(grupoId), niveles);
+  if (hueco) throw new ErrorHttp(409, mensajeHueco(hueco));
+  const insertar = db().prepare("INSERT INTO grupo_ejercicio (grupo_id, ejercicio_id, nivel, orden) VALUES (?, ?, ?, ?)");
+  db().transaction(() => {
+    ejercicioIds.forEach((ejercicioId, i) => insertar.run(grupoId, ejercicioId, niveles[i], siguienteOrden(grupoId, niveles[i]!)));
+  })();
 }
 
 /**

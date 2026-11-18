@@ -1,5 +1,5 @@
 import type { CuentaEstudiante, GrupoDetalle as Grupo } from "@der/shared";
-import { MoreHorizontal, Search } from "lucide-react";
+import { MoreHorizontal, UserPlus } from "lucide-react";
 import { m } from "motion/react";
 import { DropdownMenu } from "radix-ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,9 +8,10 @@ import { api, mensajeDe } from "../../api/cliente";
 import { EsqueletoPagina } from "../../componentes/Esqueletos";
 import { avisar } from "../../componentes/Avisos";
 import { Dialogo } from "../../componentes/Dialogo";
-import { Aviso, Boton, clasesBoton, clasesCampo } from "../../componentes/Formulario";
+import { Aviso, Boton, clasesBoton } from "../../componentes/Formulario";
 import { EstadoIlustrado, IlustracionError } from "../../componentes/Ilustraciones";
 import { ListaPestanas, PanelPestana, Pestanas } from "../../componentes/Pestanas";
+import { SeleccionMultiple, type SeccionSeleccion } from "../../componentes/SeleccionMultiple";
 import { claseItemMenu, Pagina } from "../../componentes/Shell";
 import { filaAnimada } from "../../movimiento";
 import { formatearFecha } from "../../utilidades/fechas";
@@ -22,9 +23,6 @@ import { DialogoGrupo } from "./Grupos";
 type Vista = "integrantes" | "ruta" | "avance";
 const VISTAS: Vista[] = ["ruta", "avance", "integrantes"];
 
-/** Cuántos estudiantes se sugieren como máximo al buscar. */
-const MAX_SUGERENCIAS = 8;
-
 /** HU-14, HU-15 y HU-17. Un grupo: sus datos, sus integrantes, su ruta de ejercicios y el avance de cada integrante. */
 export function GrupoDetalle() {
   const { id } = useParams();
@@ -33,7 +31,7 @@ export function GrupoDetalle() {
   const [cuentas, setCuentas] = useState<CuentaEstudiante[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
-  const [busqueda, setBusqueda] = useState("");
+  const [agregando, setAgregando] = useState(false);
   const [editando, setEditando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
   // La pestaña va en la dirección: al volver de la solución de un integrante se regresa al avance.
@@ -59,24 +57,44 @@ export function GrupoDetalle() {
     void cargar();
   }, [cargar]);
 
-  // Candidatos: estudiantes activos que aún no integran el grupo, filtrados por nombre o correo.
-  const sugerencias = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase();
-    if (!texto || !grupo) return [];
+  /*
+   * Candidatos: estudiantes activos que aún no integran el grupo. Primero los
+   * que no están en ningún grupo, que al armar uno son casi siempre los que se
+   * buscan; después los demás, con el grupo en que ya están.
+   */
+  const candidatos = useMemo((): SeccionSeleccion[] => {
+    if (!grupo) return [];
     const integrantes = new Set(grupo.integrantes.map((i) => i.id));
-    return cuentas
+    const libres = cuentas
       .filter((c) => c.estado === "activa" && !integrantes.has(c.id))
-      .filter((c) => c.nombre.toLowerCase().includes(texto) || c.correo.toLowerCase().includes(texto))
-      .slice(0, MAX_SUGERENCIAS);
-  }, [busqueda, cuentas, grupo]);
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    const opcion = (c: CuentaEstudiante) => ({
+      id: c.id,
+      titulo: c.nombre,
+      detalle: c.grupos.length ? c.grupos.map((g) => g.nombre).join(", ") : c.correo,
+      buscable: `${c.nombre} ${c.correo} ${c.grupos.map((g) => g.nombre).join(" ")}`,
+    });
+    const sinGrupo = libres.filter((c) => c.grupos.length === 0).map(opcion);
+    const enOtros = libres.filter((c) => c.grupos.length > 0).map(opcion);
+    return [
+      { titulo: "Sin grupo", etiqueta: "Sin grupo", opciones: sinGrupo },
+      { titulo: "En otros grupos", etiqueta: "En otros grupos", opciones: enOtros },
+    ].filter((sec) => sec.opciones.length > 0);
+  }, [cuentas, grupo]);
 
-  async function agregar(c: CuentaEstudiante) {
+  /** HU-14. Agrega a los elegidos en una sola petición: entran todos o ninguno. */
+  async function agregar(ids: number[]): Promise<string | null> {
     try {
-      const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id } });
+      const r = await api<{ grupo: Grupo }>(`/grupos/${id}/integrantes`, { metodo: "POST", cuerpo: { usuarioIds: ids } });
       setGrupo(r.grupo);
-      avisar.exito(`${c.nombre} se agregó al grupo.`);
+      setAgregando(false);
+      // Las cuentas guardan sus grupos; se recargan para que la próxima selección los muestre al día.
+      void api<{ cuentas: CuentaEstudiante[] }>("/cuentas").then((c) => setCuentas(c.cuentas), () => undefined);
+      const nombre = ids.length === 1 ? r.grupo.integrantes.find((i) => i.id === ids[0])?.nombre : null;
+      avisar.exito(nombre ? `${nombre} se agregó al grupo.` : `Se agregaron ${ids.length} estudiantes al grupo.`);
+      return null;
     } catch (err) {
-      setAviso({ tipo: "error", texto: mensajeDe(err, "No se pudo agregar al estudiante.") });
+      return mensajeDe(err, "No se pudo agregar a los estudiantes.");
     }
   }
 
@@ -107,6 +125,7 @@ export function GrupoDetalle() {
 
   const mostrarError = useCallback((texto: string) => setAviso({ tipo: "error", texto }), []);
   const cerrarEditar = useCallback(() => setEditando(false), []);
+  const cerrarAgregar = useCallback(() => setAgregando(false), []);
   const cerrarEliminar = useCallback(() => setEliminando(false), []);
 
   if (error) {
@@ -166,39 +185,16 @@ export function GrupoDetalle() {
               Integrantes
             </h2>
 
-            <div className="relative mb-4 max-w-[480px]">
-              <div className="relative">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.6} />
-                <input
-                  type="search"
-                  aria-label="Buscar estudiantes para agregar"
-                  placeholder="Buscar estudiantes por nombre o correo para agregarlos"
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  className={`${clasesCampo()} !h-[38px] !pl-9 !text-[14px]`}
-                />
-              </div>
-              {busqueda.trim() ? (
-                <ul aria-label="Estudiantes encontrados" className="mt-1.5 overflow-hidden rounded-lg border border-linea bg-superficie text-[14px] shadow-suave">
-                  {sugerencias.length === 0 ? (
-                    <li className="px-4 py-3 text-tinta-3">Ningún estudiante activo fuera del grupo coincide con la búsqueda.</li>
-                  ) : (
-                    sugerencias.map((c) => (
-                      <li key={c.id} className="flex items-center justify-between gap-3 border-t border-linea px-4 py-2 first:border-t-0">
-                        <span>
-                          <span className="font-semibold text-tinta">{c.nombre}</span> <span className="text-tinta-3">{c.correo}</span>
-                        </span>
-                        <Boton variante="normal" onClick={() => void agregar(c)} aria-label={`Agregar a ${c.nombre}`} className="!h-8 !px-3 !text-[13px]">
-                          Agregar
-                        </Boton>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              ) : null}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[14px] text-tinta-2">{plural(grupo.integrantes.length, "integrante", "integrantes")}</p>
+              <Boton variante="normal" onClick={() => setAgregando(true)}>
+                <UserPlus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                Agregar estudiantes
+              </Boton>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-linea bg-superficie">
+            {/* relative: el encabezado sr-only (absoluto) queda dentro del desplazamiento y no ensancha la página en el teléfono. */}
+            <div className="relative overflow-x-auto rounded-xl border border-linea bg-superficie">
               <table className="w-full border-collapse text-left text-[14px]">
                 <thead>
                   <tr className="border-b border-linea">
@@ -214,7 +210,7 @@ export function GrupoDetalle() {
                   {grupo.integrantes.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-5 py-12 text-center text-tinta-3">
-                        El grupo aún no tiene integrantes. Búscalos arriba para agregarlos.
+                        El grupo aún no tiene integrantes. Agrégalos con «Agregar estudiantes».
                       </td>
                     </tr>
                   ) : (
@@ -244,6 +240,19 @@ export function GrupoDetalle() {
         <PanelPestana valor="avance">
           <AvanceGrupo grupo={grupo} />
         </PanelPestana>
+
+      {agregando ? (
+        <SeleccionMultiple
+          titulo="Agregar estudiantes"
+          descripcion={<>Elige a quienes se suman a «{grupo.nombre}». Un estudiante puede estar en varios grupos.</>}
+          etiquetaFiltro="Filtrar por nombre, correo o grupo"
+          secciones={candidatos}
+          vacio="Todos los estudiantes activos ya integran este grupo."
+          textoConfirmar={(n) => (n === 0 ? "Agregar" : n === 1 ? "Agregar 1 estudiante" : `Agregar ${n} estudiantes`)}
+          onConfirmar={agregar}
+          onCerrar={cerrarAgregar}
+        />
+      ) : null}
 
       {editando ? (
         <DialogoGrupo

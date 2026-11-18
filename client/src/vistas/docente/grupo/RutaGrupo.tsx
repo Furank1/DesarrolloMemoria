@@ -1,23 +1,23 @@
 import {
+  Dificultad,
   ETIQUETA_DIFICULTAD,
+  huecoAlAgregar,
   huecoEnRuta,
-  type Dificultad,
   type EjercicioEnRuta,
   type EjercicioResumen,
   type GrupoDetalle as Grupo,
 } from "@der/shared";
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { m } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, mensajeDe } from "../../../api/cliente";
 import { avisar } from "../../../componentes/Avisos";
 import { Dialogo } from "../../../componentes/Dialogo";
-import { Boton, clasesCampo } from "../../../componentes/Formulario";
+import { Boton } from "../../../componentes/Formulario";
+import { MarcasDificultad } from "../../../componentes/MarcasDificultad";
+import { SeleccionMultiple, type SeccionSeleccion } from "../../../componentes/SeleccionMultiple";
 import { filaAnimada } from "../../../movimiento";
 import { plural } from "../../../utilidades/texto";
-
-/** Cuántos ejercicios se sugieren como máximo al buscar. */
-const MAX_SUGERENCIAS = 8;
 
 function cantidades(grupo: Grupo): Record<Dificultad, number> {
   return Object.fromEntries(grupo.ruta.map((n) => [n.nivel, n.ejercicios.length])) as Record<Dificultad, number>;
@@ -37,7 +37,7 @@ interface Props {
  */
 export function RutaGrupo({ grupo, onCambio, onError }: Props) {
   const [publicados, setPublicados] = useState<EjercicioResumen[]>([]);
-  const [busqueda, setBusqueda] = useState("");
+  const [agregando, setAgregando] = useState(false);
   const [quitando, setQuitando] = useState<EjercicioEnRuta | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -53,11 +53,35 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
   /** Nivel que quedaría vacío entre otros dos si la ruta cambia así; null si no hay problema. */
   const huecoSi = useCallback((nivel: Dificultad, cambio: 1 | -1) => huecoEnRuta({ ...conteo, [nivel]: conteo[nivel] + cambio }), [conteo]);
 
-  const sugerencias = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase();
-    if (!texto) return [];
-    return publicados.filter((e) => !enRuta.has(e.id) && e.titulo.toLowerCase().includes(texto)).slice(0, MAX_SUGERENCIAS);
-  }, [busqueda, publicados, enRuta]);
+  // Publicados que aún no están en la ruta, por nivel y por título.
+  const candidatos = useMemo((): SeccionSeleccion[] => {
+    const libres = publicados.filter((e) => !enRuta.has(e.id)).sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+    return Dificultad.options
+      .map((nivel) => ({
+        titulo: <MarcasDificultad nivel={nivel} />,
+        etiqueta: `Nivel ${ETIQUETA_DIFICULTAD[nivel]}`,
+        opciones: libres
+          .filter((e) => e.dificultad === nivel)
+          .map((e) => ({
+            id: e.id,
+            titulo: e.titulo,
+            detalle: e.grupos ? `En ${plural(e.grupos, "otro grupo", "otros grupos")}` : undefined,
+            buscable: e.titulo,
+          })),
+      }))
+      .filter((sec) => sec.opciones.length > 0);
+  }, [publicados, enRuta]);
+
+  const nivelDe = useMemo(() => new Map(publicados.map((e) => [e.id, e.dificultad!])), [publicados]);
+
+  /** La misma regla que aplica el servidor, sobre la ruta que resultaría de agregar lo elegido. */
+  const bloqueo = useCallback(
+    (ids: number[]) => {
+      const hueco = huecoAlAgregar(conteo, ids.map((id) => nivelDe.get(id)!));
+      return hueco ? `Así el nivel ${ETIQUETA_DIFICULTAD[hueco]} quedaría vacío entre otros dos. Elige también un ejercicio de ese nivel.` : null;
+    },
+    [conteo, nivelDe],
+  );
 
   async function enviar(ruta: string, opciones: Parameters<typeof api>[1], exito?: string) {
     if (ocupado) return;
@@ -73,8 +97,18 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
     }
   }
 
-  function asignar(e: EjercicioResumen) {
-    void enviar(`/grupos/${grupo.id}/ruta`, { metodo: "POST", cuerpo: { ejercicioId: e.id } }, `«${e.titulo}» se agregó a la ruta.`);
+  /** HU-15. Asigna los elegidos en una sola petición: entran todos o ninguno. */
+  async function asignar(ids: number[]): Promise<string | null> {
+    try {
+      const r = await api<{ grupo: Grupo }>(`/grupos/${grupo.id}/ruta`, { metodo: "POST", cuerpo: { ejercicioIds: ids } });
+      onCambio(r.grupo);
+      setAgregando(false);
+      const titulo = ids.length === 1 ? publicados.find((e) => e.id === ids[0])?.titulo : null;
+      avisar.exito(titulo ? `«${titulo}» se agregó a la ruta.` : `Se agregaron ${ids.length} ejercicios a la ruta.`);
+      return null;
+    } catch (err) {
+      return mensajeDe(err, "No se pudieron agregar los ejercicios.");
+    }
   }
 
   function mover(nivel: Dificultad, ids: number[], desde: number, hacia: number) {
@@ -90,6 +124,7 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
   }
 
   const cerrarQuitar = useCallback(() => setQuitando(null), []);
+  const cerrarAgregar = useCallback(() => setAgregando(false), []);
 
   return (
     <section aria-labelledby="titulo-ruta">
@@ -97,52 +132,15 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
       <h2 id="titulo-ruta" className="sr-only">
         Ruta de ejercicios
       </h2>
-      <p className="mb-4 max-w-[640px] text-[14px] text-tinta-2">
-        Los estudiantes recorren los niveles en orden: el primero está siempre disponible y cada uno se habilita al completar el anterior.
-      </p>
-
-      <div className="relative mb-4 max-w-[480px]">
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" strokeWidth={1.6} />
-          <input
-            type="search"
-            aria-label="Buscar ejercicios publicados para asignar"
-            placeholder="Buscar ejercicios publicados para asignarlos"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            className={`${clasesCampo()} !h-[38px] !pl-9 !text-[14px]`}
-          />
-        </div>
-        {busqueda.trim() ? (
-          <ul aria-label="Ejercicios encontrados" className="mt-1.5 rounded-lg border border-linea bg-superficie text-[13.5px] shadow-suave">
-            {sugerencias.length === 0 ? (
-              <li className="px-4 py-3 text-tinta-3">Ningún ejercicio publicado fuera de la ruta coincide con la búsqueda.</li>
-            ) : (
-              sugerencias.map((e) => {
-                // Un ejercicio publicado siempre tiene dificultad.
-                const nivel = e.dificultad!;
-                const hueco = huecoSi(nivel, 1);
-                return (
-                  <li key={e.id} className="flex items-center justify-between gap-3 border-t border-linea px-4 py-2 first:border-t-0">
-                    <span>
-                      <span className="font-medium">{e.titulo}</span> <span className="text-tinta-3">{ETIQUETA_DIFICULTAD[nivel]}</span>
-                      {hueco ? <span className="block text-[12.5px] text-tinta-3">Agrega antes un ejercicio de nivel {ETIQUETA_DIFICULTAD[hueco]}.</span> : null}
-                    </span>
-                    <Boton
-                      variante="normal"
-                      onClick={() => asignar(e)}
-                      disabled={!!hueco || ocupado}
-                      aria-label={`Asignar «${e.titulo}»`}
-                      className="!px-2.5 !py-1 !text-[12.5px]"
-                    >
-                      Asignar
-                    </Boton>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        ) : null}
+      {/* Como en Integrantes: el contexto a la izquierda y la acción de agregar a la derecha. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-[640px] text-[14px] text-tinta-2">
+          Los estudiantes recorren los niveles en orden: el primero está siempre disponible y cada uno se habilita al completar el anterior.
+        </p>
+        <Boton variante="normal" onClick={() => setAgregando(true)}>
+          <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+          Agregar ejercicios
+        </Boton>
       </div>
 
       <ol className="grid gap-4 lg:grid-cols-3">
@@ -211,6 +209,20 @@ export function RutaGrupo({ grupo, onCambio, onError }: Props) {
           );
         })}
       </ol>
+
+      {agregando ? (
+        <SeleccionMultiple
+          titulo="Agregar ejercicios"
+          descripcion="Elige ejercicios publicados. Cada uno entra al final de su nivel; el orden se ajusta después."
+          etiquetaFiltro="Filtrar por título"
+          secciones={candidatos}
+          vacio="Todos los ejercicios publicados ya están en la ruta. Publica otro desde Ejercicios para agregarlo."
+          textoConfirmar={(n) => (n === 0 ? "Agregar" : n === 1 ? "Agregar 1 ejercicio" : `Agregar ${n} ejercicios`)}
+          bloqueo={bloqueo}
+          onConfirmar={asignar}
+          onCerrar={cerrarAgregar}
+        />
+      ) : null}
 
       {quitando ? (
         <Dialogo

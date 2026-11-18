@@ -158,11 +158,10 @@ const { grupo } = await pedir("/grupos", {
   token: docente,
 });
 const { cuentas } = await pedir("/cuentas", { token: docente });
-for (const c of cuentas.filter((c) => c.correo !== "valentina.soto@local.test")) {
-  await pedir(`/grupos/${grupo.id}/integrantes`, { metodo: "POST", cuerpo: { usuarioId: c.id }, token: docente });
-}
+const integrantes = cuentas.filter((c) => c.correo !== "valentina.soto@local.test").map((c) => c.id);
+await pedir(`/grupos/${grupo.id}/integrantes`, { metodo: "POST", cuerpo: { usuarioIds: integrantes }, token: docente });
 // Ruta del grupo (HU-15): Biblioteca en Básico y Hotel en Intermedio, que empieza bloqueado.
-for (const id of publicados) await pedir(`/grupos/${grupo.id}/ruta`, { metodo: "POST", cuerpo: { ejercicioId: id }, token: docente });
+await pedir(`/grupos/${grupo.id}/ruta`, { metodo: "POST", cuerpo: { ejercicioIds: publicados }, token: docente });
 
 const camila = await entrar(ESTUDIANTES[0]);
 const { diagrama } = await pedir("/diagramas", {

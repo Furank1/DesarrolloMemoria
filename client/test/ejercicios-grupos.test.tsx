@@ -23,6 +23,7 @@ const ejercicio2 = { id: 2, titulo: "Clínica veterinaria", minimundo: "", dific
 const cuentas = [
   { id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [] },
   { id: 6, nombre: "Carla Díaz", correo: "carla@u.cl", estado: "desactivada", creadoEn: "2026-09-10 12:00:00", desactivadoEn: "2026-09-20 12:00:00", grupos: [] },
+  { id: 7, nombre: "Tomás Muñoz", correo: "tomas@u.cl", estado: "activa", creadoEn: "2026-09-10 12:00:00", desactivadoEn: null, grupos: [{ id: 4, nombre: "Sección 2" }] },
 ];
 
 type EnRuta = { id: number; titulo: string; nivel: string; soluciones: number };
@@ -43,6 +44,8 @@ let grupo: {
 };
 let peticiones: { metodo: string; url: string; cuerpo: unknown }[];
 let avance: { integrantes: unknown[]; ejercicios: unknown[] };
+/** Lo que devuelve GET /ejercicios; algunas pruebas de la ruta agregan publicados. */
+let listaEjercicios: typeof resumenes;
 
 /** La referencia de Hotel: solo el docente la ve, junto a la solución de un integrante. */
 const REFERENCIA_HOTEL = { version: 1, nodos: [{ id: "r", tipo: "entidad", nombre: "Habitación", x: 0, y: 0, debil: false }], aristas: [] };
@@ -61,20 +64,23 @@ beforeEach(() => {
   useSesion.setState({ usuario: null, cargando: true });
   peticiones = [];
   avance = { integrantes: [], ejercicios: [] };
+  listaEjercicios = resumenes;
   grupo = { id: 3, nombre: "Sección 1", descripcion: "Primer semestre", ejercicios: 0, creadoEn: "2026-09-28 10:00:00", integrantes: [], ruta: nivelesVacios() };
   vi.spyOn(globalThis, "fetch").mockImplementation((entrada, init) => {
     const url = String(entrada);
     const metodo = init?.method ?? "GET";
     peticiones.push({ metodo, url, cuerpo: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (url.endsWith("/auth/yo")) return respuesta(200, { usuario: docente });
-    if (url.endsWith("/ejercicios") && metodo === "GET") return respuesta(200, { ejercicios: resumenes });
+    if (url.endsWith("/ejercicios") && metodo === "GET") return respuesta(200, { ejercicios: listaEjercicios });
     if (url.endsWith("/ejercicios/2/estado")) return respuesta(400, { error: "Todavía no se puede publicar este ejercicio.", campos: { dificultad: "Falta: dificultad indicada." } });
     if (url.endsWith("/ejercicios/2") && metodo === "GET") return respuesta(200, { ejercicio: ejercicio2 });
     if (url.endsWith("/ejercicios/2") && metodo === "PUT") return respuesta(200, { ejercicio: ejercicio2 });
     if (url.endsWith("/cuentas")) return respuesta(200, { cuentas });
     if (url.endsWith("/grupos/3") && metodo === "GET") return respuesta(200, { grupo });
     if (url.endsWith("/grupos/3/integrantes") && metodo === "POST") {
-      grupo = { ...grupo, integrantes: [{ id: 5, nombre: "Camila Rojas", correo: "camila@u.cl", agregadoEn: "2026-09-28 12:00:00" }] };
+      const { usuarioIds } = JSON.parse(String(init!.body)) as { usuarioIds: number[] };
+      const nuevos = cuentas.filter((c) => usuarioIds.includes(c.id)).map((c) => ({ id: c.id, nombre: c.nombre, correo: c.correo, agregadoEn: "2026-09-28 12:00:00" }));
+      grupo = { ...grupo, integrantes: [...grupo.integrantes, ...nuevos] };
       return respuesta(201, { grupo });
     }
     if (url.endsWith("/grupos/3/avance")) return respuesta(200, { avance });
@@ -148,21 +154,38 @@ describe("HU-11 editor de ejercicio (cliente)", () => {
 });
 
 describe("HU-14 grupo (cliente)", () => {
-  it("busca estudiantes activos que no integran el grupo y los agrega", async () => {
+  it("muestra a todos los candidatos, primero los sin grupo, y agrega varios de una vez", async () => {
     montar("/docente/grupos/3");
     expect(await screen.findByRole("heading", { name: "Sección 1" })).toBeInTheDocument();
     expect(screen.getByText(/aún no tiene integrantes/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Buscar estudiantes para agregar"), { target: { value: "ca" } });
-    const encontrados = screen.getByRole("list", { name: "Estudiantes encontrados" });
-    // La cuenta desactivada no aparece.
-    expect(within(encontrados).queryByText("Carla Díaz")).toBeNull();
-    fireEvent.click(within(encontrados).getByRole("button", { name: "Agregar a Camila Rojas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar estudiantes" }));
+    const panel = await screen.findByRole("dialog", { name: "Agregar estudiantes" });
+    // Sin escribir nada ya se ven todos; la cuenta desactivada no aparece.
+    expect(within(within(panel).getByRole("region", { name: "Sin grupo" })).getByText("Camila Rojas")).toBeInTheDocument();
+    const enOtros = within(panel).getByRole("region", { name: "En otros grupos" });
+    expect(within(enOtros).getByText("Tomás Muñoz")).toBeInTheDocument();
+    expect(within(enOtros).getByText("Sección 2")).toBeInTheDocument();
+    expect(within(panel).queryByText("Carla Díaz")).toBeNull();
+
+    // El filtro acota sin importar las tildes, y elegir los que coinciden marca solo esos.
+    const filtro = within(panel).getByLabelText("Filtrar por nombre, correo o grupo");
+    fireEvent.change(filtro, { target: { value: "tomas" } });
+    expect(within(panel).queryByText("Camila Rojas")).toBeNull();
+    fireEvent.click(within(panel).getByLabelText(/Elegir los 1 que coinciden/));
+    fireEvent.change(filtro, { target: { value: "" } });
+    fireEvent.click(within(panel).getByLabelText("Camila Rojas"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Agregar 2 estudiantes" }));
 
     expect(await screen.findByRole("button", { name: "Quitar a Camila Rojas" })).toBeInTheDocument();
-    expect(peticiones.find((p) => p.metodo === "POST")?.cuerpo).toEqual({ usuarioId: 5 });
-    // Ya integra el grupo: deja de sugerirse.
-    expect(within(screen.getByRole("list", { name: "Estudiantes encontrados" })).queryByText("Camila Rojas")).toBeNull();
+    expect(screen.getByRole("button", { name: "Quitar a Tomás Muñoz" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Una sola petición, en el orden de la lista (los sin grupo primero), no en el que se marcaron.
+    expect(peticiones.filter((p) => p.metodo === "POST").map((p) => p.cuerpo)).toEqual([{ usuarioIds: [5, 7] }]);
+
+    // Ya no queda nadie por agregar.
+    fireEvent.click(screen.getByRole("button", { name: "Agregar estudiantes" }));
+    expect(await screen.findByText("Todos los estudiantes activos ya integran este grupo.")).toBeInTheDocument();
   });
 });
 
@@ -184,12 +207,33 @@ describe("HU-15 ruta del grupo (cliente)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bajar «Hotel»" }));
     await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/ruta/orden"))?.cuerpo).toEqual({ nivel: "basico", ejercicios: [8, 7] }));
 
-    // Solo se sugieren los publicados (el borrador no aparece).
-    fireEvent.change(screen.getByLabelText("Buscar ejercicios publicados para asignar"), { target: { value: "i" } });
-    const encontrados = await screen.findByRole("list", { name: "Ejercicios encontrados" });
-    expect(within(encontrados).queryByText("Clínica veterinaria")).toBeNull();
-    fireEvent.click(within(encontrados).getByRole("button", { name: "Asignar «Biblioteca»" }));
-    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/grupos/3/ruta"))?.cuerpo).toEqual({ ejercicioId: 1 }));
+    // Solo se ofrecen los publicados (el borrador no aparece), agrupados por nivel.
+    fireEvent.click(screen.getByRole("button", { name: "Agregar ejercicios" }));
+    const panel = await screen.findByRole("dialog", { name: "Agregar ejercicios" });
+    expect(within(panel).queryByText("Clínica veterinaria")).toBeNull();
+    fireEvent.click(within(within(panel).getByRole("region", { name: "Nivel Básico" })).getByLabelText("Biblioteca"));
+    fireEvent.click(within(panel).getByRole("button", { name: "Agregar 1 ejercicio" }));
+    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/grupos/3/ruta"))?.cuerpo).toEqual({ ejercicioIds: [1] }));
+  });
+
+  it("revisa el hueco sobre la selección completa: un Avanzado solo no, con un Intermedio sí", async () => {
+    const publicado = (id: number, titulo: string, dificultad: string) => ({ ...resumenes[0]!, id, titulo, dificultad, grupos: 0 });
+    listaEjercicios = [...resumenes, publicado(9, "Clínica", "intermedio"), publicado(10, "Aerolínea", "avanzado")];
+    grupo.ruta = nivelesVacios();
+    grupo.ruta[0]!.ejercicios = [{ id: 7, titulo: "Hotel", nivel: "basico", soluciones: 0 }];
+    montar("/docente/grupos/3?vista=ruta");
+    fireEvent.click(await screen.findByRole("button", { name: "Agregar ejercicios" }));
+    const panel = await screen.findByRole("dialog", { name: "Agregar ejercicios" });
+
+    fireEvent.click(within(panel).getByLabelText("Aerolínea"));
+    expect(within(panel).getByText(/nivel Intermedio quedaría vacío/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Agregar 1 ejercicio" })).toBeDisabled();
+
+    fireEvent.click(within(panel).getByLabelText("Clínica"));
+    expect(within(panel).queryByText(/quedaría vacío/)).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Agregar 2 ejercicios" }));
+    // Por nivel, como se ven en la lista.
+    await waitFor(() => expect(peticiones.find((p) => p.url.endsWith("/grupos/3/ruta"))?.cuerpo).toEqual({ ejercicioIds: [9, 10] }));
   });
 
   it("pide confirmación antes de quitar un ejercicio con soluciones", async () => {

@@ -185,6 +185,11 @@ for (const tema of ["claro", "oscuro"] as const) {
       // Con integrantes y ruta, el grupo abre en el avance; los integrantes se piden.
       await page.getByRole("tab", { name: /Integrantes/ }).click();
       await expect(page).toHaveScreenshot(`grupo-${tema}.png`, { mask: fechas(page) });
+      // El panel para agregar varios estudiantes de una vez.
+      await page.getByRole("button", { name: "Agregar estudiantes" }).click();
+      await page.getByRole("dialog", { name: "Agregar estudiantes" }).getByLabel(/Elegir todos/).check();
+      await expect(page).toHaveScreenshot(`grupo-agregar-${tema}.png`);
+      await page.keyboard.press("Escape");
       // Las otras pestañas: la ruta (HU-15) y el avance (HU-17).
       await page.getByRole("tab", { name: "Ruta" }).click();
       await expect(page.getByRole("listitem", { name: "Nivel Básico" })).toBeVisible();

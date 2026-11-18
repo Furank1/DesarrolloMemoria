@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { AgregarIntegranteEntrada, AsignarEjercicioEntrada, GrupoEntrada, ReordenarNivelEntrada } from "@der/shared";
+import { AgregarIntegrantesEntrada, AsignarEjerciciosEntrada, GrupoEntrada, ReordenarNivelEntrada } from "@der/shared";
 import { requiereRol } from "../auth/middleware.js";
 import { idDeRuta } from "../parametros.js";
 import { avanceGrupo, solucionDeIntegrante } from "./avance.js";
-import { asignarEjercicio, quitarEjercicio, reordenarNivel } from "./ruta.js";
-import { actualizarGrupo, agregarIntegrante, crearGrupo, eliminarGrupo, listarGrupos, obtenerGrupo, quitarIntegrante } from "./servicio.js";
+import { asignarEjercicios, quitarEjercicio, reordenarNivel } from "./ruta.js";
+import { actualizarGrupo, agregarIntegrantes, crearGrupo, eliminarGrupo, listarGrupos, obtenerGrupo, quitarIntegrante } from "./servicio.js";
 
 export const rutasGrupos = Router();
 
@@ -39,10 +39,10 @@ rutasGrupos.delete("/:id", (req, res) => {
   res.status(204).end();
 });
 
-/** HU-14. Agregar un integrante. */
+/** HU-14. Agregar integrantes, uno o varios de una vez. */
 rutasGrupos.post("/:id/integrantes", (req, res) => {
-  const { usuarioId } = AgregarIntegranteEntrada.parse(req.body);
-  res.status(201).json({ grupo: agregarIntegrante(idDe(req.params.id), usuarioId) });
+  const { usuarioIds } = AgregarIntegrantesEntrada.parse(req.body);
+  res.status(201).json({ grupo: agregarIntegrantes(idDe(req.params.id), usuarioIds) });
 });
 
 /** HU-14. Quitar un integrante. */
@@ -51,10 +51,10 @@ rutasGrupos.delete("/:id/integrantes/:usuarioId", (req, res) => {
   res.json({ grupo: quitarIntegrante(idDe(req.params.id), usuarioId) });
 });
 
-/** HU-15. Asignar un ejercicio publicado a la ruta del grupo. */
+/** HU-15. Asignar ejercicios publicados a la ruta del grupo, uno o varios de una vez. */
 rutasGrupos.post("/:id/ruta", (req, res) => {
   const id = idDe(req.params.id);
-  asignarEjercicio(id, AsignarEjercicioEntrada.parse(req.body).ejercicioId);
+  asignarEjercicios(id, AsignarEjerciciosEntrada.parse(req.body).ejercicioIds);
   res.status(201).json({ grupo: obtenerGrupo(id) });
 });
 

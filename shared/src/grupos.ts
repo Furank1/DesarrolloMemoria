@@ -72,17 +72,31 @@ export const GrupoEntrada = z.object({
 });
 export type GrupoEntrada = z.infer<typeof GrupoEntrada>;
 
-/** HU-14. Agregar un estudiante registrado. */
-export const AgregarIntegranteEntrada = z.object({
-  usuarioId: z.number().int().positive(),
-});
-export type AgregarIntegranteEntrada = z.infer<typeof AgregarIntegranteEntrada>;
+/** Cuántos elementos se agregan como máximo de una vez: holgado para un curso completo. */
+export const MAX_POR_LOTE = 500;
 
-/** HU-15. Asignar un ejercicio publicado a la ruta. */
-export const AsignarEjercicioEntrada = z.object({
-  ejercicioId: z.number().int().positive(),
+/** Identificadores de un lote: al menos uno, sin repetir. */
+const Lote = (falta: string) =>
+  z
+    .array(z.number().int().positive())
+    .min(1, falta)
+    .max(MAX_POR_LOTE, `Se agregan a lo más ${MAX_POR_LOTE} de una vez.`)
+    .refine((ids) => new Set(ids).size === ids.length, "La lista repite un elemento.");
+
+/** HU-14. Agregar estudiantes registrados, uno o varios de una vez. */
+export const AgregarIntegrantesEntrada = z.object({
+  usuarioIds: Lote("Elige al menos un estudiante."),
 });
-export type AsignarEjercicioEntrada = z.infer<typeof AsignarEjercicioEntrada>;
+export type AgregarIntegrantesEntrada = z.infer<typeof AgregarIntegrantesEntrada>;
+
+/**
+ * HU-15. Asignar ejercicios publicados a la ruta, uno o varios de una vez.
+ * Dentro de cada nivel quedan al final, en el orden de la lista.
+ */
+export const AsignarEjerciciosEntrada = z.object({
+  ejercicioIds: Lote("Elige al menos un ejercicio."),
+});
+export type AsignarEjerciciosEntrada = z.infer<typeof AsignarEjerciciosEntrada>;
 
 /** HU-15. Nuevo orden de los ejercicios de un nivel: exactamente los que ya tiene. */
 export const ReordenarNivelEntrada = z.object({
@@ -103,6 +117,17 @@ export function huecoEnRuta(cantidades: Record<Dificultad, number>): Dificultad 
   const ultimo = conEjercicios.lastIndexOf(true);
   for (let i = primero + 1; i < ultimo; i++) if (!conEjercicios[i]) return niveles[i]!;
   return null;
+}
+
+/**
+ * HU-15. Hueco que dejaría agregar a la ruta ejercicios de estos niveles (uno
+ * por ejercicio). Se revisa el lote completo y no cada ejercicio por separado:
+ * un Básico y un Intermedio juntos son válidos aunque el Intermedio solo no lo sea.
+ */
+export function huecoAlAgregar(cantidades: Record<Dificultad, number>, niveles: Dificultad[]): Dificultad | null {
+  const final = { ...cantidades };
+  for (const n of niveles) final[n] += 1;
+  return huecoEnRuta(final);
 }
 
 /** HU-15. Por qué un nivel no puede quedar vacío, en palabras del docente. */
