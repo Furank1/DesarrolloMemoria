@@ -104,6 +104,13 @@ function universidad() {
     url,
     ssh,
     imagenes: process.env.IA_UNIVERSIDAD_IMAGENES === "1",
+    /**
+     * Con IA_UNIVERSIDAD_RAZONAMIENTO=0 se le pide al modelo que responda sin
+     * razonar antes. Es una condición del experimento: con Gemma 4 26B y cuatro
+     * solicitudes a la vez, razonando tardaba una mediana de 93 s (más que el
+     * tiempo de espera) y sin razonar 9 s, sin una pérdida clara de detección.
+     */
+    razonamiento: process.env.IA_UNIVERSIDAD_RAZONAMIENTO?.trim() !== "0",
     /** Solicitudes que el equipo atiende a la vez; las demás esperan su turno. */
     simultaneas: entero("IA_UNIVERSIDAD_SIMULTANEAS", 2),
     /** Cuántas pueden esperar; pasado ese número, se rechaza de inmediato. */

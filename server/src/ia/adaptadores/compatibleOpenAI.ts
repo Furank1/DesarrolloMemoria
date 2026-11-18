@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import type { ChatCompletion, ChatCompletionCreateParamsNonStreaming } from "openai/resources/chat/completions";
 import type { CodigoErrorIA, ModeloIA } from "@der/shared";
+import { config } from "../../config.js";
 import { ErrorIA } from "../errores.js";
 import { codigoPorEstado, fallo, falloSinRespuesta, senalConEspera, tiempoPorDefecto } from "./comun.js";
 import type { AdaptadorIA, OpcionesAdaptador, OpcionesLlamada, RespuestaIA, SolicitudIA } from "./tipos.js";
@@ -142,6 +143,8 @@ export function crearAdaptadorCompatible(variante: Variante, opciones: OpcionesA
         ],
         // OpenAI usa max_completion_tokens (sus modelos de razonamiento rechazan max_tokens); los demás, max_tokens.
         ...(variante === "openai" ? { max_completion_tokens: solicitud.maxTokens, store: false } : { max_tokens: solicitud.maxTokens }),
+        // Ollama traduce "none" a think=false. Gemma 4 no tiene niveles: razona o no razona.
+        ...(variante === "universidad" && config.universidad?.razonamiento === false ? { reasoning_effort: "none" as const } : {}),
       };
       const conFormato: ChatCompletionCreateParamsNonStreaming = solicitud.esquema
         ? {

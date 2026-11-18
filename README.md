@@ -88,6 +88,7 @@ Quien no conecta una cuenta propia en Acceso a IA usa el modelo por defecto, que
 | `IA_UNIVERSIDAD_SIMULTANEAS` | Solicitudes que se atienden a la vez (2 por defecto); debe coincidir con `OLLAMA_NUM_PARALLEL` |
 | `IA_UNIVERSIDAD_EN_ESPERA`, `IA_UNIVERSIDAD_ESPERA_MS` | Cuántas pueden esperar turno (40) y cuánto (120000 ms); pasado eso, `universidad-ocupada` |
 | `IA_UNIVERSIDAD_IMAGENES` | `1` si el modelo lee imágenes (para importar diagramas) |
+| `IA_UNIVERSIDAD_RAZONAMIENTO` | `0` para que el modelo responda sin razonar antes (envía `reasoning_effort: "none"`, que Ollama traduce a `think: false`). Sin ella, el modelo razona como venga configurado |
 | `IA_UNIVERSIDAD_URL` | Solo en desarrollo, en lugar del túnel: la dirección de un túnel propio, por ejemplo `http://127.0.0.1:11503/v1` |
 
 Puesta en marcha:
@@ -97,6 +98,10 @@ Puesta en marcha:
 3. Obtener las huellas ED25519 de ambos equipos (`ssh-keygen -l -F <host>` muestra las que ya están en `known_hosts`) y la clave en base64 (en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.ssh\id_ed25519_plataforma"))`).
 4. En el equipo, dejar el servidor del modelo corriendo de forma permanente, escuchando en `127.0.0.1:11503`, con `OLLAMA_NUM_PARALLEL` igual a `IA_UNIVERSIDAD_SIMULTANEAS` y `OLLAMA_KEEP_ALIVE=-1` para que el modelo no se descargue de la GPU.
 5. Definir las variables en el servicio. El registro del servicio dice cuándo el túnel queda conectado y por qué se cae.
+
+Configuración del despliegue (noviembre de 2026). El equipo es el de la GPU del laboratorio (RTX 5090, 32 GB), donde cada cuenta tiene un Ollama propio administrado por el laboratorio: un servicio de usuario de systemd (`ollama-personal`) que escucha en `127.0.0.1:11508` y lee `~/.config/ollama/env`. Se usa ese en lugar de uno propio en 11503, así que `IA_UNIVERSIDAD_PUERTO_REMOTO=11508` y el `permitopen` del equipo apunta a ese puerto. En el archivo `env`: `OLLAMA_NUM_PARALLEL=4`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_CONTEXT_LENGTH=16384` y `OLLAMA_FLASH_ATTENTION=1`. La cuenta no tiene *linger*, así que el servicio solo corre mientras haya una sesión abierta: la conexión del túnel cuenta como sesión y lo levanta (comprobado), pero si el túnel se cae, Ollama se detiene y la primera solicitud después de reconectar espera unos 17 s a que el modelo vuelva a la GPU.
+
+El modelo es Gemma 4 26B (`gemma4:26b`, MoE con unos 4B parámetros activos, Q4_K_M, lee imágenes), sin razonamiento (`IA_UNIVERSIDAD_RAZONAMIENTO=0`). Se eligió con una prueba de carga sobre los casos del benchmark, con el mismo prompt y esquema que la plataforma: razonando, cuatro solicitudes a la vez tardaban una mediana de 93 s y hasta 137 s, por encima del tiempo de espera de 90 s; sin razonar, 8,6 s con cuatro a la vez y 20 s con ocho (cuatro en cola), todas con formato válido. En una revisión a mano de los seis casos con errores sembrados (una repetición), sin razonamiento detectó 13 de 18 errores y razonando 12 de 18 (una respuesta con JSON inválido), así que no se observó una pérdida clara. Usa unos 23 GB de VRAM con cuatro espacios de 16384 tokens.
 
 ### Trasladar la base de este equipo
 

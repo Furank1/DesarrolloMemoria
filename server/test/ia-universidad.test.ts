@@ -9,6 +9,7 @@ import { crearApp } from "../src/app.js";
 import { config, type ConfigUniversidad } from "../src/config.js";
 import { cerrarDb, db } from "../src/db/conexion.js";
 import { asegurarDocente } from "../src/db/semilla.js";
+import { crearAdaptadorCompatible } from "../src/ia/adaptadores/compatibleOpenAI.js";
 import type { RespuestaIA } from "../src/ia/adaptadores/tipos.js";
 import { ErrorIA } from "../src/ia/errores.js";
 import { adaptadores } from "../src/ia/proveedores.js";
@@ -28,6 +29,7 @@ const UNIVERSIDAD: ConfigUniversidad = {
   url: "http://127.0.0.1:9/v1",
   ssh: null,
   imagenes: false,
+  razonamiento: true,
   simultaneas: 2,
   enEspera: 40,
   esperaMs: 120_000,
@@ -169,6 +171,33 @@ describe("HU-18 qué acceso se usa", () => {
   it("nombra al modelo de la universidad en el historial", () => {
     expect(nombreDeProveedor("universidad")).toBe("Modelo de la universidad");
     expect(nombreDeProveedor("anthropic")).toBe("Anthropic");
+  });
+});
+
+describe("HU-19 razonamiento del modelo de la universidad", () => {
+  afterEach(() => {
+    config.universidad = null;
+  });
+
+  /** Pide una retroalimentación al adaptador y devuelve el cuerpo que llegó al servidor del modelo. */
+  async function cuerpoEnviado(razonamiento: boolean): Promise<Record<string, unknown>> {
+    config.universidad = { ...UNIVERSIDAD, razonamiento };
+    let cuerpo: Record<string, unknown> = {};
+    const fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+      cuerpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const respuesta = { id: "x", object: "chat.completion", created: 0, model: "gemma4:26b", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "{}" } }] };
+      return new Response(JSON.stringify(respuesta), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof globalThis.fetch;
+    await crearAdaptadorCompatible("universidad", { fetch }).generar("", "gemma4:26b", { sistema: "s", mensaje: "m", maxTokens: 8000 });
+    return cuerpo;
+  }
+
+  it("con IA_UNIVERSIDAD_RAZONAMIENTO=0 pide responder sin razonar", async () => {
+    expect(await cuerpoEnviado(false)).toMatchObject({ model: "gemma4:26b", reasoning_effort: "none" });
+  });
+
+  it("por defecto deja que el modelo razone como viene configurado", async () => {
+    expect(await cuerpoEnviado(true)).not.toHaveProperty("reasoning_effort");
   });
 });
 
