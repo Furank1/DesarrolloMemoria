@@ -1,4 +1,4 @@
-import { FORMATOS_IMAGEN, problemaDeImagen, type FormatoImagen, type ResultadoImportacion } from "@der/shared";
+import { FORMATOS_IMAGEN, accesoEnUso, problemaDeImagen, type FormatoImagen, type ResultadoImportacion } from "@der/shared";
 import { ImageUp, Info } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { Link } from "react-router-dom";
@@ -138,10 +138,11 @@ function DialogoImportar({
     }
   }
 
-  const listo = acceso?.estado === "listo";
-  const sinImagenes = listo && acceso.imagenes === false;
+  const enUso = acceso ? accesoEnUso(acceso) : null;
+  const listo = enUso !== null;
+  const sinImagenes = enUso?.imagenes === false;
 
-  if (acceso && !listo) {
+  if (acceso && !enUso) {
     return (
       <Dialogo
         titulo="Importar desde una imagen"
@@ -165,6 +166,29 @@ function DialogoImportar({
     );
   }
 
+  if (sinImagenes && enUso.origen === "universidad") {
+    return (
+      <Dialogo
+        titulo="El modelo de la universidad no admite imágenes"
+        onCerrar={onCerrar}
+        acciones={
+          <>
+            <Boton variante="silencioso" onClick={onCerrar}>
+              Cerrar
+            </Boton>
+            <Link to="/acceso-ia" className={clasesBoton("primario")}>
+              Conectar una cuenta
+            </Link>
+          </>
+        }
+      >
+        <p>
+          <span className="font-mono text-[13px] text-tinta">{enUso.modelo}</span> no lee imágenes. Para importar desde una imagen, conecta en Acceso a IA tu cuenta de un proveedor y elige un modelo marcado «Admite imágenes».
+        </p>
+      </Dialogo>
+    );
+  }
+
   if (sinImagenes) {
     return (
       <Dialogo
@@ -182,7 +206,7 @@ function DialogoImportar({
         }
       >
         <p>
-          Según tu proveedor, <span className="font-mono text-[13px] text-tinta">{acceso.modelo}</span> no lee imágenes. En Acceso a IA, cambia el modelo por uno marcado «Admite imágenes».
+          Según tu proveedor, <span className="font-mono text-[13px] text-tinta">{enUso.modelo}</span> no lee imágenes. En Acceso a IA, cambia el modelo por uno marcado «Admite imágenes».
         </p>
       </Dialogo>
     );
@@ -255,13 +279,15 @@ function DialogoImportar({
           <div className="mt-4 [&>*:last-child]:mb-0">
             {problema ? <Aviso>{problema}</Aviso> : null}
             {error ? <Aviso>{error.mensaje}</Aviso> : null}
-            {listo && acceso.imagenes === null ? (
-              <Aviso tipo="info">Tu proveedor no informa si {acceso.modelo} admite imágenes. Si no las admite, la conversión fallará y podrás elegir otro modelo.</Aviso>
+            {enUso?.imagenes === null ? (
+              <Aviso tipo="info">Tu proveedor no informa si {enUso.modelo} admite imágenes. Si no las admite, la conversión fallará y podrás elegir otro modelo.</Aviso>
             ) : null}
             {reemplaza ? <Aviso tipo="info">El borrador reemplazará en el lienzo al diagrama de referencia actual, que se conserva hasta que confirmes el nuevo.</Aviso> : null}
             <p className="flex items-start gap-2 text-[13px] text-tinta-3">
               <Info aria-hidden="true" className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              La conversión es automática y puede contener errores. La imagen se envía a tu proveedor de IA y el uso se cobra a tu cuenta.
+              {enUso?.origen === "universidad"
+                ? "La conversión es automática y puede contener errores. La imagen se procesa en el modelo de la universidad, sin costo para ti."
+                : "La conversión es automática y puede contener errores. La imagen se envía a tu proveedor de IA y el uso se cobra a tu cuenta."}
             </p>
           </div>
         </div>

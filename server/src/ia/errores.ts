@@ -24,6 +24,8 @@ const ESTADO: Record<CodigoErrorIA, number> = {
   "servidor-sin-ia": 503,
   "modelo-sin-imagenes": 422,
   "imagen-no-reconocible": 422,
+  "universidad-no-disponible": 503,
+  "universidad-ocupada": 503,
 };
 
 const MENSAJE: Record<CodigoErrorIA, string> = {
@@ -45,6 +47,10 @@ const MENSAJE: Record<CodigoErrorIA, string> = {
   "servidor-sin-ia": "El acceso a IA no está habilitado en este servidor. Avisa al docente.",
   "modelo-sin-imagenes": "El modelo elegido no admite imágenes. Elige en Acceso a IA un modelo que sí las admita.",
   "imagen-no-reconocible": "No se reconoció un diagrama entidad-relación en la imagen. Prueba con una imagen más nítida o mejor recortada.",
+  "universidad-no-disponible":
+    "El modelo de la universidad no está disponible en este momento. Intenta más tarde o conecta tu propia cuenta de un proveedor en Acceso a IA.",
+  "universidad-ocupada":
+    "El modelo de la universidad está atendiendo muchas solicitudes. Intenta de nuevo en unos minutos o conecta tu propia cuenta de un proveedor en Acceso a IA.",
 };
 
 /**

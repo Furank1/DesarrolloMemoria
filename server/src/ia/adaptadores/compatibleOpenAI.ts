@@ -4,14 +4,15 @@ import type { CodigoErrorIA, ModeloIA } from "@der/shared";
 import { ErrorIA } from "../errores.js";
 import { codigoPorEstado, fallo, falloSinRespuesta, senalConEspera, tiempoPorDefecto } from "./comun.js";
 import type { AdaptadorIA, OpcionesAdaptador, OpcionesLlamada, RespuestaIA, SolicitudIA } from "./tipos.js";
-import { URL_BASE } from "./urls.js";
+import { URL_BASE, urlUniversidad } from "./urls.js";
 
 /**
  * Proveedores con una API en el formato de OpenAI: OpenRouter, Gemini (con su
- * endpoint compatible) y la propia OpenAI. Se usa el SDK oficial de OpenAI con
- * la dirección de cada uno.
+ * endpoint compatible), la propia OpenAI y el modelo de la universidad (Ollama
+ * o llama-server, que no piden clave). Se usa el SDK oficial de OpenAI con la
+ * dirección de cada uno.
  */
-type Variante = "openrouter" | "gemini" | "openai";
+type Variante = "openrouter" | "gemini" | "openai" | "universidad";
 type Modelo = Omit<ModeloIA, "sugerido">;
 
 /** Modelos de los catálogos de Gemini y OpenAI que no sirven para conversar: embeddings, voz, imagen, etc. */
@@ -22,11 +23,15 @@ export function crearAdaptadorCompatible(variante: Variante, opciones: OpcionesA
   const tiempoEspera = () => opciones.tiempoEsperaMs ?? tiempoPorDefecto();
 
   function cliente(clave: string): OpenAI {
-    if (!clave) throw new ErrorIA("sin-acceso");
+    const universidad = variante === "universidad";
+    if (!clave && !universidad) throw new ErrorIA("sin-acceso");
+    const baseURL = universidad ? urlUniversidad() : URL_BASE[variante];
+    if (!baseURL) throw fallo(variante, undefined, "universidad-no-disponible");
     return new OpenAI({
-      apiKey: clave,
+      // El SDK exige una clave aunque el servidor del modelo de la universidad no la revise.
+      apiKey: clave || "sin-clave",
       // Todo explícito: el SDK no debe tomar nada de las variables de entorno del servidor.
-      baseURL: URL_BASE[variante],
+      baseURL,
       organization: null,
       project: null,
       maxRetries: 0,

@@ -49,6 +49,72 @@ function claveMaestra(): Buffer | null {
   return leerClaveMaestra(claveMaestraDev);
 }
 
+/** Un extremo SSH escrito como usuario@host o usuario@host:puerto. */
+export interface ExtremoSsh {
+  usuario: string;
+  host: string;
+  puerto: number;
+}
+
+function leerExtremo(nombre: string, texto: string): ExtremoSsh {
+  const m = /^([^@\s]+)@([^:\s]+)(?::(\d+))?$/.exec(texto.trim());
+  if (!m) throw new Error(`${nombre} debe tener la forma usuario@host o usuario@host:puerto.`);
+  return { usuario: m[1]!, host: m[2]!, puerto: Number(m[3] ?? 22) };
+}
+
+const entero = (nombre: string, porDefecto: number) => {
+  const valor = Number(process.env[nombre] ?? porDefecto);
+  if (!Number.isInteger(valor) || valor < 1) throw new Error(`${nombre} debe ser un número entero mayor que cero.`);
+  return valor;
+};
+
+/**
+ * Modelo por defecto de la plataforma, servido desde el equipo con GPU de la
+ * universidad (Ollama o llama-server, con la API en el formato de OpenAI). Se
+ * activa con IA_UNIVERSIDAD_MODELO. El servidor llega al equipo de una de dos
+ * formas: con IA_UNIVERSIDAD_URL directa (en desarrollo, el túnel propio del
+ * desarrollador) o abriendo él mismo el doble salto SSH (desplegado), con una
+ * clave dedicada y las huellas de ambos equipos para no conectarse a un impostor.
+ */
+function universidad() {
+  const modelo = process.env.IA_UNIVERSIDAD_MODELO?.trim();
+  if (!modelo) return null;
+  const url = process.env.IA_UNIVERSIDAD_URL?.trim() || null;
+  const salto = process.env.IA_UNIVERSIDAD_SALTO;
+  let ssh = null;
+  if (salto) {
+    const huellas = requerido("IA_UNIVERSIDAD_HUELLAS").split(",").map((h) => h.trim());
+    if (huellas.length !== 2 || huellas.some((h) => !/^SHA256:[A-Za-z0-9+/]{43}$/.test(h))) {
+      throw new Error("IA_UNIVERSIDAD_HUELLAS debe tener dos huellas SHA256:..., la del salto y la del equipo, separadas por una coma.");
+    }
+    const clave = Buffer.from(requerido("IA_UNIVERSIDAD_CLAVE_SSH").trim(), "base64").toString("utf8");
+    if (!clave.includes("PRIVATE KEY")) throw new Error("IA_UNIVERSIDAD_CLAVE_SSH debe ser la clave privada SSH en base64.");
+    ssh = {
+      salto: leerExtremo("IA_UNIVERSIDAD_SALTO", salto),
+      destino: leerExtremo("IA_UNIVERSIDAD_DESTINO", requerido("IA_UNIVERSIDAD_DESTINO")),
+      clave,
+      huellas: huellas as [string, string],
+      puertoRemoto: entero("IA_UNIVERSIDAD_PUERTO_REMOTO", 11503),
+    };
+  } else if (!url) {
+    throw new Error("Con IA_UNIVERSIDAD_MODELO hay que definir IA_UNIVERSIDAD_URL o el túnel SSH (IA_UNIVERSIDAD_SALTO y las demás).");
+  }
+  return {
+    modelo,
+    url,
+    ssh,
+    imagenes: process.env.IA_UNIVERSIDAD_IMAGENES === "1",
+    /** Solicitudes que el equipo atiende a la vez; las demás esperan su turno. */
+    simultaneas: entero("IA_UNIVERSIDAD_SIMULTANEAS", 2),
+    /** Cuántas pueden esperar; pasado ese número, se rechaza de inmediato. */
+    enEspera: entero("IA_UNIVERSIDAD_EN_ESPERA", 40),
+    /** Cuánto puede esperar una solicitud su turno, en milisegundos. */
+    esperaMs: entero("IA_UNIVERSIDAD_ESPERA_MS", 120_000),
+  };
+}
+
+export type ConfigUniversidad = NonNullable<ReturnType<typeof universidad>>;
+
 export const config = {
   esPrueba,
   esProduccion,
@@ -73,6 +139,8 @@ export const config = {
   iaClaveMaestra: claveMaestra(),
   /** Tiempo máximo de espera de una respuesta del proveedor de IA, en milisegundos. */
   iaTiempoEsperaMs: Number(process.env.IA_TIEMPO_ESPERA_MS ?? 90_000),
+  /** Mutable a propósito: las pruebas lo activan con una dirección simulada. */
+  universidad: esPrueba ? null : (universidad() as ConfigUniversidad | null),
   docente: {
     nombre: requerido("DOCENTE_NOMBRE", "Docente"),
     correo: requerido("DOCENTE_CORREO", soloDesarrollo("docente@localhost")).toLowerCase(),

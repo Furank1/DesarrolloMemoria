@@ -1,4 +1,4 @@
-import { ETIQUETA_DIFICULTAD, huellaSemantica, validarDiagrama, type Diagrama, type Dificultad, type Observacion, type Resolucion, type RutaEstudiante } from "@der/shared";
+import { ETIQUETA_DIFICULTAD, accesoEnUso, huellaSemantica, validarDiagrama, type Diagrama, type Dificultad, type Observacion, type Resolucion, type RutaEstudiante } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
 import { ArrowRight, Check, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -169,7 +169,7 @@ function Resolver({ resolucion }: { resolucion: Resolucion }) {
   const retro = useRetroalimentacion(diagrama.id, { guardar: guardarAhora, alLlegar: mostrarRetroalimentacion });
   const pedirRetro = retro.pedir;
   const generando = retro.peticion.fase === "generando";
-  const listo = acceso?.estado === "listo";
+  const listo = acceso !== null && accesoEnUso(acceso) !== null;
 
   /**
    * HU-19. Con observaciones de notación no se pide: el panel las lista para

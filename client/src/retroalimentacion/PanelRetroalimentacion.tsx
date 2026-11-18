@@ -1,4 +1,4 @@
-import { PROVEEDORES, ProveedorIA, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
+import { accesoEnUso, nombreDeProveedor, type AccesoIA, type Observacion, type Retroalimentacion } from "@der/shared";
 import { AnimatePresence, m } from "motion/react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Info, KeyRound, Loader2, RotateCw, Sparkles, TriangleAlert } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
@@ -29,6 +29,9 @@ function accionesDe(codigo?: string): { acceso?: string; reintentar?: boolean } 
     case "respuesta-invalida":
     case "respuesta-cortada":
       return { acceso: "Elegir otro modelo", reintentar: true };
+    case "universidad-no-disponible":
+    case "universidad-ocupada":
+      return { acceso: "Conectar mi cuenta", reintentar: true };
     case "tiempo-agotado":
     case "proveedor-no-disponible":
     case undefined:
@@ -37,11 +40,6 @@ function accionesDe(codigo?: string): { acceso?: string; reintentar?: boolean } 
       return {};
   }
 }
-
-const nombreProveedor = (p: string) => {
-  const r = ProveedorIA.safeParse(p);
-  return r.success ? PROVEEDORES[r.data].nombre : p;
-};
 
 /**
  * HU-19 a HU-22. Interior de la ventana de retroalimentación de la vista de
@@ -100,7 +98,8 @@ export function PanelRetroalimentacion({
     );
   }
 
-  if (acceso.estado !== "listo") {
+  const enUso = accesoEnUso(acceso);
+  if (!enUso) {
     return ventana(<SinAcceso ilegible={acceso.estado === "ilegible"} />);
   }
 
@@ -123,7 +122,8 @@ export function PanelRetroalimentacion({
       </Pista>
       <p className="flex items-center justify-between gap-2 text-[11.5px] text-tinta-3">
         <span className="min-w-0 truncate">
-          {acceso.proveedor ? PROVEEDORES[acceso.proveedor].nombre : ""} · <span className="font-mono">{acceso.modelo}</span>
+          {enUso.nombre} · <span className="font-mono">{enUso.modelo}</span>
+          {enUso.disponible ? null : " · no disponible ahora"}
         </span>
         <Pista texto="Las pistas las escribe un modelo de lenguaje y pueden contener imprecisiones. Contrástalas siempre con el minimundo.">
           <span tabIndex={0} className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-full bg-superficie-2 px-2 py-[2px] font-medium text-tinta-2 outline-none focus-visible:ring-2 focus-visible:ring-acento-suave">
@@ -176,7 +176,7 @@ export function PanelRetroalimentacion({
                   </ul>
                 ) : null}
                 <p className="mt-4 text-[11.5px] text-tinta-3">
-                  Generada con {nombreProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>
+                  Generada con {nombreDeProveedor(actual.proveedor)} · <span className="font-mono">{actual.modelo}</span>
                 </p>
               </>
             ) : peticion.fase !== "error" ? (

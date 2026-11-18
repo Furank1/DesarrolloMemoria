@@ -117,6 +117,22 @@ export interface ModeloIA {
 
 export type EstadoAccesoIA = "sin-configurar" | "listo" | "ilegible";
 
+/**
+ * Nombre con que se guarda y se muestra el modelo por defecto de la plataforma,
+ * el que corre en el equipo de la universidad. No es un proveedor elegible: lo
+ * configura el servidor y lo usa quien no conectó una cuenta propia.
+ */
+export const PROVEEDOR_UNIVERSIDAD = "universidad";
+export const NOMBRE_UNIVERSIDAD = "Modelo de la universidad";
+
+/** El modelo por defecto, tal como lo ve el usuario. */
+export interface ModeloPorDefecto {
+  modelo: string;
+  imagenes: boolean;
+  /** Si el servidor tiene conexión con el equipo de la universidad en este momento. */
+  disponible: boolean;
+}
+
 /** Lo que la API muestra del acceso. Nunca incluye la clave, solo sus últimos caracteres. */
 export interface AccesoIA {
   estado: EstadoAccesoIA;
@@ -127,6 +143,8 @@ export interface AccesoIA {
   imagenes: boolean | null;
   verificadoEn: string | null;
   actualizadoEn: string | null;
+  /** El modelo de la universidad, si el servidor lo ofrece; se usa solo mientras la cuenta no tenga una clave propia. */
+  porDefecto: ModeloPorDefecto | null;
 }
 
 /** El acceso de una cuenta que aún no lo configura. */
@@ -138,7 +156,40 @@ export const SIN_ACCESO: AccesoIA = {
   imagenes: null,
   verificadoEn: null,
   actualizadoEn: null,
+  porDefecto: null,
 };
+
+/** Con qué se atiende una solicitud de IA de la cuenta. */
+export interface AccesoEnUso {
+  origen: "propio" | "universidad";
+  /** Nombre para mostrar: el del proveedor o el del modelo de la universidad. */
+  nombre: string;
+  modelo: string;
+  imagenes: boolean | null;
+  disponible: boolean;
+}
+
+/**
+ * La clave propia manda. Sin ella se usa el modelo de la universidad; con una
+ * clave ilegible no: el usuario la registró y debe saber que dejó de servir.
+ */
+export function accesoEnUso(acceso: AccesoIA): AccesoEnUso | null {
+  if (acceso.estado === "listo" && acceso.proveedor && acceso.modelo) {
+    return { origen: "propio", nombre: PROVEEDORES[acceso.proveedor].nombre, modelo: acceso.modelo, imagenes: acceso.imagenes, disponible: true };
+  }
+  if (acceso.estado === "sin-configurar" && acceso.porDefecto) {
+    const { modelo, imagenes, disponible } = acceso.porDefecto;
+    return { origen: "universidad", nombre: NOMBRE_UNIVERSIDAD, modelo, imagenes, disponible };
+  }
+  return null;
+}
+
+/** Nombre para mostrar de un proveedor guardado en una retroalimentación o un registro. */
+export function nombreDeProveedor(proveedor: string): string {
+  if (proveedor === PROVEEDOR_UNIVERSIDAD) return NOMBRE_UNIVERSIDAD;
+  const r = ProveedorIA.safeParse(proveedor);
+  return r.success ? PROVEEDORES[r.data].nombre : proveedor;
+}
 
 /** Motivos por los que una operación con IA puede fallar. El cliente arma su mensaje y su acción con ellos. */
 export const CodigoErrorIA = z.enum([
@@ -160,5 +211,7 @@ export const CodigoErrorIA = z.enum([
   "servidor-sin-ia",
   "modelo-sin-imagenes",
   "imagen-no-reconocible",
+  "universidad-no-disponible",
+  "universidad-ocupada",
 ]);
 export type CodigoErrorIA = z.infer<typeof CodigoErrorIA>;

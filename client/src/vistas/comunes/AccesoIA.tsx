@@ -49,8 +49,20 @@ export function AccesoIA() {
           </div>
         ) : null}
 
+        {acceso?.porDefecto && !configurado ? (
+          <Aviso tipo="info">
+            Mientras no conectes una cuenta propia, las funciones con IA usan el modelo de la universidad (
+            <span className="font-mono text-[13px]">{acceso.porDefecto.modelo}</span>), sin costo para ti.
+            {acceso.porDefecto.disponible ? "" : " En este momento no está disponible."} Si conectas tu cuenta, se usará la tuya.
+          </Aviso>
+        ) : null}
+
         {acceso && configurado && !edicion ? (
           <EstadoDelAcceso acceso={acceso} onCambiarModelo={() => setEdicion("modelo")} onReemplazar={() => setEdicion("nuevo")} />
+        ) : null}
+
+        {acceso?.porDefecto && acceso.estado === "listo" && !edicion ? (
+          <p className="mt-4 text-[14px] text-tinta-2">Si eliminas tu acceso, volverás a usar el modelo de la universidad.</p>
         ) : null}
 
         {acceso && (!configurado || edicion) ? (

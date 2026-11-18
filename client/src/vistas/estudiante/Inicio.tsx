@@ -1,5 +1,5 @@
-import { type DiagramaGuardado, type DiagramaResumen, type EstadoAccesoIA, type RutaEstudiante } from "@der/shared";
-import { ETIQUETA_DIFICULTAD } from "@der/shared";
+import { type DiagramaGuardado, type DiagramaResumen, type RutaEstudiante } from "@der/shared";
+import { ETIQUETA_DIFICULTAD, accesoEnUso } from "@der/shared";
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -84,7 +84,7 @@ export function InicioEstudiante() {
             explicacion={pendientes === undefined ? undefined : explicacionPendientes(pendientes)}
           />
           <BloqueCifra a="/estudiante/practica" nombre={["Ejercicios en", "práctica libre"]} valor={practicas?.length} />
-          <EstadoIA estado={acceso?.estado ?? null} />
+          <EstadoIA estado={acceso ? (accesoEnUso(acceso)?.origen ?? "sin-configurar") : null} />
         </div>
       </section>
 
@@ -216,8 +216,8 @@ function BloqueCifra({ a, nombre, valor, explicacion }: { a: string; nombre: [st
 }
 
 /** HU-18. Si puede recibir retroalimentación: el acceso a IA y su estado, que lleva a configurarlo. */
-function EstadoIA({ estado }: { estado: EstadoAccesoIA | null }) {
-  const listo = estado === "listo";
+function EstadoIA({ estado }: { estado: "propio" | "universidad" | "sin-configurar" | null }) {
+  const listo = estado === "propio" || estado === "universidad";
   return (
     <Link
       to="/acceso-ia"
@@ -231,7 +231,7 @@ function EstadoIA({ estado }: { estado: EstadoAccesoIA | null }) {
       ) : (
         <span className={`inline-flex items-center gap-2 ${listo ? "text-acento-tinta" : "text-aviso"}`}>
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-          {listo ? "Configurado" : "Sin configurar"}
+          {estado === "propio" ? "Configurado" : estado === "universidad" ? "Por defecto" : "Sin configurar"}
         </span>
       )}
     </Link>

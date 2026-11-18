@@ -1,4 +1,4 @@
-import { PROVEEDORES } from "@der/shared";
+import { accesoEnUso } from "@der/shared";
 import { KeyRound, LogOut, UserRound } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Suspense, useEffect } from "react";
@@ -93,11 +93,11 @@ function EstadoIAMenu() {
     void cargar();
   }, [cargar]);
   if (!acceso) return null;
-  const proveedor = acceso.estado === "listo" ? acceso.proveedor : null;
+  const enUso = accesoEnUso(acceso);
   return (
     <small className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-normal text-tinta-3">
-      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${proveedor ? "bg-acento" : "bg-aviso"}`} />
-      {proveedor ? `${PROVEEDORES[proveedor].nombre} conectado` : "Sin configurar"}
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${enUso ? "bg-acento" : "bg-aviso"}`} />
+      {enUso ? (enUso.origen === "propio" ? `${enUso.nombre} conectado` : enUso.nombre) : "Sin configurar"}
     </small>
   );
 }

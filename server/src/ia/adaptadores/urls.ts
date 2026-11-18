@@ -1,4 +1,6 @@
 import type { ProveedorIA } from "@der/shared";
+import { config } from "../../config.js";
+import { puertoTunel } from "../universidad/conexion.js";
 
 /**
  * Direcciones de cada proveedor. Viven solo en el servidor: el usuario elige un
@@ -12,3 +14,16 @@ export const URL_BASE: Record<ProveedorIA, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com",
 };
+
+/**
+ * Dirección del modelo de la universidad. La fija quien despliega, nunca el
+ * usuario: con el túnel SSH es el puerto local que abre el propio servidor;
+ * sin él, IA_UNIVERSIDAD_URL. Es null mientras el túnel está caído.
+ */
+export function urlUniversidad(): string | null {
+  const u = config.universidad;
+  if (!u) return null;
+  if (!u.ssh) return u.url;
+  const puerto = puertoTunel();
+  return puerto === null ? null : `http://127.0.0.1:${puerto}/v1`;
+}

@@ -1,5 +1,6 @@
 import {
   PROVEEDORES,
+  PROVEEDOR_UNIVERSIDAD,
   SIN_ACCESO,
   ProveedorIA,
   proveedorDeClave,
@@ -7,6 +8,7 @@ import {
   type AccesoIA,
   type GuardarAccesoEntrada,
   type ModeloIA,
+  type ModeloPorDefecto,
   type ModelosEntrada,
 } from "@der/shared";
 import { config } from "../config.js";
@@ -14,7 +16,8 @@ import { db } from "../db/conexion.js";
 import { ErrorHttp } from "../errores.js";
 import { ErrorDescifrado, cifrar, contextoClave, descifrar } from "./cifrado.js";
 import { ErrorIA } from "./errores.js";
-import { adaptadores } from "./proveedores.js";
+import { urlUniversidad } from "./adaptadores/urls.js";
+import { adaptadores, type OrigenIA } from "./proveedores.js";
 
 /**
  * Acceso a IA de cada usuario (HU-18). Todas las funciones reciben el id del
@@ -32,7 +35,7 @@ interface FilaAcceso {
 }
 
 export interface Credencial {
-  proveedor: ProveedorIA;
+  proveedor: OrigenIA;
   modelo: string;
   clave: string;
   /** Si el modelo admite imágenes según el catálogo del proveedor; null si no lo informa. */
@@ -47,10 +50,21 @@ function filaDe(usuarioId: number): FilaAcceso | undefined {
     .get(usuarioId) as FilaAcceso | undefined;
 }
 
+/**
+ * El modelo de la universidad, si el servidor lo ofrece. Sigue la regla del
+ * resto de la IA: sin clave maestra queda deshabilitado, igual que las claves.
+ */
+export function modeloPorDefecto(): ModeloPorDefecto | null {
+  const u = config.universidad;
+  if (!u || !config.iaClaveMaestra) return null;
+  return { modelo: u.modelo, imagenes: u.imagenes, disponible: urlUniversidad() !== null };
+}
+
 export function estadoAcceso(usuarioId: number): AccesoIA {
   const fila = filaDe(usuarioId);
   const proveedor = ProveedorIA.safeParse(fila?.ia_proveedor);
-  if (!fila?.ia_clave_cifrada || !proveedor.success || !fila.ia_modelo) return SIN_ACCESO;
+  const porDefecto = modeloPorDefecto();
+  if (!fila?.ia_clave_cifrada || !proveedor.success || !fila.ia_modelo) return { ...SIN_ACCESO, porDefecto };
   // Sin clave maestra en el servidor no hay cómo leerla.
   if (!config.iaClaveMaestra) return { ...SIN_ACCESO, estado: "ilegible" };
   let legible = true;
@@ -68,11 +82,26 @@ export function estadoAcceso(usuarioId: number): AccesoIA {
     imagenes: fila.ia_modelo_imagenes === null ? null : fila.ia_modelo_imagenes === 1,
     verificadoEn: fila.ia_verificado_en,
     actualizadoEn: fila.ia_actualizado_en,
+    porDefecto,
   };
 }
 
-/** La clave descifrada, para usarla en el momento. Nunca se devuelve al cliente. */
+/**
+ * Con qué se atiende una solicitud de la cuenta: su clave, si la registró, y si
+ * no, el modelo de la universidad. Una clave ilegible no cae al modelo por
+ * defecto: el usuario debe enterarse de que su clave dejó de servir.
+ */
 export function credencial(usuarioId: number): Credencial {
+  const fila = filaDe(usuarioId);
+  const porDefecto = modeloPorDefecto();
+  if (!fila?.ia_clave_cifrada && porDefecto) {
+    return { proveedor: PROVEEDOR_UNIVERSIDAD, modelo: porDefecto.modelo, clave: "", imagenes: porDefecto.imagenes };
+  }
+  return credencialPropia(usuarioId);
+}
+
+/** La clave descifrada, para usarla en el momento. Nunca se devuelve al cliente. */
+function credencialPropia(usuarioId: number): Credencial & { proveedor: ProveedorIA } {
   const fila = filaDe(usuarioId);
   const proveedor = ProveedorIA.safeParse(fila?.ia_proveedor);
   if (!fila?.ia_clave_cifrada || !proveedor.success || !fila.ia_modelo) throw new ErrorIA("sin-acceso");
@@ -106,7 +135,7 @@ function claveParaProveedor(usuarioId: number, proveedor: ProveedorIA, claveNuev
     comprobarPrefijo(proveedor, claveNueva);
     return claveNueva;
   }
-  const guardada = credencial(usuarioId);
+  const guardada = credencialPropia(usuarioId);
   if (guardada.proveedor !== proveedor) {
     const mensaje = "Para cambiar de proveedor, pega una clave de ese proveedor.";
     throw new ErrorHttp(422, mensaje, { clave: mensaje });
@@ -119,7 +148,7 @@ function claveParaProveedor(usuarioId: number, proveedor: ProveedorIA, claveNuev
  * traducción de errores, se responde un error genérico y no se registra el
  * error original, que podría contener la clave.
  */
-export async function conProveedor<T>(proveedor: ProveedorIA, llamada: () => Promise<T>): Promise<T> {
+export async function conProveedor<T>(proveedor: OrigenIA, llamada: () => Promise<T>): Promise<T> {
   try {
     return await llamada();
   } catch (error) {

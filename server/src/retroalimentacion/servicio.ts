@@ -207,8 +207,8 @@ function interpretar(respuesta: RespuestaIA, revision: Revision, aReal: Record<s
 }
 
 /**
- * HU-19, HU-20 y HU-22. Pide al proveedor del estudiante, con su clave,
- * retroalimentación sobre la última versión guardada de su solución. Solo un
+ * HU-19, HU-20 y HU-22. Pide al proveedor del estudiante, con su clave (o al
+ * modelo de la universidad si no tiene una), retroalimentación sobre la última versión guardada de su solución. Solo un
  * resultado válido se guarda; un fallo deja constancia del motivo y no toca
  * la solución.
  */

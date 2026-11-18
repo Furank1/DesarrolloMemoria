@@ -53,6 +53,7 @@ npm start                 # servidor en modo producción
 | `DOCENTE_NOMBRE`, `DOCENTE_CORREO`, `DOCENTE_CONTRASENA` | La cuenta única de docente. Solo se usan si la base no tiene docente: con una base trasladada, el docente sigue siendo el que ya tenía, con su contraseña |
 | `IA_CLAVE_MAESTRA` | 32 bytes en base64. Cifra las claves de IA de los usuarios; sin ella el acceso a IA queda deshabilitado (el resto funciona). Si cambia, cada usuario debe volver a registrar su clave |
 | `IA_TIEMPO_ESPERA_MS` | Opcional. Espera máxima de una respuesta del proveedor de IA (90000 por defecto) |
+| `IA_UNIVERSIDAD_*` | Opcionales. Modelo por defecto en el equipo de la universidad; ver la sección siguiente |
 | `DB_RUTA` | Ruta del archivo SQLite dentro de un volumen persistente: `/data/plataforma.db` |
 | `DATOS_EJEMPLO` | Opcional. Con `1`, el primer arranque carga estudiantes, ejercicios y un grupo de ejemplo. No usar con una base trasladada |
 | `EJEMPLO_CONTRASENA` | Opcional. Contraseña de los estudiantes de ejemplo |
@@ -71,6 +72,31 @@ Nunca se debe registrar una clave de IA real en las cuentas de ejemplo de un des
 2. En el servicio, **Variables**: definir las de la tabla, con `DB_RUTA=/data/plataforma.db`.
 3. En el servicio, **Add Volume**, montado en `/data`.
 4. En **Settings → Networking**, **Generate Domain** para obtener la dirección pública.
+
+#### Modelo de la universidad
+
+Quien no conecta una cuenta propia en Acceso a IA usa el modelo por defecto, que corre en el equipo con GPU de la universidad (Ollama o `llama-server`, con la API en el formato de OpenAI). El equipo no es accesible desde fuera de la red universitaria, así que el servidor abre él mismo un doble salto SSH (servidor de salto → equipo) y reenvía por ahí las solicitudes a un puerto local (`server/src/ia/universidad/tunel.ts`). Si la conexión se cae, reintenta solo; mientras tanto, las solicitudes fallan con `universidad-no-disponible` y el resto de la plataforma sigue igual.
+
+| Variable | Valor |
+|---|---|
+| `IA_UNIVERSIDAD_MODELO` | El modelo que se pide al servidor del equipo, por ejemplo `gemma4:31b`. Sin ella no hay modelo por defecto |
+| `IA_UNIVERSIDAD_SALTO` | `usuario@host[:puerto]` del servidor de salto |
+| `IA_UNIVERSIDAD_DESTINO` | `usuario@host[:puerto]` del equipo, tal como lo ve el salto |
+| `IA_UNIVERSIDAD_CLAVE_SSH` | Clave privada SSH dedicada, en base64 (la misma para ambos saltos) |
+| `IA_UNIVERSIDAD_HUELLAS` | Huellas ED25519 del salto y del equipo, separadas por una coma: `SHA256:...,SHA256:...` |
+| `IA_UNIVERSIDAD_PUERTO_REMOTO` | Puerto del modelo en el `127.0.0.1` del equipo (11503 por defecto) |
+| `IA_UNIVERSIDAD_SIMULTANEAS` | Solicitudes que se atienden a la vez (2 por defecto); debe coincidir con `OLLAMA_NUM_PARALLEL` |
+| `IA_UNIVERSIDAD_EN_ESPERA`, `IA_UNIVERSIDAD_ESPERA_MS` | Cuántas pueden esperar turno (40) y cuánto (120000 ms); pasado eso, `universidad-ocupada` |
+| `IA_UNIVERSIDAD_IMAGENES` | `1` si el modelo lee imágenes (para importar diagramas) |
+| `IA_UNIVERSIDAD_URL` | Solo en desarrollo, en lugar del túnel: la dirección de un túnel propio, por ejemplo `http://127.0.0.1:11503/v1` |
+
+Puesta en marcha:
+
+1. Generar una clave solo para esto, sin frase: `ssh-keygen -t ed25519 -N "" -C plataforma-railway -f ~/.ssh/id_ed25519_plataforma`.
+2. Autorizarla en ambos equipos con restricciones, para que solo sirva para el reenvío del modelo y no abra una terminal. En `~/.ssh/authorized_keys` del salto: `restrict,port-forwarding,command="/bin/false",permitopen="<ip del equipo>:22" ssh-ed25519 AAAA... plataforma-railway`. En el del equipo: `restrict,port-forwarding,command="/bin/false",permitopen="127.0.0.1:11503" ssh-ed25519 AAAA... plataforma-railway`.
+3. Obtener las huellas ED25519 de ambos equipos (`ssh-keygen -l -F <host>` muestra las que ya están en `known_hosts`) y la clave en base64 (en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.ssh\id_ed25519_plataforma"))`).
+4. En el equipo, dejar el servidor del modelo corriendo de forma permanente, escuchando en `127.0.0.1:11503`, con `OLLAMA_NUM_PARALLEL` igual a `IA_UNIVERSIDAD_SIMULTANEAS` y `OLLAMA_KEEP_ALIVE=-1` para que el modelo no se descargue de la GPU.
+5. Definir las variables en el servicio. El registro del servicio dice cuándo el túnel queda conectado y por qué se cae.
 
 ### Trasladar la base de este equipo
 
@@ -140,6 +166,7 @@ Iteración 5 (26 de octubre al 6 de noviembre de 2026), en curso. Progresión po
 
   De las retroalimentaciones solo se muestra el total, porque el historial de cada estudiante es privado. Los datos salen de las tablas existentes, sin migración. Vive en `server/src/panel/servicio.ts` (`GET /api/panel`) y `client/src/vistas/docente/Inicio.tsx`.
 
+- Modelo de la universidad (pedido del profesor guía, sobre HU-18 y HU-19). Quien no conecta una cuenta propia usa un modelo por defecto que corre en el equipo con GPU de la universidad; con una clave propia se usa siempre la propia, y una clave ilegible no cae al modelo por defecto, para que el usuario sepa que dejó de servir. La regla está en `credencial` (`server/src/ia/servicio.ts`) y, del lado del cliente, en `accesoEnUso` (`shared/src/ia.ts`). El servidor llega al equipo con un doble salto SSH que abre él mismo con la biblioteca `ssh2`, comprueba la huella de cada equipo y se reconecta solo (`server/src/ia/universidad/`). Como el equipo es uno solo, las solicitudes se atienden por turnos (`cola.ts`): un número fijo a la vez y las demás en orden de llegada, con tope de espera. Cada retroalimentación queda con proveedor `universidad` y el modelo exacto, y los fallos tienen motivos propios (`universidad-no-disponible`, `universidad-ocupada`) que sugieren conectar una cuenta. Sin `IA_CLAVE_MAESTRA` el modelo por defecto también queda deshabilitado, como el resto de la IA.
 - Importación de imágenes (HU-23, HU-24), desde el botón de imagen del editor de ejercicios. El docente sube, arrastra o pega una imagen PNG, JPG o WEBP de hasta 4 MB; el servidor comprueba el formato real y el tamaño (`problemaDeImagen` en `shared/src/importacion.ts`) y la envía con su propio acceso a IA. El prompt de la importación tiene su propia versión (`VERSION_PROMPT_IMPORTACION` en `server/src/importacion/prompt.ts`) y pide un JSON con entidades, relaciones, participantes y atributos. `server/src/importacion/convertir.ts` lo valida elemento por elemento: renombra los repetidos, omite (y cuenta) lo que no se puede incorporar, como una relación con una entidad que no existe, y dibuja el resultado con `construirDiagrama`. Si la imagen no es un DER, responde `imagen-no-reconocible` sin generar nada. El borrador vuelve al editor sin tocar el ejercicio: se edita en el diagramador con un aviso de que puede tener errores, no se guarda ni se puede publicar hasta que el docente pulsa «Usar como referencia», y «Descartar» vuelve a la referencia guardada. Al guardar el acceso a IA se recuerda si el modelo admite imágenes según el catálogo del proveedor (`usuario.ia_modelo_imagenes`, migración `006`), así que un modelo sin visión se advierte antes de intentar. Cada conversión, resulte o no, deja una fila en la tabla `importacion` con el modelo, la versión del prompt, el motivo del fallo y los tokens, nunca con la imagen ni el diagrama. La ruta es `POST /api/importacion/:ejercicioId`, solo para el docente, con su propio lector de JSON de mayor tamaño.
 
 Limitaciones conocidas de la importación:
@@ -147,6 +174,8 @@ Limitaciones conocidas de la importación:
 - Cada atributo lleva una sola marca (clave, clave parcial, multivaluado o derivado), y los subatributos de un compuesto son simples.
 - Si el proveedor no informa si el modelo admite imágenes (OpenAI, por ejemplo), solo se sabe al intentarlo: un rechazo del modelo se informa como `modelo-sin-imagenes`.
 - La calidad depende del modelo y de la imagen; no se midió con un conjunto de imágenes.
+
+Limitaciones conocidas del modelo de la universidad: depende de que el equipo esté encendido y con el modelo corriendo, y de que el servidor de salto acepte la conexión; si no, los estudiantes sin clave propia no reciben retroalimentación. El modelo y la cantidad de solicitudes simultáneas se eligieron sin una prueba de carga con 20 estudiantes, que queda pendiente. Que el túnel esté conectado no garantiza que el modelo responda: eso solo se sabe al pedir.
 
 Limitaciones conocidas del inicio del docente: la actividad se mide por el último cambio en una solución de la ruta (abrir el ejercicio por primera vez, editarlo o marcarlo como terminado). Mirar la ruta o volver a abrir un ejercicio sin editarlo no cuenta.
 
