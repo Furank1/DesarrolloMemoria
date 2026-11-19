@@ -73,31 +73,41 @@ const entero = (nombre: string, porDefecto: number) => {
  * universidad (Ollama o llama-server, con la API en el formato de OpenAI). Se
  * activa con IA_UNIVERSIDAD_MODELO. El servidor llega al equipo de una de dos
  * formas: con IA_UNIVERSIDAD_URL directa (en desarrollo, el túnel propio del
- * desarrollador) o abriendo él mismo el doble salto SSH (desplegado), con una
- * clave dedicada y las huellas de ambos equipos para no conectarse a un impostor.
+ * desarrollador) o abriendo él mismo un túnel SSH al equipo, con una clave
+ * dedicada y la huella de cada equipo para no conectarse a un impostor. El
+ * túnel va directo al equipo cuando el servidor está en la red de la
+ * universidad; desde fuera, IA_UNIVERSIDAD_SALTO agrega un servidor de salto.
  */
 function universidad() {
   const modelo = process.env.IA_UNIVERSIDAD_MODELO?.trim();
   if (!modelo) return null;
   const url = process.env.IA_UNIVERSIDAD_URL?.trim() || null;
-  const salto = process.env.IA_UNIVERSIDAD_SALTO;
+  const destino = process.env.IA_UNIVERSIDAD_DESTINO?.trim();
+  const salto = process.env.IA_UNIVERSIDAD_SALTO?.trim() || null;
   let ssh = null;
-  if (salto) {
+  if (salto && !destino) throw new Error("IA_UNIVERSIDAD_SALTO necesita IA_UNIVERSIDAD_DESTINO, el equipo al que se llega por el salto.");
+  if (destino) {
+    // Una huella por equipo, en el orden en que se conectan: la del salto (si hay) y la del equipo.
+    const esperadas = salto ? 2 : 1;
     const huellas = requerido("IA_UNIVERSIDAD_HUELLAS").split(",").map((h) => h.trim());
-    if (huellas.length !== 2 || huellas.some((h) => !/^SHA256:[A-Za-z0-9+/]{43}$/.test(h))) {
-      throw new Error("IA_UNIVERSIDAD_HUELLAS debe tener dos huellas SHA256:..., la del salto y la del equipo, separadas por una coma.");
+    if (huellas.length !== esperadas || huellas.some((h) => !/^SHA256:[A-Za-z0-9+/]{43}$/.test(h))) {
+      throw new Error(
+        salto
+          ? "IA_UNIVERSIDAD_HUELLAS debe tener dos huellas SHA256:..., la del salto y la del equipo, separadas por una coma."
+          : "IA_UNIVERSIDAD_HUELLAS debe tener la huella SHA256:... del equipo (sin salto, una sola).",
+      );
     }
     const clave = Buffer.from(requerido("IA_UNIVERSIDAD_CLAVE_SSH").trim(), "base64").toString("utf8");
     if (!clave.includes("PRIVATE KEY")) throw new Error("IA_UNIVERSIDAD_CLAVE_SSH debe ser la clave privada SSH en base64.");
     ssh = {
-      salto: leerExtremo("IA_UNIVERSIDAD_SALTO", salto),
-      destino: leerExtremo("IA_UNIVERSIDAD_DESTINO", requerido("IA_UNIVERSIDAD_DESTINO")),
+      salto: salto ? leerExtremo("IA_UNIVERSIDAD_SALTO", salto) : null,
+      destino: leerExtremo("IA_UNIVERSIDAD_DESTINO", destino),
       clave,
-      huellas: huellas as [string, string],
+      huellas,
       puertoRemoto: entero("IA_UNIVERSIDAD_PUERTO_REMOTO", 11503),
     };
   } else if (!url) {
-    throw new Error("Con IA_UNIVERSIDAD_MODELO hay que definir IA_UNIVERSIDAD_URL o el túnel SSH (IA_UNIVERSIDAD_SALTO y las demás).");
+    throw new Error("Con IA_UNIVERSIDAD_MODELO hay que definir IA_UNIVERSIDAD_URL o el túnel SSH (IA_UNIVERSIDAD_DESTINO y las demás).");
   }
   return {
     modelo,
