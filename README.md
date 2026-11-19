@@ -75,27 +75,27 @@ Nunca se debe registrar una clave de IA real en las cuentas de ejemplo de un des
 
 #### Modelo de la universidad
 
-Quien no conecta una cuenta propia en Acceso a IA usa el modelo por defecto, que corre en el equipo con GPU de la universidad (Ollama o `llama-server`, con la API en el formato de OpenAI). El modelo escucha solo en el `127.0.0.1` del equipo, así que el servidor abre él mismo una conexión SSH y reenvía por ahí las solicitudes a un puerto local (`server/src/ia/universidad/tunel.ts`). Si el servidor está en la red de la universidad, la conexión va directo al equipo (172.17.18.13); desde fuera, el equipo no es accesible y se agrega un servidor de salto con `IA_UNIVERSIDAD_SALTO` (doble salto: salto → equipo). Si la conexión se cae, reintenta solo; mientras tanto, las solicitudes fallan con `universidad-no-disponible` y el resto de la plataforma sigue igual.
+Quien no conecta una cuenta propia en Acceso a IA usa el modelo por defecto, que corre en el equipo con GPU de la universidad (Ollama o `llama-server`, con la API en el formato de OpenAI). El equipo no es accesible desde fuera de la red universitaria, así que el servidor abre él mismo un doble salto SSH (servidor de salto → equipo) y reenvía por ahí las solicitudes a un puerto local (`server/src/ia/universidad/tunel.ts`). Si la conexión se cae, reintenta solo; mientras tanto, las solicitudes fallan con `universidad-no-disponible` y el resto de la plataforma sigue igual.
 
 | Variable | Valor |
 |---|---|
 | `IA_UNIVERSIDAD_MODELO` | El modelo que se pide al servidor del equipo, por ejemplo `gemma4:31b`. Sin ella no hay modelo por defecto |
-| `IA_UNIVERSIDAD_DESTINO` | `usuario@host[:puerto]` del equipo, por ejemplo `alumno03@172.17.18.13`. Con ella el servidor abre el túnel |
-| `IA_UNIVERSIDAD_SALTO` | Opcional. `usuario@host[:puerto]` del servidor de salto, solo si el servidor de la plataforma está fuera de la red de la universidad. Con salto, `IA_UNIVERSIDAD_DESTINO` es el equipo tal como lo ve el salto |
-| `IA_UNIVERSIDAD_CLAVE_SSH` | Clave privada SSH dedicada, en base64 (la misma para el salto y el equipo) |
-| `IA_UNIVERSIDAD_HUELLAS` | Huella ED25519 del equipo (`SHA256:...`). Con salto, las dos separadas por una coma: la del salto y la del equipo |
+| `IA_UNIVERSIDAD_SALTO` | `usuario@host[:puerto]` del servidor de salto |
+| `IA_UNIVERSIDAD_DESTINO` | `usuario@host[:puerto]` del equipo, tal como lo ve el salto |
+| `IA_UNIVERSIDAD_CLAVE_SSH` | Clave privada SSH dedicada, en base64 (la misma para ambos saltos) |
+| `IA_UNIVERSIDAD_HUELLAS` | Huellas ED25519 del salto y del equipo, separadas por una coma: `SHA256:...,SHA256:...` |
 | `IA_UNIVERSIDAD_PUERTO_REMOTO` | Puerto del modelo en el `127.0.0.1` del equipo (11503 por defecto) |
 | `IA_UNIVERSIDAD_SIMULTANEAS` | Solicitudes que se atienden a la vez (2 por defecto); debe coincidir con `OLLAMA_NUM_PARALLEL` |
 | `IA_UNIVERSIDAD_EN_ESPERA`, `IA_UNIVERSIDAD_ESPERA_MS` | Cuántas pueden esperar turno (40) y cuánto (120000 ms); pasado eso, `universidad-ocupada` |
 | `IA_UNIVERSIDAD_IMAGENES` | `1` si el modelo lee imágenes (para importar diagramas) |
 | `IA_UNIVERSIDAD_RAZONAMIENTO` | `0` para que el modelo responda sin razonar antes (envía `reasoning_effort: "none"`, que Ollama traduce a `think: false`). Sin ella, el modelo razona como venga configurado |
-| `IA_UNIVERSIDAD_URL` | Solo en desarrollo, en lugar del túnel: la dirección de un túnel propio. Desde la red de la universidad: `ssh -N -L 11508:127.0.0.1:11508 alumno03@172.17.18.13` y `http://127.0.0.1:11508/v1` |
+| `IA_UNIVERSIDAD_URL` | Solo en desarrollo, en lugar del túnel: la dirección de un túnel propio, por ejemplo `http://127.0.0.1:11503/v1` |
 
 Puesta en marcha:
 
 1. Generar una clave solo para esto, sin frase: `ssh-keygen -t ed25519 -N "" -C plataforma-railway -f ~/.ssh/id_ed25519_plataforma`.
-2. Autorizarla con restricciones, para que solo sirva para el reenvío del modelo y no abra una terminal. Si se usa salto, en `~/.ssh/authorized_keys` del salto: `restrict,port-forwarding,command="/bin/false",permitopen="<ip del equipo>:22" ssh-ed25519 AAAA... plataforma-railway`. En el del equipo, siempre: `restrict,port-forwarding,command="/bin/false",permitopen="127.0.0.1:11503" ssh-ed25519 AAAA... plataforma-railway`.
-3. Obtener las huellas ED25519 del equipo (y del salto, si se usa) (`ssh-keygen -l -F <host>` muestra las que ya están en `known_hosts`) y la clave en base64 (en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.ssh\id_ed25519_plataforma"))`).
+2. Autorizarla en ambos equipos con restricciones, para que solo sirva para el reenvío del modelo y no abra una terminal. En `~/.ssh/authorized_keys` del salto: `restrict,port-forwarding,command="/bin/false",permitopen="<ip del equipo>:22" ssh-ed25519 AAAA... plataforma-railway`. En el del equipo: `restrict,port-forwarding,command="/bin/false",permitopen="127.0.0.1:11503" ssh-ed25519 AAAA... plataforma-railway`.
+3. Obtener las huellas ED25519 de ambos equipos (`ssh-keygen -l -F <host>` muestra las que ya están en `known_hosts`) y la clave en base64 (en PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.ssh\id_ed25519_plataforma"))`).
 4. En el equipo, dejar el servidor del modelo corriendo de forma permanente, escuchando en `127.0.0.1:11503`, con `OLLAMA_NUM_PARALLEL` igual a `IA_UNIVERSIDAD_SIMULTANEAS` y `OLLAMA_KEEP_ALIVE=-1` para que el modelo no se descargue de la GPU.
 5. Definir las variables en el servicio. El registro del servicio dice cuándo el túnel queda conectado y por qué se cae.
 

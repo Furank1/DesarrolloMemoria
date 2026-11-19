@@ -259,8 +259,8 @@ describe("HU-19 turnos del modelo de la universidad", () => {
 
 /**
  * Dos servidores SSH en este proceso hacen de salto y de equipo con GPU, y un
- * servidor HTTP hace de modelo. Así se prueban la conexión directa y el doble
- * salto completo sin salir de la máquina.
+ * servidor HTTP hace de modelo. Así se prueba el doble salto completo sin
+ * salir de la máquina.
  */
 describe("HU-19 túnel SSH al equipo de la universidad", () => {
   const usuario = utils.generateKeyPairSync("ed25519");
@@ -319,9 +319,9 @@ describe("HU-19 túnel SSH al equipo de la universidad", () => {
     return { puertoModelo, puertoSalto, puertoEquipo, conexionesSalto };
   }
 
-  function tunel(p: { puertoModelo: number; puertoSalto: number | null; puertoEquipo: number }, huellas: string[]) {
+  function tunel(p: { puertoModelo: number; puertoSalto: number; puertoEquipo: number }, huellas: [string, string]) {
     const t = new Tunel({
-      salto: p.puertoSalto === null ? null : { usuario: "fbessolo20", host: "127.0.0.1", puerto: p.puertoSalto },
+      salto: { usuario: "fbessolo20", host: "127.0.0.1", puerto: p.puertoSalto },
       destino: { usuario: "alumno03", host: "127.0.0.1", puerto: p.puertoEquipo },
       clave: usuario.private,
       huellas,
@@ -331,24 +331,6 @@ describe("HU-19 túnel SSH al equipo de la universidad", () => {
     cerrables.push(() => t.detener());
     return t;
   }
-
-  it("dentro de la red de la universidad va directo al equipo, sin salto", async () => {
-    const puertos = await montar();
-    const t = tunel({ ...puertos, puertoSalto: null }, [huella(hostEquipo)]);
-    await t.iniciar();
-    await t.esperarConexion(5000);
-    const respuesta = await fetch(`http://127.0.0.1:${t.puertoLocal}/v1/models`);
-    expect(await respuesta.text()).toBe("respuesta del modelo");
-    expect(puertos.conexionesSalto).toHaveLength(0);
-  });
-
-  it("sin salto, tampoco se conecta si la huella del equipo no es la esperada", async () => {
-    const puertos = await montar();
-    const t = tunel({ ...puertos, puertoSalto: null }, [huella(hostSalto)]);
-    await t.iniciar();
-    await expect(t.esperarConexion(800)).rejects.toThrow();
-    expect(t.puertoLocal).toBeNull();
-  });
 
   it("lleva las peticiones locales al modelo por el doble salto", async () => {
     const puertos = await montar();

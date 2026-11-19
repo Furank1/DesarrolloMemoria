@@ -4,14 +4,13 @@ import { Client } from "ssh2";
 import type { ExtremoSsh } from "../../config.js";
 
 /**
- * Túnel al equipo con GPU de la universidad. El modelo escucha solo en el
- * 127.0.0.1 del equipo, así que se llega a él por SSH, como `ssh -L ...`.
- * Dentro de la red universitaria la conexión va directo al equipo; desde
- * fuera, el equipo no es accesible y se pasa por un servidor de salto, como
- * `ssh -J salto destino -L ...`.
+ * Túnel al equipo con GPU de la universidad. El equipo no es accesible desde
+ * fuera de la red universitaria: se llega a él a través de un servidor de
+ * salto, con un doble salto SSH como `ssh -J salto destino -L ...`.
  *
  * El servidor de la plataforma escucha en un puerto local de 127.0.0.1 y
- * reenvía cada conexión, por SSH, al puerto del modelo en el equipo. Así el adaptador habla con una dirección local como si el modelo
+ * reenvía cada conexión, por los dos saltos, al puerto del modelo en el
+ * equipo. Así el adaptador habla con una dirección local como si el modelo
  * corriera aquí. Si la conexión se cae, se reintenta con espera creciente;
  * mientras tanto, las conexiones locales se cierran de inmediato y la
  * solicitud falla con un motivo claro en vez de quedar colgada.
@@ -20,16 +19,12 @@ import type { ExtremoSsh } from "../../config.js";
 export type EstadoTunel = "detenido" | "conectando" | "conectado" | "caido";
 
 export interface OpcionesTunel {
-  /** Servidor de salto, solo si el equipo no es accesible directamente. */
-  salto: ExtremoSsh | null;
+  salto: ExtremoSsh;
   destino: ExtremoSsh;
-  /** Clave privada SSH, la misma para el salto y el equipo. */
+  /** Clave privada SSH, la misma para ambos saltos. */
   clave: string;
-  /**
-   * Huellas SHA256 de la clave de host ED25519 de cada equipo, en el orden en
-   * que se conectan: la del salto (si hay) y la del destino, siempre la última.
-   */
-  huellas: string[];
+  /** Huellas SHA256 de la clave de host ED25519 del salto y del destino, en ese orden. */
+  huellas: [string, string];
   /** Puerto del modelo en el equipo de destino, en su 127.0.0.1. */
   puertoRemoto: number;
   /** Espera máxima entre reintentos. */
@@ -115,7 +110,7 @@ export class Tunel {
   private conectar() {
     const { salto: extremoSalto, destino: extremoDestino, clave, huellas, puertoRemoto } = this.opciones;
     this.estado = "conectando";
-    const salto = extremoSalto ? new Client() : null;
+    const salto = new Client();
     const destino = new Client();
     this.salto = salto;
     this.destino = destino;
@@ -125,10 +120,10 @@ export class Tunel {
     const caer = (motivo: string) => {
       if (caido) return;
       caido = true;
-      if (this.destino === destino) this.cerrarConexiones();
+      if (this.salto === salto) this.cerrarConexiones();
       else {
         destino.end();
-        salto?.end();
+        salto.end();
       }
       if (this.estado === "detenido") return;
       this.estado = "caido";
@@ -148,10 +143,22 @@ export class Tunel {
       keepaliveCountMax: 3,
       algorithms: { serverHostKey: ["ssh-ed25519" as const] },
     };
+    salto.on("error", (e) => caer(`error en el salto (${e.message})`));
+    salto.on("close", () => caer("se cerró la conexión con el salto"));
     destino.on("error", (e) => caer(`error en el equipo (${e.message})`));
     destino.on("close", () => caer("se cerró la conexión con el equipo"));
 
-    const verificaEquipo = this.verificador(huellas[huellas.length - 1]!, "el equipo");
+    salto.on("ready", () => {
+      salto.forwardOut("127.0.0.1", 0, extremoDestino.host, extremoDestino.puerto, (error, canal) => {
+        if (error) return caer(`el salto no llegó al equipo (${error.message})`);
+        destino.connect({
+          ...comunes,
+          sock: canal,
+          username: extremoDestino.usuario,
+          hostVerifier: this.verificador(huellas[1], "el equipo"),
+        });
+      });
+    });
 
     destino.on("ready", () => {
       if (caido) return;
@@ -160,31 +167,12 @@ export class Tunel {
       this.registrar(`conectado (puerto ${puertoRemoto} del equipo en 127.0.0.1:${this.puerto})`);
     });
 
-    if (!salto || !extremoSalto) {
-      destino.connect({
-        ...comunes,
-        host: extremoDestino.host,
-        port: extremoDestino.puerto,
-        username: extremoDestino.usuario,
-        hostVerifier: verificaEquipo,
-      });
-      return;
-    }
-
-    salto.on("error", (e) => caer(`error en el salto (${e.message})`));
-    salto.on("close", () => caer("se cerró la conexión con el salto"));
-    salto.on("ready", () => {
-      salto.forwardOut("127.0.0.1", 0, extremoDestino.host, extremoDestino.puerto, (error, canal) => {
-        if (error) return caer(`el salto no llegó al equipo (${error.message})`);
-        destino.connect({ ...comunes, sock: canal, username: extremoDestino.usuario, hostVerifier: verificaEquipo });
-      });
-    });
     salto.connect({
       ...comunes,
       host: extremoSalto.host,
       port: extremoSalto.puerto,
       username: extremoSalto.usuario,
-      hostVerifier: this.verificador(huellas[0]!, "el salto"),
+      hostVerifier: this.verificador(huellas[0], "el salto"),
     });
   }
 
